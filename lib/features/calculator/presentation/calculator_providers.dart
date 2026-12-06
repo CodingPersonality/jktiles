@@ -103,6 +103,15 @@ class CalculatorController extends Notifier<CalculatorState> {
   void setWastage(double percent) {
     state = state.copyWith(wastagePercent: percent);
   }
+
+  void applyRoomPreset({required double lengthFt, required double widthFt}) {
+    state = state.copyWith(
+      useDimensions: true,
+      unit: AreaUnit.feet,
+      length: lengthFt,
+      width: widthFt,
+    );
+  }
 }
 
 final calculatorResultProvider = Provider<TileCalculationResult>((ref) {

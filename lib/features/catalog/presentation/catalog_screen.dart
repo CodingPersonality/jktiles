@@ -6,6 +6,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/jktiles_logo.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../calculator/presentation/calculator_providers.dart';
 import '../../favorites/presentation/favorites_providers.dart';
@@ -42,11 +43,11 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
+        title: const Row(
           children: [
-            Icon(Icons.diamond_outlined, color: theme.colorScheme.primary),
-            const SizedBox(width: AppConstants.spaceSm),
-            const Text(AppConfig.appName),
+            JKtilesLogo(size: 30, borderRadius: 7),
+            SizedBox(width: AppConstants.spaceSm),
+            Text(AppConfig.appName),
           ],
         ),
         actions: [

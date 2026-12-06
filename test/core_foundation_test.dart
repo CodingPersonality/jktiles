@@ -160,6 +160,29 @@ void main() {
     expect(find.text('Nero Marquina Royale'), findsNothing);
   });
 
+  testWidgets('Calculator room preset updates room area and box count', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Calculator'));
+    await tester.pumpAndSettle();
+
+    final livingPreset = find.text('Living 16×20 ft');
+    await tester.ensureVisible(livingPreset);
+    await tester.tap(livingPreset);
+    await tester.pumpAndSettle();
+
+    // 16 * 20 = 320 sq.ft, +10% = 352 sq.ft, 15.5 sq.ft/box => ceil(22.71) = 23 boxes
+    expect(find.text('23'), findsOneWidget);
+    expect(find.text('320.0 sq.ft'), findsOneWidget);
+  });
+
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {
     const client = UnconfiguredNetworkClient();
 

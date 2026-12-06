@@ -7,6 +7,7 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/platform_utils.dart';
 import '../../../shared/models/app_info.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
+import '../../../shared/widgets/jktiles_logo.dart';
 
 /// Diagnostics screen displaying environment, platform, and appearance controls.
 class StatusScreen extends ConsumerWidget {
@@ -34,7 +35,7 @@ class StatusScreen extends ConsumerWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.apps_rounded),
+                  leading: const JKtilesLogo(size: 40, borderRadius: 10),
                   title: const Text('Application'),
                   subtitle: Text('${info.appName} v${info.version}'),
                 ),

@@ -39,6 +39,14 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
     return parsed;
   }
 
+  void _applyRoomPreset(double lengthFt, double widthFt) {
+    _lengthController.text = lengthFt.toStringAsFixed(0);
+    _widthController.text = widthFt.toStringAsFixed(0);
+    ref
+        .read(calculatorControllerProvider.notifier)
+        .applyRoomPreset(lengthFt: lengthFt, widthFt: widthFt);
+  }
+
   Future<void> _pickCatalogTile(BuildContext context) async {
     final tiles = ref.read(catalogTilesProvider).value ?? const <TileProduct>[];
     if (tiles.isEmpty) return;
@@ -172,6 +180,30 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
                     'Room Area',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.spaceSm),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final preset in const [
+                          ('Bathroom 6×8 ft', 6.0, 8.0),
+                          ('Kitchen 10×10 ft', 10.0, 10.0),
+                          ('Bedroom 12×12 ft', 12.0, 12.0),
+                          ('Living 16×20 ft', 16.0, 20.0),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              right: AppConstants.spaceSm,
+                            ),
+                            child: ActionChip(
+                              label: Text(preset.$1),
+                              onPressed: () =>
+                                  _applyRoomPreset(preset.$2, preset.$3),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: AppConstants.spaceSm),

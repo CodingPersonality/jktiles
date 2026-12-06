@@ -48,6 +48,34 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     );
   }
 
+  void _showSubmissionDetails(
+    BuildContext context,
+    InquirySubmission submission,
+  ) {
+    final isDealer = submission.role == UserRole.dealer;
+    final total = submission.items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+    );
+    final summaryText = QuoteFormatter.formatTextSummary(
+      items: submission.items,
+      isDealer: isDealer,
+      total: total,
+      contactName: submission.contactName,
+      phone: submission.phone,
+      notes: submission.notes,
+    );
+    final csvText = QuoteFormatter.formatCsv(
+      items: submission.items,
+      isDealer: isDealer,
+    );
+    _showQuotePreview(
+      context,
+      summaryText: summaryText,
+      csvText: csvText,
+    );
+  }
+
   void _showQuotePreview(
     BuildContext context, {
     required String summaryText,
@@ -349,7 +377,9 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
           if (history.isNotEmpty) ...[
             const SizedBox(height: AppConstants.spaceLg),
             Text(
-              'Recent Inquiries (Preview Session)',
+              isFirebaseAvailable
+                  ? 'Recent Cloud Inquiries'
+                  : 'Recent Inquiries (Preview Session)',
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -364,8 +394,12 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                         : Icons.person_outline_rounded,
                     color: theme.colorScheme.primary,
                   ),
-                  title: Text('${submission.contactName} • ${submission.totalBoxes} boxes'),
+                  title: Text(
+                    '${submission.contactName} • ${submission.totalBoxes} boxes',
+                  ),
                   subtitle: Text('${submission.id} • ${submission.phone}'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _showSubmissionDetails(context, submission),
                 ),
               ),
           ],
