@@ -1,0 +1,227 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/constants/app_constants.dart';
+import '../../../shared/widgets/adaptive_scaffold.dart';
+import '../../../shared/widgets/error_view.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../../calculator/presentation/calculator_providers.dart';
+import '../../inquiry/presentation/inquiry_providers.dart';
+import '../domain/tile_product.dart';
+import 'catalog_providers.dart';
+import 'widgets/tile_swatch_preview.dart';
+
+/// Detailed product view for a single [TileProduct].
+class TileDetailScreen extends ConsumerWidget {
+  const TileDetailScreen({
+    super.key,
+    required this.tileId,
+  });
+
+  final String tileId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tilesAsync = ref.watch(catalogTilesProvider);
+    final isDealer = ref.watch(authControllerProvider)?.isDealer ?? false;
+
+    return tilesAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator.adaptive()),
+      ),
+      error: (err, _) => Scaffold(
+        body: ErrorView(
+          title: 'Failed to load tile',
+          message: err.toString(),
+          onRetry: () => context.go(AppConstants.catalogRoute),
+        ),
+      ),
+      data: (tiles) {
+        TileProduct? tile;
+        for (final item in tiles) {
+          if (item.id == tileId) {
+            tile = item;
+            break;
+          }
+        }
+        if (tile == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Tile Not Found')),
+            body: ErrorView(
+              title: 'Tile not found',
+              message: 'This tile SKU could not be found in the catalog.',
+              onRetry: () => context.go(AppConstants.catalogRoute),
+            ),
+          );
+        }
+
+        final theme = Theme.of(context);
+        final activeRate = tile.priceForRole(isDealer: isDealer);
+        final boxPrice = activeRate * tile.coverageSqFtPerBox;
+
+        return AdaptiveScaffold(
+          title: tile.name,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TileSwatchPreview(tile: tile, height: 220, borderRadius: 16),
+              const SizedBox(height: AppConstants.spaceMd),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tile.name,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'SKU: ${tile.sku} • ${tile.category.label}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '₹${activeRate.toStringAsFixed(0)}/sq.ft',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '~₹${boxPrice.toStringAsFixed(0)} / box',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              Text(tile.description, style: theme.textTheme.bodyLarge),
+              const SizedBox(height: AppConstants.spaceMd),
+              Wrap(
+                spacing: AppConstants.spaceSm,
+                runSpacing: AppConstants.spaceSm,
+                children: [
+                  for (final room in tile.rooms)
+                    Chip(label: Text(room.label)),
+                ],
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              Card(
+                child: Column(
+                  children: [
+                    _SpecRow(label: 'Dimensions', value: tile.sizeLabel),
+                    const Divider(height: 1),
+                    _SpecRow(label: 'Surface Finish', value: tile.finish.label),
+                    const Divider(height: 1),
+                    _SpecRow(label: 'Color Tone', value: tile.colorName),
+                    const Divider(height: 1),
+                    _SpecRow(
+                      label: 'Packing',
+                      value:
+                          '${tile.tilesPerBox} tiles / box (${tile.coverageSqFtPerBox} sq.ft)',
+                    ),
+                    const Divider(height: 1),
+                    _SpecRow(
+                      label: 'Pricing Tier',
+                      value: isDealer
+                          ? 'Dealer Trade Rate (MRP ₹${tile.customerPricePerSqFt.toStringAsFixed(0)})'
+                          : 'Customer MRP',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppConstants.spaceLg),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        ref
+                            .read(calculatorControllerProvider.notifier)
+                            .selectTile(tile);
+                        context.go(AppConstants.calculatorRoute);
+                      },
+                      icon: const Icon(Icons.calculate_outlined),
+                      label: const Text('Calculate Boxes'),
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spaceMd),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        ref.read(inquiryItemsProvider.notifier).addTile(tile!);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content:
+                                Text('Added 1 box of ${tile.name} to Inquiry'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.add_shopping_cart_rounded),
+                      label: const Text('Add to Inquiry'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SpecRow extends StatelessWidget {
+  const _SpecRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spaceMd,
+        vertical: 12,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: AppConstants.spaceMd),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

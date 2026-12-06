@@ -7,8 +7,8 @@
 **Owner constraint:** No iPhone/Mac available — iOS cannot be manually tested. See Part A, Section 4.
 
 **Document type:** Project Specification & AI Collaboration Protocol
-**Status:** Draft v1.0 — Foundation Phase Complete (Verified on Android Device)
-**Last updated:** 2026-12-06
+**Status:** Draft v1.0 — Phase 2 (Core Features: Catalog, Calculator, Inquiry & Auth-Ready Architecture)
+**Last updated:** 2026-12-07
 
 > **How this file is organized:** This file combines what was previously two separate files — `TECHNICAL_SPEC.md` and `PROJECT_STATE.md`.
 > - **Part A — Technical Specification** is the stable reference (formerly `TECHNICAL_SPEC.md`). It rarely changes once the foundation is set.
@@ -19,10 +19,10 @@
 
 ## 0. Quick Orientation (read first)
 
-- **Current phase:** Foundation / Base Setup Complete — Ready for Phase 2 (JKtiles Feature Definition & Build)
-- **Current blocking priority (P0):** _None — Android toolchain, `flutter doctor`, automated tests (`6/6`), debug APK build, and live Android phone launch (`SM M526B`) all verified._
-- **Last session summary:** Installed Android SDK `cmdline-tools;latest`, accepted all Android SDK licenses, verified `[√] Android toolchain` in `flutter doctor`, installed and launched `JKtiles` on physical Android phone `SM M526B` (clean startup, `PID 30237`, zero errors), added `core_foundation_test.dart`, verified `flutter analyze` (0 issues) and `flutter test` (`6/6` passed), updated `PROJECT_MASTER.md`, and committed to Git.
-- **Safe to assume:** Only the foundation shell and packages listed in Part B exist right now. No business logic, backend API, or domain screens exist yet.
+- **Current phase:** Phase 2A Complete (Core App Built & Verified on Android) — Ready for Phase 2B (Live Firebase Auth & Cloud Firestore)
+- **Current blocking priority (P0):** _None for local app build/testing; live Firebase Auth & Firestore connection requires Owner's Firebase project + Google sign-in (Phase 2B)._
+- **Last session summary:** Built Phase 2 core JKtiles features in **Luxury Stone & Gold** theme: responsive 4-tab shell (`Catalog`, `Calculator`, `Inquiry`, `Account`), 10-SKU seeded tile catalog with search & filters, tile detail screen, area & box calculator (feet/meters, wastage %, customer vs dealer cost), inquiry quote cart with clipboard copy & preview history, and Customer/Dealer auth-ready repository layer. Verified `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug`, and cold-launch on physical Android phone `SM M526B` (`PID 8151`, 0 errors).
+- **Safe to assume:** Core UI, calculator math, and repository interfaces are built and verified on Android. Catalog, auth, and inquiries currently run against local preview repositories until Firebase is linked in Phase 2B.
 
 ---
 ---
@@ -181,12 +181,18 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-06 | Android `cmdline-tools;latest` installed & SDK licenses accepted | Installed to `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest`; `flutter doctor` Android toolchain now `[√]` |
 | 2026-12-06 | Live Android device run verified (`SM M526B`, Android 13) | Installed & launched `app-debug.apk` (`com.jktiles.jktiles/.MainActivity`, `PID 30237`, Impeller OpenGLES initialized, 0 errors in `logcat`) |
 | 2026-12-06 | Foundation test suite expanded (`6/6` passing) | Added `test/core_foundation_test.dart`; `flutter analyze` (0 issues) and `flutter test` (6/6 passed) |
+| 2026-12-07 | Luxury Stone & Gold theme applied | Deep Charcoal `#121215`, Stone `#1B1C20`, Warm Gold `#D4AF37`, plus optional Warm Ivory light mode (`core/theme/`) |
+| 2026-12-07 | Phase 2 Tile Catalog & Search built | `TileProduct`, `TileCatalogRepository` (10 sample SKUs), `CatalogScreen` (search, room/finish/size/stock filters, responsive 1–3 col layout), `TileDetailScreen`, and procedural `TileSwatchPreview` |
+| 2026-12-07 | Phase 2 Tile Area & Box Calculator built | `TileCalculatorService` (feet/meters, room L×W or direct area, wastage %, customer/dealer pricing) & `CalculatorScreen` |
+| 2026-12-07 | Phase 2 Customer/Dealer Inquiry & Auth-ready Account built | `InquiryScreen` (box steppers, clipboard quote copy, local history) & `AccountScreen` (`UserRole.customer` / `UserRole.dealer`, preview auth repository ready for Firebase) |
+| 2026-12-07 | Responsive 4-tab `AppShell` wired via `GoRouter` | `NavigationBar` (phones) / `NavigationRail` (wide screens) across Catalog, Calculator, Inquiry (with badge), and Account |
+| 2026-12-07 | Phase 2 tests, APK build & live phone launch verified | `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug` (`47.6s`), installed & cold-launched on `SM M526B` (`PID 8151`, 0 errors) |
 
 ## 2. In Progress 🔄
 
 | Item | Owner/Model | Status detail |
 |---|---|---|
-| _(none)_ | — | Foundation Phase is complete; waiting for Owner to define JKtiles features & branding for Phase 2 |
+| Phase 2B — Live Firebase Auth & Cloud Firestore integration | Waiting on Owner | Requires Owner to add Firebase plugin / sign in to Google & link a Firebase project |
 
 ## 3. Backlog / To-Do (Prioritized)
 
@@ -194,8 +200,10 @@ No architectural decision (state management choice, folder structure, core depen
 
 | Priority | Task | Notes |
 |---|---|---|
-| P1 | Gather JKtiles product requirements (screens, features, catalog/business logic, branding/logo) from Owner | Next active step before building feature modules under `lib/features/` |
-| P2 | Design and build Phase 2 core feature screens & data models in `lib/features/` | Follow modular Riverpod + GoRouter architecture |
+| P1 | Link live Firebase project (`firebase_core`, `firebase_auth`, `cloud_firestore`) via Firebase plugin / `flutterfire configure` | Swap `PreviewAuthRepository`, `LocalSeedTileCatalogRepository`, and `LocalInquiryRepository` to live Firebase implementations |
+| P1 | Configure Firestore security rules for Customer vs Dealer pricing & inquiry submissions | Ensure dealer trade prices and user inquiries are properly protected |
+| P2 | Replace procedural tile swatches with real JKtiles product photos & brand logo | Owner can provide tile photos/PDF catalog or logo assets under `assets/images/` |
+| P2 | Add Dealer bulk CSV / WhatsApp direct share / PDF quote export | Enhances dealer & customer inquiry workflow |
 | P3 | Investigate cloud-based iOS build/test CI (e.g., Codemagic or GitHub Actions macOS runner) | Substitute for local physical iOS device / Mac testing |
 | P3 | Add CI pipeline (lint + test + Android/iOS build check) once remote Git repo is set up | Automates Part A quality checks |
 
@@ -205,7 +213,8 @@ No architectural decision (state management choice, folder structure, core depen
 |---|---|---|
 | iOS cannot be physically tested by Owner | Platform-specific bugs may go unnoticed until a real device/tester is available | Favor pure-Flutter/Dart solutions over native plugins; flag every iOS-relevant change here explicitly |
 | Multiple AI models will touch this codebase | Risk of inconsistent style, silently reversed decisions, or duplicate effort | This file + mandatory read/update workflow; Decisions Log below is binding |
-| `ios/` runner, `Info.plist`, and adaptive UI (`HomeScreen`, `StatusScreen`, `AdaptiveScaffold`) | **Unverified on iOS — requires manual check / macOS CI** (only verified via cross-platform Dart static analysis and widget tests on Windows) | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; verify via macOS CI later |
+| `ios/` runner, `Info.plist`, and Phase 2 adaptive UI (`AppShell`, `CatalogScreen`, `TileDetailScreen`, `CalculatorScreen`, `InquiryScreen`, `AccountScreen`, `StatusScreen`) | **Unverified on iOS — requires manual check / macOS CI** (only verified via cross-platform Dart static analysis, widget tests, and physical Android phone `SM M526B`) | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; verify via macOS CI later |
+| Catalog, Auth & Inquiries currently use local preview repositories | Data resets when app restarts and is not synced across devices yet | Complete Phase 2B Firebase Auth & Cloud Firestore wiring once Owner connects a Firebase project |
 
 ## 5. Decisions Log
 
@@ -220,6 +229,9 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-06 | Use **Riverpod** (`flutter_riverpod ^3.5.0`) for state management | Pure Dart/Flutter (no native iOS/Android code), compile-time safe, strong community support, easy to test | Gemini (foundation session) |
 | 2026-12-06 | Use **GoRouter** (`go_router ^18.1.5`) for navigation/routing | Official Flutter team package, pure Dart, declarative routes with built-in fallback error screen | Gemini (foundation session) |
 | 2026-12-06 | Pin initial toolchain & dependencies: Flutter `3.50.2` (stable), Dart `3.14.2`, `material_ui ^1.1.0` (`1.12.0`), `cupertino_icons ^1.0.8` (`1.0.9`), `flutter_lints ^6.0.0` | Ensures reproducible builds and satisfies Part A version tracking | Gemini (foundation session) |
+| 2026-12-06 | Adopt **Luxury Stone & Gold** visual theme (Deep Charcoal `#141416`, Stone `#1E1E22`, Warm Gold `#D4AF37`, Ivory `#F4EFE6`) | Owner-selected brand aesthetic for JKtiles; supports both dark-first luxury mode and warm ivory light mode | Gemini (Phase 2 session) |
+| 2026-12-06 | Use feature-first modular architecture (`catalog`, `calculator`, `inquiry`, `auth`) with abstract repository interfaces (`TileCatalogRepository`, `AuthRepository`, `InquiryRepository`) | Lets Owner use and test the full app immediately on Android while keeping Firebase Auth + Cloud Firestore as a clean drop-in swap once Firebase project credentials are linked | Gemini (Phase 2 session) |
+| 2026-12-06 | Defer `firebase_core` / `firebase_auth` / `cloud_firestore` package wiring to Phase 2B (after Owner links Firebase project) | Adding Firebase Gradle/CocoaPods plugins without `google-services.json` / `GoogleServiceInfo.plist` / `firebase_options.dart` would break builds; requires Owner Google account sign-in | Gemini (Phase 2 session) |
 
 ## 6. Detailed Change Log
 
@@ -231,6 +243,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-06 | Claude (merge session) | Merged `TECHNICAL_SPEC.md` and `PROJECT_STATE.md` into `PROJECT_MASTER.md`. No content removed; file cross-references updated to point to Part A / Part B. No executable code yet. |
 | 2026-12-06 23:05 IST | Gemini (foundation session) | Analyzed workspace (found empty native Android template and no Flutter SDK). Installed Flutter `3.50.2` / Dart `3.14.2` to `C:\Users\Patel\develop\flutter`, added to User `PATH`, and pre-cached Android artifacts. Replaced native template with fresh Flutter project (`jktiles`, `com.jktiles`, Android+iOS). Added `flutter_riverpod ^3.5.0` and `go_router ^18.1.5`. Updated `analysis_options.yaml`, `AndroidManifest.xml`, and `Info.plist`. Created modular foundation in `lib/` (`main.dart`, `app.dart`, `core/config/app_config.dart`, `core/constants/app_constants.dart`, `core/theme/*`, `core/utils/platform_utils.dart`, `core/errors/*`, `core/network/network_client.dart`, `routes/app_router.dart`, `shared/*`, `features/home/presentation/*`), `assets/` placeholders, and `test/widget_test.dart`. Verified `flutter analyze` (0 issues), `flutter test` (2/2 passed), and `flutter build apk --debug` (`app-debug.apk` built). Saved `PROJECT_MASTER.md` and initialized Git. |
 | 2026-12-06 23:42 IST | Gemini (foundation verification) | Downloaded and installed Android SDK `cmdline-tools;latest` (`commandlinetools-win-17093898_latest.zip`, SHA-1 verified), accepted Android SDK licenses, and verified `[√] Android toolchain` in `flutter doctor`. Installed and launched `app-debug.apk` on physical Android device `SM M526B` (`PID 30237`, zero errors). Added `test/core_foundation_test.dart`; verified `flutter analyze` (0 issues) and `flutter test` (`6/6` passed). Tracked generated `devtools_options.yaml`, updated `PROJECT_MASTER.md`, and committed to Git. |
+| 2026-12-07 00:00 IST | Gemini (Phase 2A session) | Gathered Owner requirements (Customers & Dealers, Tile Catalog & Search, Area & Box Calculator, Firebase Auth+DB target, Luxury Stone & Gold theme). Updated theme (`app_colors.dart`, `app_theme.dart`, `theme_provider.dart`), constants (`app_constants.dart`), and built modular features under `lib/features/catalog/`, `lib/features/calculator/`, `lib/features/inquiry/`, and `lib/features/auth/`, plus responsive 4-tab `AppShell` (`shared/widgets/app_shell.dart`) and `GoRouter` (`routes/app_router.dart`). Removed superseded `home_screen.dart`. Fixed card layout overflow and theme text-style lerp mismatch caught during testing. Verified `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug`, and live cold-launch on `SM M526B` (`PID 8151`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 
 ## 7. Core Requirements Reminder (do not lose these)
 

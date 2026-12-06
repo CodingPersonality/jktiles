@@ -5,7 +5,7 @@ import 'package:jktiles/app.dart';
 import 'package:jktiles/core/theme/responsive.dart';
 
 void main() {
-  testWidgets('App shell renders HomeScreen and navigates to diagnostics', (
+  testWidgets('Catalog loads and navigates across Calculator, Inquiry, and Account tabs', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -15,14 +15,53 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('JKtiles'), findsAtLeastNWidgets(1));
-    expect(find.text('View App Diagnostics'), findsOneWidget);
+    // Catalog tab renders seeded tiles
+    expect(find.text('JKtiles'), findsOneWidget);
+    expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
 
-    await tester.tap(find.text('View App Diagnostics'));
+    // Navigate to Calculator tab
+    await tester.tap(find.text('Calculator'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tile & Box Calculator'), findsOneWidget);
+    expect(find.text('Boxes Needed'), findsOneWidget);
+
+    // Navigate to Inquiry tab
+    await tester.tap(find.text('Inquiry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quote & Inquiry List'), findsOneWidget);
+    expect(find.text('Your inquiry list is empty'), findsOneWidget);
+
+    // Navigate to Account tab
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account & Role'), findsOneWidget);
+    expect(find.text('Cloud Sync: Preview Mode'), findsOneWidget);
+  });
+
+  testWidgets('Dealer Preview updates catalog pricing from MRP to Dealer Rates', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: JKtilesApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Foundation Diagnostics'), findsOneWidget);
-    expect(find.text('Dark Appearance'), findsOneWidget);
+    expect(find.text('Customer MRP'), findsOneWidget);
+
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+
+    final dealerBtn = find.text('Dealer Preview');
+    await tester.ensureVisible(dealerBtn);
+    await tester.tap(dealerBtn);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Catalog'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dealer Rates'), findsOneWidget);
   });
 
   test('Responsive sizeClassForWidth classifies breakpoints accurately', () {

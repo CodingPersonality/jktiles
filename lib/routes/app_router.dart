@@ -3,23 +3,73 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_constants.dart';
-import '../features/home/presentation/home_screen.dart';
+import '../features/auth/presentation/account_screen.dart';
+import '../features/calculator/presentation/calculator_screen.dart';
+import '../features/catalog/presentation/catalog_screen.dart';
+import '../features/catalog/presentation/tile_detail_screen.dart';
 import '../features/home/presentation/status_screen.dart';
+import '../features/inquiry/presentation/inquiry_screen.dart';
+import '../shared/widgets/app_shell.dart';
 import '../shared/widgets/error_view.dart';
 
 /// Provides the application's [GoRouter] instance via Riverpod.
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: AppConstants.homeRoute,
+    initialLocation: AppConstants.catalogRoute,
     routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppConstants.catalogRoute,
+                name: 'catalog',
+                builder: (context, state) => const CatalogScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppConstants.calculatorRoute,
+                name: 'calculator',
+                builder: (context, state) => const CalculatorScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppConstants.inquiryRoute,
+                name: 'inquiry',
+                builder: (context, state) => const InquiryScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppConstants.accountRoute,
+                name: 'account',
+                builder: (context, state) => const AccountScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
       GoRoute(
-        path: AppConstants.homeRoute,
-        name: 'home',
-        builder: (context, state) => const HomeScreen(),
+        path: '${AppConstants.tileDetailRoute}/:id',
+        name: 'tileDetail',
+        builder: (context, state) {
+          final tileId = state.pathParameters['id'] ?? '';
+          return TileDetailScreen(tileId: tileId);
+        },
       ),
       GoRoute(
         path: AppConstants.statusRoute,
-        name: 'status',
+        name: 'diagnostics',
         builder: (context, state) => const StatusScreen(),
       ),
     ],
@@ -28,7 +78,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       body: ErrorView(
         title: 'Screen not found',
         message: 'The requested screen could not be opened.',
-        onRetry: () => context.go(AppConstants.homeRoute),
+        onRetry: () => context.go(AppConstants.catalogRoute),
       ),
     ),
   );

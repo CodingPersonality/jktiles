@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/platform_utils.dart';
 import '../../../shared/models/app_info.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
-import 'home_screen.dart';
 
-/// Second navigable screen displaying environment and theme diagnostics.
+/// Diagnostics screen displaying environment, platform, and appearance controls.
 class StatusScreen extends ConsumerWidget {
   const StatusScreen({super.key});
 
@@ -60,7 +60,7 @@ class StatusScreen extends ConsumerWidget {
               subtitle: Text(
                 themeMode == ThemeMode.system
                     ? 'Following system setting'
-                    : (isDark ? 'Dark mode forced' : 'Light mode forced'),
+                    : (isDark ? 'Dark mode active' : 'Light mode active'),
               ),
               value: isDark,
               onChanged: (enabled) {

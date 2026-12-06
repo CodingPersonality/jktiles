@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
-import 'features/home/presentation/home_screen.dart';
+import 'core/theme/theme_provider.dart';
 import 'routes/app_router.dart';
 
 /// Root widget configuring Riverpod state, GoRouter navigation, and themes.
