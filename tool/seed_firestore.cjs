@@ -6,11 +6,11 @@
  *      https://console.firebase.google.com/project/jktiles-app-2026/settings/serviceaccounts/adminsdk
  *   2. Run in PowerShell:
  *      $env:GOOGLE_APPLICATION_CREDENTIALS="C:\path\to\serviceAccountKey.json"
- *      npx -y -p firebase-admin node tool/seed_firestore.mjs
+ *      npx -y -p firebase-admin node tool/seed_firestore.cjs
  */
 
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+const { initializeApp, applicationDefault } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
 
 initializeApp({
   credential: applicationDefault(),
@@ -242,7 +242,12 @@ async function run() {
     });
   }
   await batch.commit();
-  console.log(`Seeded ${seedTiles.length} tiles and dealer_prices documents.`);
+
+  const tilesSnap = await db.collection('tiles').get();
+  const dealerSnap = await db.collection('dealer_prices').get();
+  console.log(
+    `Verified in Firestore: ${tilesSnap.size} tiles, ${dealerSnap.size} dealer_prices.`,
+  );
 }
 
 run().catch((err) => {

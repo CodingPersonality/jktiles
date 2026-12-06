@@ -19,10 +19,10 @@
 
 ## 0. Quick Orientation (read first)
 
-- **Current phase:** Release-Verified Android App — Tile Catalog, Compare, Favorites, Calculator, Inquiry & Quote Export, and Live Firebase Auth/Firestore Verified on `SM M526B`
-- **Current blocking priority (P0):** _None — 13/13 tests pass, R8-minified release APK (`52.0 MB`) built and verified on `SM M526B` (`PID 19442`). Remaining steps require Owner assets/accounts (Firestore catalog seeding, real photos, GitHub remote for macOS iOS CI, release signing keystore)._
-- **Last session summary:** Built **Compare Tiles** side-by-side comparison (`CompareTilesNotifier`, `CompareScreen`, compare toggles on `CatalogScreen` & `TileDetailScreen`), added Inquiry status badges & formatted timestamps (`InquirySubmission.status`), fixed Gradle JVM OOM during `--release` on 8 GB RAM host (`-Xmx2560m`, `org.gradle.workers.max=2` in `android/gradle.properties`), verified `flutter analyze` (0 issues), `flutter test` (`13/13` passed), `flutter build apk --release` (`52.0 MB`, `144.9s`), and live release APK launch on `SM M526B` (`PID 19442`, 0 errors).
-- **Safe to assume:** Live Firebase Auth and Cloud Firestore inquiries/profiles are wired and deployed on `jktiles-app-2026`. The `tiles` / `dealer_prices` Firestore collections are empty until seeded, so the catalog safely displays the 10-SKU `LocalSeedTileCatalogRepository` seed list as fallback.
+- **Current phase:** Step 1 Complete (Live Cloud Firestore Catalog Seeded) — Ready for Step 2 (Product Photos, Showroom Details & Custom Features)
+- **Current blocking priority (P0):** _None — Cloud Firestore `tiles` (10) and `dealer_prices` (10) are live and verified in `jktiles-app-2026`._
+- **Last session summary:** Seeded Cloud Firestore `(default)` database in `jktiles-app-2026` using `tool/seed_firestore.cjs` and Owner's temporary service account key (verified `10 tiles` and `10 dealer_prices` documents live in Firestore). Updated `PROJECT_MASTER.md` and committed to Git.
+- **Safe to assume:** Live Firebase Auth (`3` test users), Cloud Firestore (`tiles`, `dealer_prices`, `users`, `favorites`, `inquiries`), Security Rules, and R8-verified Android release APK are all live and working.
 
 ---
 ---
@@ -200,6 +200,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 | Firestore catalog seed script created & tests (`12/12`) verified | Added `tool/seed_firestore.mjs`, verified `flutter analyze` (0 issues), `flutter test` (`12/12` passed), `flutter build apk --debug` (`68.5s`), launched on `SM M526B` (`PID 11157`, 0 errors) |
 | 2026-12-07 | Side-by-Side Tile Compare & Inquiry status polish built | Added `CompareTilesNotifier` (up to 3 tiles), `CompareScreen` (`/compare`), compare toggles on Catalog & Detail, and Inquiry `status` chip + timestamp |
 | 2026-12-07 | Android Release APK (`--release`) & Gradle RAM tuning verified | Tuned `android/gradle.properties` (`-Xmx2560m`, `workers.max=2`); `flutter analyze` (0 issues), `flutter test` (`13/13` passed), `flutter build apk --release` (`52.0 MB`, `144.9s`), launched on `SM M526B` (`PID 19442`, 0 errors) |
+| 2026-12-07 | Live Cloud Firestore catalog seeded (`tiles` & `dealer_prices`) | Converted seed script to `tool/seed_firestore.cjs`, ran against `jktiles-app-2026`, verified `10 tiles` and `10 dealer_prices` documents live in Firestore |
 
 ## 2. In Progress 🔄
 
@@ -213,9 +214,8 @@ No architectural decision (state management choice, folder structure, core depen
 
 | Priority | Task | Notes |
 |---|---|---|
-| P1 | Seed initial `tiles` and `dealer_prices` collections in Cloud Firestore (`jktiles-app-2026`) | Run `tool/seed_firestore.mjs` once a Firebase service account JSON is downloaded from Firebase Console |
-| P2 | Replace procedural tile swatches with real JKtiles product photos (when catalog photos are ready) | Brand logo (`jktiles_logo.jpg`) & launcher icons are now complete |
-| P2 | Push repo to GitHub so `.github/workflows/ci.yml` runs automated macOS iOS & Android builds | CI config is ready; needs remote GitHub repo |
+| P2 | Replace procedural tile swatches with real JKtiles product photos & add Showroom Contact / Custom Features (Step 2–3) | Next step in Owner's 4-step walkthrough |
+| P2 | Push repo to GitHub so `.github/workflows/ci.yml` runs automated macOS iOS & Android builds (Step 4) | CI config is ready; needs remote GitHub repo |
 | P3 | Configure production Android Play Store release signing keystore (before Play Store upload) | Release APK currently uses debug signing config in `android/app/build.gradle.kts` |
 
 ## 4. Risks & Unverified Items ⚠️
@@ -225,7 +225,6 @@ No architectural decision (state management choice, folder structure, core depen
 | iOS cannot be physically tested by Owner | Platform-specific bugs may go unnoticed until a real device/tester is available | Favor pure-Flutter/Dart solutions over native plugins; flag every iOS-relevant change here explicitly |
 | Multiple AI models will touch this codebase | Risk of inconsistent style, silently reversed decisions, or duplicate effort | This file + mandatory read/update workflow; Decisions Log below is binding |
 | `ios/` runner, `Info.plist`, `GoogleService-Info.plist`, Firebase iOS plugins (`firebase_core`, `firebase_auth`, `cloud_firestore`), and Phase 2 adaptive UI | **Unverified on iOS — requires manual check / macOS CI** (verified via cross-platform Dart static analysis, widget tests, and physical Android phone `SM M526B`; iOS CocoaPods/Xcode resource linking has not been built on macOS) | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; verify iOS Firebase build via macOS CI later |
-| Firestore `tiles` & `dealer_prices` collections are currently unseeded | Catalog returns `LocalSeedTileCatalogRepository.seedTiles` fallback until documents are added to Firestore | Seed `tiles` and `dealer_prices` via Firebase Console or a one-time admin script |
 | `firestore.rules` emulator suite dry-run not run locally | Rules compiled & deployed to Firebase cloud cleanly, but automated rules unit tests via Firebase Emulator were not executed | Test live reads/writes from phone and add Firestore rules emulator tests if needed |
 
 ## 5. Decisions Log
@@ -265,6 +264,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 01:14 IST | Gemini (Favorites, Export & CI session) | Confirmed `1` live Firebase Auth guest user from phone testing. Built Saved Favorites (`lib/features/favorites/`, heart toggles on `CatalogScreen` & `TileDetailScreen`, `Favorites` filter chip) and Quote Export Preview / Dealer CSV (`lib/features/inquiry/domain/quote_formatter.dart`, `InquiryScreen`). Delegated `users/{userId}/favorites/{tileId}` rules to `firestore-rules-author` and deployed updated `firestore.rules` to `jktiles-app-2026`. Added `.github/workflows/ci.yml` for lint/test, Android APK, and macOS iOS (`--no-codesign`) builds. Expanded `test/core_foundation_test.dart` (`11/11` tests passing, `0` analyze issues). Built APK (`105.3s`) and launched on `SM M526B` (`PID 4934`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 01:30 IST | Gemini (Branding & UX polish session) | Confirmed `3` live Firebase Auth accounts on `jktiles-app-2026`. Generated luxury gold monogram logo (`assets/images/jktiles_logo.jpg`), registered asset in `pubspec.yaml`, created `lib/shared/widgets/jktiles_logo.dart`, updated `CatalogScreen` & `StatusScreen`, and generated all Android (`mipmap-*`) and iOS (`AppIcon.appiconset`) launcher icon PNGs. Added Calculator 1-tap room presets (`CalculatorController.applyRoomPreset`, `CalculatorScreen`), clickable Inquiry receipt preview (`InquiryScreen._showSubmissionDetails`), and `tool/seed_firestore.mjs` for seeding Cloud Firestore. Expanded `test/core_foundation_test.dart` (`12/12` tests passing, `0` analyze issues). Built APK (`68.5s`) and launched on `SM M526B` (`PID 11157`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 02:00 IST | Gemini (Compare & Release session) | Built Side-by-Side Tile Compare (`lib/features/catalog/presentation/compare_providers.dart`, `compare_screen.dart`, `/compare` route, toggles on `CatalogScreen` & `TileDetailScreen`). Added `status` field & formatted timestamps to `InquirySubmission` / `FirestoreInquiryRepository` / `InquiryScreen`. Diagnosed JVM `OutOfMemoryError` (`-Xmx8G` on 8 GB RAM host) during `--release` R8 build; tuned `android/gradle.properties` (`-Xmx2560m`, `workers.max=2`) and removed crash log. Verified `flutter analyze` (0 issues), `flutter test` (`13/13` passed), `flutter build apk --release` (`52.0 MB`, `144.9s`), and live release APK launch on `SM M526B` (`PID 19442`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
+| 2026-12-07 02:23 IST | Gemini (Firestore Seed session) | Replaced `tool/seed_firestore.mjs` with `tool/seed_firestore.cjs` and ran against `jktiles-app-2026` using temporary `firebase-admin` in `%TEMP%` and Owner's downloaded service account key (never committed). Verified `10 tiles` and `10 dealer_prices` documents live in Cloud Firestore. Updated `PROJECT_MASTER.md` and committed to Git. |
 
 ## 7. Core Requirements Reminder (do not lose these)
 
