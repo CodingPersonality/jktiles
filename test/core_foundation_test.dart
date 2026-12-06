@@ -183,6 +183,34 @@ void main() {
     expect(find.text('320.0 sq.ft'), findsOneWidget);
   });
 
+  testWidgets('Compare tiles flow adds tiles and opens CompareScreen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final firstCompare = find.byTooltip('Compare tile').first;
+    await tester.ensureVisible(firstCompare);
+    await tester.tap(firstCompare);
+    await tester.pumpAndSettle();
+
+    final secondCompare = find.byTooltip('Compare tile').first;
+    await tester.ensureVisible(secondCompare);
+    await tester.tap(secondCompare);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Compare selected tiles'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Compare Tiles'), findsOneWidget);
+    expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
+    expect(find.text('Nero Marquina Royale'), findsOneWidget);
+  });
+
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {
     const client = UnconfiguredNetworkClient();
 

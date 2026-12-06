@@ -6,6 +6,7 @@ import '../core/constants/app_constants.dart';
 import '../features/auth/presentation/account_screen.dart';
 import '../features/calculator/presentation/calculator_screen.dart';
 import '../features/catalog/presentation/catalog_screen.dart';
+import '../features/catalog/presentation/compare_screen.dart';
 import '../features/catalog/presentation/tile_detail_screen.dart';
 import '../features/home/presentation/status_screen.dart';
 import '../features/inquiry/presentation/inquiry_screen.dart';
@@ -66,6 +67,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final tileId = state.pathParameters['id'] ?? '';
           return TileDetailScreen(tileId: tileId);
         },
+      ),
+      GoRoute(
+        path: AppConstants.compareRoute,
+        name: 'compare',
+        builder: (context, state) => const CompareScreen(),
       ),
       GoRoute(
         path: AppConstants.statusRoute,

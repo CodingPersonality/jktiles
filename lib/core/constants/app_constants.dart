@@ -17,6 +17,7 @@ class AppConstants {
   // Named route paths
   static const String catalogRoute = '/';
   static const String tileDetailRoute = '/tile';
+  static const String compareRoute = '/compare';
   static const String calculatorRoute = '/calculator';
   static const String inquiryRoute = '/inquiry';
   static const String accountRoute = '/account';

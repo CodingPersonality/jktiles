@@ -13,6 +13,7 @@ import '../../favorites/presentation/favorites_providers.dart';
 import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
+import 'compare_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
 
 /// Main JKtiles catalog screen with search, attribute filters, and role pricing.
@@ -51,6 +52,15 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           ],
         ),
         actions: [
+          if (ref.watch(compareTilesProvider).isNotEmpty)
+            IconButton(
+              tooltip: 'Compare selected tiles',
+              icon: Badge.count(
+                count: ref.watch(compareTilesProvider).length,
+                child: const Icon(Icons.compare_arrows_rounded),
+              ),
+              onPressed: () => context.push(AppConstants.compareRoute),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: AppConstants.spaceSm),
             child: ActionChip(
@@ -293,6 +303,9 @@ class _TileProductCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final activePrice = tile.priceForRole(isDealer: isDealer);
     final isFavorite = ref.watch(favoritesProvider).contains(tile.id);
+    final isCompared = ref
+        .watch(compareTilesProvider)
+        .any((item) => item.id == tile.id);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -316,6 +329,36 @@ class _TileProductCard extends ConsumerWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: isCompared ? 'Remove from compare' : 'Compare tile',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    icon: Icon(
+                      Icons.compare_arrows_rounded,
+                      size: 20,
+                      color: isCompared
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    onPressed: () {
+                      final added =
+                          ref.read(compareTilesProvider.notifier).toggle(tile);
+                      if (!added) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'You can compare up to 3 tiles at a time.',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
                   ),
                   IconButton(
                     tooltip: isFavorite ? 'Remove favorite' : 'Save favorite',

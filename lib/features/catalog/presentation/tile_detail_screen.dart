@@ -11,6 +11,7 @@ import '../../favorites/presentation/favorites_providers.dart';
 import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
+import 'compare_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
 
 /// Detailed product view for a single [TileProduct].
@@ -61,10 +62,31 @@ class TileDetailScreen extends ConsumerWidget {
         final activeRate = tile.priceForRole(isDealer: isDealer);
         final boxPrice = activeRate * tile.coverageSqFtPerBox;
         final isFavorite = ref.watch(favoritesProvider).contains(tile.id);
+        final isCompared = ref
+            .watch(compareTilesProvider)
+            .any((item) => item.id == tile!.id);
 
         return AdaptiveScaffold(
           title: tile.name,
           actions: [
+            IconButton(
+              tooltip: isCompared ? 'Remove from compare' : 'Compare tile',
+              icon: Icon(
+                Icons.compare_arrows_rounded,
+                color: isCompared ? theme.colorScheme.primary : null,
+              ),
+              onPressed: () {
+                final added =
+                    ref.read(compareTilesProvider.notifier).toggle(tile!);
+                if (!added) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('You can compare up to 3 tiles at a time.'),
+                    ),
+                  );
+                }
+              },
+            ),
             IconButton(
               tooltip: isFavorite ? 'Remove favorite' : 'Save favorite',
               icon: Icon(

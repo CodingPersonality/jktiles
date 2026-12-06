@@ -83,6 +83,9 @@ class FirestoreInquiryRepository implements InquiryRepository {
           items: items,
           notes: data['notes'] as String? ?? '',
           createdAt: createdAt,
+          status: (data['status'] as String?)?.trim().isNotEmpty == true
+              ? data['status'] as String
+              : 'Submitted',
         );
       }).toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));

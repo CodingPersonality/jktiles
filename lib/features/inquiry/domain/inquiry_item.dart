@@ -36,6 +36,7 @@ class InquirySubmission {
     required this.items,
     required this.notes,
     required this.createdAt,
+    this.status = 'Submitted',
   });
 
   final String id;
@@ -45,6 +46,7 @@ class InquirySubmission {
   final List<InquiryItem> items;
   final String notes;
   final DateTime createdAt;
+  final String status;
 
   int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
 }

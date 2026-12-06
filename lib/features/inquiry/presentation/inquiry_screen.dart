@@ -48,6 +48,14 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     );
   }
 
+  String _formatDate(DateTime dt) {
+    final day = dt.day.toString().padLeft(2, '0');
+    final month = dt.month.toString().padLeft(2, '0');
+    final hour = dt.hour.toString().padLeft(2, '0');
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '$day/$month/${dt.year} $hour:$minute';
+  }
+
   void _showSubmissionDetails(
     BuildContext context,
     InquirySubmission submission,
@@ -397,8 +405,13 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                   title: Text(
                     '${submission.contactName} • ${submission.totalBoxes} boxes',
                   ),
-                  subtitle: Text('${submission.id} • ${submission.phone}'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  subtitle: Text(
+                    '${_formatDate(submission.createdAt)} • ${submission.phone}',
+                  ),
+                  trailing: Chip(
+                    label: Text(submission.status),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   onTap: () => _showSubmissionDetails(context, submission),
                 ),
               ),
