@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/errors/app_exception.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -224,21 +225,41 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                                 );
                                 return;
                               }
-                              final saved = await ref
-                                  .read(inquiryHistoryProvider.notifier)
-                                  .submit(
-                                    contactName: _nameController.text,
-                                    phone: _phoneController.text,
-                                    notes: _notesController.text,
-                                  );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Saved inquiry ${saved.id} (preview mode — link Firebase for cloud sync)',
+                              try {
+                                final saved = await ref
+                                    .read(inquiryHistoryProvider.notifier)
+                                    .submit(
+                                      contactName: _nameController.text,
+                                      phone: _phoneController.text,
+                                      notes: _notesController.text,
+                                    );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        isFirebaseAvailable
+                                            ? 'Inquiry submitted (${saved.id})'
+                                            : 'Saved inquiry ${saved.id} (preview mode)',
+                                      ),
                                     ),
-                                  ),
-                                );
+                                  );
+                                }
+                              } on AppException catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(e.message)),
+                                  );
+                                }
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Could not submit inquiry. Please check connection and try again.',
+                                      ),
+                                    ),
+                                  );
+                                }
                               }
                             },
                             icon: const Icon(Icons.send_rounded, size: 18),

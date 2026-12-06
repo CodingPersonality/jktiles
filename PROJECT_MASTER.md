@@ -7,7 +7,7 @@
 **Owner constraint:** No iPhone/Mac available — iOS cannot be manually tested. See Part A, Section 4.
 
 **Document type:** Project Specification & AI Collaboration Protocol
-**Status:** Draft v1.0 — Phase 2 (Core Features: Catalog, Calculator, Inquiry & Auth-Ready Architecture)
+**Status:** Draft v1.0 — Phase 2 Complete (Firebase Auth & Cloud Firestore Connected & Verified on Android)
 **Last updated:** 2026-12-07
 
 > **How this file is organized:** This file combines what was previously two separate files — `TECHNICAL_SPEC.md` and `PROJECT_STATE.md`.
@@ -19,10 +19,10 @@
 
 ## 0. Quick Orientation (read first)
 
-- **Current phase:** Phase 2A Complete (Core App Built & Verified on Android) — Ready for Phase 2B (Live Firebase Auth & Cloud Firestore)
-- **Current blocking priority (P0):** _None for local app build/testing; live Firebase Auth & Firestore connection requires Owner's Firebase project + Google sign-in (Phase 2B)._
-- **Last session summary:** Built Phase 2 core JKtiles features in **Luxury Stone & Gold** theme: responsive 4-tab shell (`Catalog`, `Calculator`, `Inquiry`, `Account`), 10-SKU seeded tile catalog with search & filters, tile detail screen, area & box calculator (feet/meters, wastage %, customer vs dealer cost), inquiry quote cart with clipboard copy & preview history, and Customer/Dealer auth-ready repository layer. Verified `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug`, and cold-launch on physical Android phone `SM M526B` (`PID 8151`, 0 errors).
-- **Safe to assume:** Core UI, calculator math, and repository interfaces are built and verified on Android. Catalog, auth, and inquiries currently run against local preview repositories until Firebase is linked in Phase 2B.
+- **Current phase:** Phase 2 Complete — Live Firebase Auth & Cloud Firestore Connected and Verified on Android
+- **Current blocking priority (P0):** _None — Firebase project (`jktiles-app-2026`), Cloud Firestore `(default)` database + Security Rules, Email/Password & Anonymous Auth, FlutterFire Android/iOS config, static analysis, tests (`9/9`), debug APK build, and live phone launch (`SM M526B`) are all verified._
+- **Last session summary:** Installed Firebase plugin, authenticated Firebase CLI (`coding3412@gmail.com`), created Firebase project `jktiles-app-2026`, registered Android & iOS apps, downloaded `google-services.json` and `GoogleService-Info.plist`, generated `lib/firebase_options.dart`, added `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, and `cloud_firestore ^7.2.0`, implemented `FirebaseAuthRepository`, `FirestoreTileCatalogRepository`, and `FirestoreInquiryRepository`, delegated `firestore.rules` to `firestore-rules-author`, deployed Firestore database/rules/indexes + Auth providers (`emailPassword`, `anonymous`), fixed Windows Kotlin cache locking (`kotlin.incremental=false`), verified `flutter analyze`, `flutter test`, `flutter build apk --debug`, and cold-launched on `SM M526B` (`PID 27474`, 0 errors).
+- **Safe to assume:** Live Firebase Auth and Cloud Firestore inquiries/profiles are wired and deployed on `jktiles-app-2026`. The `tiles` / `dealer_prices` Firestore collections are empty until seeded, so the catalog safely displays the 10-SKU `LocalSeedTileCatalogRepository` seed list as fallback.
 
 ---
 ---
@@ -187,12 +187,16 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 | Phase 2 Customer/Dealer Inquiry & Auth-ready Account built | `InquiryScreen` (box steppers, clipboard quote copy, local history) & `AccountScreen` (`UserRole.customer` / `UserRole.dealer`, preview auth repository ready for Firebase) |
 | 2026-12-07 | Responsive 4-tab `AppShell` wired via `GoRouter` | `NavigationBar` (phones) / `NavigationRail` (wide screens) across Catalog, Calculator, Inquiry (with badge), and Account |
 | 2026-12-07 | Phase 2 tests, APK build & live phone launch verified | `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug` (`47.6s`), installed & cold-launched on `SM M526B` (`PID 8151`, 0 errors) |
+| 2026-12-07 | Firebase project & apps provisioned (`jktiles-app-2026`) | Created project via Firebase CLI; registered Android (`1:906604867456:android:4785412e28504c061f9b65`) & iOS (`1:906604867456:ios:dad8542c5562993d1f9b65`) apps; downloaded `google-services.json` & `GoogleService-Info.plist`; created `lib/firebase_options.dart` |
+| 2026-12-07 | FlutterFire SDKs & live repositories integrated | Added `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`; configured `com.google.gms.google-services` (`4.4.2`); built `FirebaseAuthRepository`, `FirestoreTileCatalogRepository`, `FirestoreInquiryRepository` |
+| 2026-12-07 | Cloud Firestore database, security rules & Auth deployed | `firestore.rules` authored via `firestore-rules-author`; deployed `(default)` Firestore database, rules, indexes, and `emailPassword` + `anonymous` Auth providers to `jktiles-app-2026` |
+| 2026-12-07 | Firebase-connected Android build & live phone run verified | Added `kotlin.incremental=false` in `android/gradle.properties`; `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug` (`231.8s`), cold-launched on `SM M526B` (`PID 27474`, 0 errors) |
 
 ## 2. In Progress 🔄
 
 | Item | Owner/Model | Status detail |
 |---|---|---|
-| Phase 2B — Live Firebase Auth & Cloud Firestore integration | Waiting on Owner | Requires Owner to add Firebase plugin / sign in to Google & link a Firebase project |
+| _(none)_ | — | Phase 2 (including live Firebase Auth & Firestore) is built and running on Android; ready for Owner testing & Firestore catalog seeding |
 
 ## 3. Backlog / To-Do (Prioritized)
 
@@ -200,11 +204,11 @@ No architectural decision (state management choice, folder structure, core depen
 
 | Priority | Task | Notes |
 |---|---|---|
-| P1 | Link live Firebase project (`firebase_core`, `firebase_auth`, `cloud_firestore`) via Firebase plugin / `flutterfire configure` | Swap `PreviewAuthRepository`, `LocalSeedTileCatalogRepository`, and `LocalInquiryRepository` to live Firebase implementations |
-| P1 | Configure Firestore security rules for Customer vs Dealer pricing & inquiry submissions | Ensure dealer trade prices and user inquiries are properly protected |
+| P1 | Seed initial `tiles` and `dealer_prices` collections in Cloud Firestore (`jktiles-app-2026`) | Catalog currently uses local 10-SKU fallback when Firestore `tiles` collection is empty |
+| P1 | Test live sign-up (Customer/Dealer), Guest sign-in, and Inquiry submission on `SM M526B` | Verify records appear in Firebase Console (`Authentication` & `Firestore`) |
 | P2 | Replace procedural tile swatches with real JKtiles product photos & brand logo | Owner can provide tile photos/PDF catalog or logo assets under `assets/images/` |
 | P2 | Add Dealer bulk CSV / WhatsApp direct share / PDF quote export | Enhances dealer & customer inquiry workflow |
-| P3 | Investigate cloud-based iOS build/test CI (e.g., Codemagic or GitHub Actions macOS runner) | Substitute for local physical iOS device / Mac testing |
+| P3 | Investigate cloud-based iOS build/test CI (e.g., Codemagic or GitHub Actions macOS runner) | Must verify Firebase CocoaPods/SPM + `GoogleService-Info.plist` linking on macOS |
 | P3 | Add CI pipeline (lint + test + Android/iOS build check) once remote Git repo is set up | Automates Part A quality checks |
 
 ## 4. Risks & Unverified Items ⚠️
@@ -213,8 +217,9 @@ No architectural decision (state management choice, folder structure, core depen
 |---|---|---|
 | iOS cannot be physically tested by Owner | Platform-specific bugs may go unnoticed until a real device/tester is available | Favor pure-Flutter/Dart solutions over native plugins; flag every iOS-relevant change here explicitly |
 | Multiple AI models will touch this codebase | Risk of inconsistent style, silently reversed decisions, or duplicate effort | This file + mandatory read/update workflow; Decisions Log below is binding |
-| `ios/` runner, `Info.plist`, and Phase 2 adaptive UI (`AppShell`, `CatalogScreen`, `TileDetailScreen`, `CalculatorScreen`, `InquiryScreen`, `AccountScreen`, `StatusScreen`) | **Unverified on iOS — requires manual check / macOS CI** (only verified via cross-platform Dart static analysis, widget tests, and physical Android phone `SM M526B`) | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; verify via macOS CI later |
-| Catalog, Auth & Inquiries currently use local preview repositories | Data resets when app restarts and is not synced across devices yet | Complete Phase 2B Firebase Auth & Cloud Firestore wiring once Owner connects a Firebase project |
+| `ios/` runner, `Info.plist`, `GoogleService-Info.plist`, Firebase iOS plugins (`firebase_core`, `firebase_auth`, `cloud_firestore`), and Phase 2 adaptive UI | **Unverified on iOS — requires manual check / macOS CI** (verified via cross-platform Dart static analysis, widget tests, and physical Android phone `SM M526B`; iOS CocoaPods/Xcode resource linking has not been built on macOS) | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; verify iOS Firebase build via macOS CI later |
+| Firestore `tiles` & `dealer_prices` collections are currently unseeded | Catalog returns `LocalSeedTileCatalogRepository.seedTiles` fallback until documents are added to Firestore | Seed `tiles` and `dealer_prices` via Firebase Console or a one-time admin script |
+| `firestore.rules` emulator suite dry-run not run locally | Rules compiled & deployed to Firebase cloud cleanly, but automated rules unit tests via Firebase Emulator were not executed | Test live reads/writes from phone and add Firestore rules emulator tests if needed |
 
 ## 5. Decisions Log
 
@@ -232,6 +237,10 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-06 | Adopt **Luxury Stone & Gold** visual theme (Deep Charcoal `#141416`, Stone `#1E1E22`, Warm Gold `#D4AF37`, Ivory `#F4EFE6`) | Owner-selected brand aesthetic for JKtiles; supports both dark-first luxury mode and warm ivory light mode | Gemini (Phase 2 session) |
 | 2026-12-06 | Use feature-first modular architecture (`catalog`, `calculator`, `inquiry`, `auth`) with abstract repository interfaces (`TileCatalogRepository`, `AuthRepository`, `InquiryRepository`) | Lets Owner use and test the full app immediately on Android while keeping Firebase Auth + Cloud Firestore as a clean drop-in swap once Firebase project credentials are linked | Gemini (Phase 2 session) |
 | 2026-12-06 | Defer `firebase_core` / `firebase_auth` / `cloud_firestore` package wiring to Phase 2B (after Owner links Firebase project) | Adding Firebase Gradle/CocoaPods plugins without `google-services.json` / `GoogleServiceInfo.plist` / `firebase_options.dart` would break builds; requires Owner Google account sign-in | Gemini (Phase 2 session) |
+| 2026-12-07 | Use Cloud Firestore **Standard Edition** `(default)` database on project `jktiles-app-2026` | Spark (free) tier compatible, zero unexpected Enterprise billing, works cleanly with `FirebaseFirestore.instance` | Gemini (Phase 2B session) |
+| 2026-12-07 | Separate `dealer_prices/{tileId}` from public `tiles/{tileId}` and lock `users/{uid}.role` after creation | Prevents customers from reading trade rates or escalating their own role to `'dealer'` in Firestore | Gemini + `firestore-rules-author` |
+| 2026-12-07 | Pin Firebase packages: `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`, `com.google.gms.google-services` `4.4.2` | Latest stable FlutterFire releases compatible with Flutter `3.50.2` / Dart `3.14.2` | Gemini (Phase 2B session) |
+| 2026-12-07 | Set `kotlin.incremental=false` in `android/gradle.properties` | Prevents Windows NTFS file-locking failures (`Could not close incremental caches ... .tab`) during Flutter Android plugin compilation | Gemini (Phase 2B session) |
 
 ## 6. Detailed Change Log
 
@@ -244,6 +253,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-06 23:05 IST | Gemini (foundation session) | Analyzed workspace (found empty native Android template and no Flutter SDK). Installed Flutter `3.50.2` / Dart `3.14.2` to `C:\Users\Patel\develop\flutter`, added to User `PATH`, and pre-cached Android artifacts. Replaced native template with fresh Flutter project (`jktiles`, `com.jktiles`, Android+iOS). Added `flutter_riverpod ^3.5.0` and `go_router ^18.1.5`. Updated `analysis_options.yaml`, `AndroidManifest.xml`, and `Info.plist`. Created modular foundation in `lib/` (`main.dart`, `app.dart`, `core/config/app_config.dart`, `core/constants/app_constants.dart`, `core/theme/*`, `core/utils/platform_utils.dart`, `core/errors/*`, `core/network/network_client.dart`, `routes/app_router.dart`, `shared/*`, `features/home/presentation/*`), `assets/` placeholders, and `test/widget_test.dart`. Verified `flutter analyze` (0 issues), `flutter test` (2/2 passed), and `flutter build apk --debug` (`app-debug.apk` built). Saved `PROJECT_MASTER.md` and initialized Git. |
 | 2026-12-06 23:42 IST | Gemini (foundation verification) | Downloaded and installed Android SDK `cmdline-tools;latest` (`commandlinetools-win-17093898_latest.zip`, SHA-1 verified), accepted Android SDK licenses, and verified `[√] Android toolchain` in `flutter doctor`. Installed and launched `app-debug.apk` on physical Android device `SM M526B` (`PID 30237`, zero errors). Added `test/core_foundation_test.dart`; verified `flutter analyze` (0 issues) and `flutter test` (`6/6` passed). Tracked generated `devtools_options.yaml`, updated `PROJECT_MASTER.md`, and committed to Git. |
 | 2026-12-07 00:00 IST | Gemini (Phase 2A session) | Gathered Owner requirements (Customers & Dealers, Tile Catalog & Search, Area & Box Calculator, Firebase Auth+DB target, Luxury Stone & Gold theme). Updated theme (`app_colors.dart`, `app_theme.dart`, `theme_provider.dart`), constants (`app_constants.dart`), and built modular features under `lib/features/catalog/`, `lib/features/calculator/`, `lib/features/inquiry/`, and `lib/features/auth/`, plus responsive 4-tab `AppShell` (`shared/widgets/app_shell.dart`) and `GoRouter` (`routes/app_router.dart`). Removed superseded `home_screen.dart`. Fixed card layout overflow and theme text-style lerp mismatch caught during testing. Verified `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug`, and live cold-launch on `SM M526B` (`PID 8151`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
+| 2026-12-07 00:54 IST | Gemini (Phase 2B Firebase session) | Signed into Firebase CLI (`coding3412@gmail.com`), created project `jktiles-app-2026`, registered Android & iOS apps, downloaded `google-services.json` and `GoogleService-Info.plist`, generated `lib/firebase_options.dart`, and configured `com.google.gms.google-services` (`4.4.2`). Added `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`. Implemented `FirebaseAuthRepository`, `FirestoreTileCatalogRepository`, and `FirestoreInquiryRepository`, initialized Firebase in `main.dart`, and updated `AccountScreen` / `InquiryScreen` + `AuthException`. Delegated `firestore.rules` authoring to `firestore-rules-author`; created `.firebaserc`, `firebase.json`, `firestore.indexes.json` and deployed Firestore `(default)` database, rules, indexes, and Auth (`emailPassword`, `anonymous`). Added `kotlin.incremental=false` in `android/gradle.properties`. Verified `flutter analyze` (0 issues), `flutter test` (`9/9` passed), `flutter build apk --debug`, and cold-launch on `SM M526B` (`PID 27474`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 
 ## 7. Core Requirements Reminder (do not lose these)
 

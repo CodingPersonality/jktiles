@@ -1,8 +1,8 @@
 import '../domain/tile_product.dart';
 
-/// Catalog data contract (local seed now, Cloud Firestore in Phase 2B).
+/// Catalog data contract (Cloud Firestore in live app, local seed fallback).
 abstract interface class TileCatalogRepository {
-  Future<List<TileProduct>> fetchTiles();
+  Future<List<TileProduct>> fetchTiles({bool includeDealerPrices = false});
 }
 
 /// Curated sample catalog for JKtiles offline preview and testing.
@@ -223,5 +223,6 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
   ];
 
   @override
-  Future<List<TileProduct>> fetchTiles() async => seedTiles;
+  Future<List<TileProduct>> fetchTiles({bool includeDealerPrices = false}) async =>
+      seedTiles;
 }

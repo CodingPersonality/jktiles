@@ -1,0 +1,228 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// in the JKtiles Cloud Firestore (default) database:
+//
+// Collection: users
+// Document ID: {userId} (matches Firebase Auth request.auth.uid)
+// Fields:
+//   - uid: string (required, immutable, must equal userId / request.auth.uid)
+//   - name: string (required, 1..100 chars)
+//   - email: string (required, immutable, valid email format, <= 150 chars)
+//   - role: string (required, immutable, 'customer' or 'dealer')
+//   - companyName: string | null (optional, <= 150 chars when string)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (optional on update only)
+//
+// Collection: tiles
+// Document ID: {tileId}
+// Fields:
+//   - Public tile catalog managed exclusively by admin/server tooling.
+//   - Client writes are completely disallowed.
+//
+// Collection: dealer_prices
+// Document ID: {tileId}
+// Fields:
+//   - Trade/dealer pricing per tile, managed exclusively by admin/server tooling.
+//   - Readable only by non-anonymous authenticated users whose users/{uid}
+//     document has role == 'dealer'. Client writes are completely disallowed.
+//
+// Collection: inquiries
+// Document ID: {inquiryId}
+// Fields:
+//   - userId: string (required, immutable, must equal request.auth.uid)
+//   - contactName: string (required, 1..100 chars)
+//   - phone: string (required, 1..30 chars)
+//   - role: string (required, 'customer' or 'dealer')
+//   - notes: string (required, 0..500 chars)
+//   - items: list (required, 1..50 items)
+//   - totalBoxes: int (required, 1..100000)
+//   - createdAt: timestamp (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user is not an anonymous session
+    function isNonAnonymous() {
+      return isAuthenticated() &&
+             ('firebase' in request.auth.token) &&
+             ('sign_in_provider' in request.auth.token.firebase) &&
+             request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Check if user owns the resource (for user-owned documents)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user is an authenticated non-anonymous dealer via their user profile
+    function isDealer() {
+      return isNonAnonymous() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'dealer';
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate user profile schema (called on both create and update)
+    function isValidUser(data, userId) {
+      return hasRequiredFields(['uid', 'name', 'email', 'role', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'name', 'email', 'role', 'companyName', 'createdAt', 'updatedAt']) &&
+             data.uid is string &&
+             data.uid == userId &&
+             uidUnchanged() &&
+             data.name is string &&
+             data.name.size() > 0 &&
+             data.name.size() <= 100 &&
+             data.email is string &&
+             data.email.size() > 0 &&
+             data.email.size() <= 150 &&
+             isValidEmail(data.email) &&
+             data.role is string &&
+             data.role in ['customer', 'dealer'] &&
+             (!('companyName' in data) ||
+              data.companyName == null ||
+              (data.companyName is string && data.companyName.size() <= 150)) &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // Validate inquiry submission schema
+    function isValidInquiry(data) {
+      return hasRequiredFields([
+               'userId',
+               'contactName',
+               'phone',
+               'role',
+               'notes',
+               'items',
+               'totalBoxes',
+               'createdAt'
+             ]) &&
+             hasOnlyAllowedFields([
+               'userId',
+               'contactName',
+               'phone',
+               'role',
+               'notes',
+               'items',
+               'totalBoxes',
+               'createdAt'
+             ]) &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.contactName is string &&
+             data.contactName.size() > 0 &&
+             data.contactName.size() <= 100 &&
+             data.phone is string &&
+             data.phone.size() > 0 &&
+             data.phone.size() <= 30 &&
+             data.role is string &&
+             data.role in ['customer', 'dealer'] &&
+             data.notes is string &&
+             data.notes.size() <= 500 &&
+             data.items is list &&
+             data.items.size() >= 1 &&
+             data.items.size() <= 50 &&
+             data.totalBoxes is int &&
+             data.totalBoxes >= 1 &&
+             data.totalBoxes <= 100000 &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profiles: strict owner-only access with immutable role/identity fields
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidUser(request.resource.data, userId) &&
+                       !('updatedAt' in request.resource.data);
+      allow update: if isOwner(userId) &&
+                       isValidUser(request.resource.data, userId) &&
+                       uidNotModified() &&
+                       areImmutableFieldsUnchanged(['uid', 'email', 'role', 'createdAt']) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'companyName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Public tile catalog: publicly readable, server/admin-only writes
+    match /tiles/{tileId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Dealer pricing: readable only by verified non-anonymous dealers, server/admin-only writes
+    match /dealer_prices/{tileId} {
+      allow read: if isDealer();
+      allow write: if false;
+    }
+
+    // Quote/order inquiries: owner-only create & read, immutable after creation
+    match /inquiries/{inquiryId} {
+      allow read: if isAuthenticated() &&
+                     resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                       isValidInquiry(request.resource.data);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Default deny-all fallback for any other path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

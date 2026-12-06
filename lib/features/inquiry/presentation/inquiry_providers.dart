@@ -1,12 +1,19 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/domain/app_user.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../catalog/domain/tile_product.dart';
+import '../data/firestore_inquiry_repository.dart';
 import '../data/inquiry_repository.dart';
 import '../domain/inquiry_item.dart';
 
 final inquiryRepositoryProvider = Provider<InquiryRepository>((ref) {
+  if (Firebase.apps.isNotEmpty) {
+    return FirestoreInquiryRepository();
+  }
   return LocalInquiryRepository();
 });
 
@@ -58,7 +65,17 @@ final inquiryHistoryProvider =
 
 class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
   @override
-  List<InquirySubmission> build() => const [];
+  List<InquirySubmission> build() {
+    ref.watch(authControllerProvider);
+    if (Firebase.apps.isNotEmpty) {
+      unawaited(refresh());
+    }
+    return const [];
+  }
+
+  Future<void> refresh() async {
+    state = await ref.read(inquiryRepositoryProvider).fetchHistory();
+  }
 
   Future<InquirySubmission> submit({
     required String contactName,
@@ -67,7 +84,7 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
   }) async {
     final items = ref.read(inquiryItemsProvider);
     final user = ref.read(authControllerProvider);
-    final submission = InquirySubmission(
+    final draft = InquirySubmission(
       id: 'INQ-${DateTime.now().millisecondsSinceEpoch}',
       contactName: contactName.trim(),
       phone: phone.trim(),
@@ -76,10 +93,14 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
       notes: notes.trim(),
       createdAt: DateTime.now(),
     );
-    await ref.read(inquiryRepositoryProvider).submitInquiry(submission);
-    state = [submission, ...state];
+    final saved = await ref.read(inquiryRepositoryProvider).submitInquiry(draft);
+    // Refresh user state if anonymous sign-in happened during submission.
+    if (user == null && Firebase.apps.isNotEmpty) {
+      ref.invalidate(authControllerProvider);
+    }
+    state = [saved, ...state];
     ref.read(inquiryItemsProvider.notifier).clear();
-    return submission;
+    return saved;
   }
 }
 

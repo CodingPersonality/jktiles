@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "906604867456",
+    "project_id": "jktiles-app-2026",
+    "storage_bucket": "jktiles-app-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:906604867456:android:4785412e28504c061f9b65",
+        "android_client_info": {
+          "package_name": "com.jktiles.jktiles"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDaURy5xIWCVQ-eN1pPsoUnB6a6knWnaiE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

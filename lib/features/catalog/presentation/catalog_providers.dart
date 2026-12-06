@@ -1,17 +1,26 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/presentation/auth_providers.dart';
+import '../data/firestore_tile_catalog_repository.dart';
 import '../data/tile_catalog_repository.dart';
 import '../domain/tile_product.dart';
 
-/// Repository provider (swap to FirestoreTileCatalogRepository in Phase 2B).
+/// Repository provider using Cloud Firestore when initialized, else local seed.
 final tileCatalogRepositoryProvider = Provider<TileCatalogRepository>((ref) {
+  if (Firebase.apps.isNotEmpty) {
+    return FirestoreTileCatalogRepository();
+  }
   return const LocalSeedTileCatalogRepository();
 });
 
-/// Loads the full tile catalog.
+/// Loads the tile catalog, including dealer trade rates for dealer accounts.
 final catalogTilesProvider = FutureProvider<List<TileProduct>>((ref) async {
-  return ref.read(tileCatalogRepositoryProvider).fetchTiles();
+  final isDealer = ref.watch(authControllerProvider)?.isDealer ?? false;
+  return ref
+      .read(tileCatalogRepositoryProvider)
+      .fetchTiles(includeDealerPrices: isDealer);
 });
 
 @immutable

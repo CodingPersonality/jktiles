@@ -1,10 +1,20 @@
+import 'dart:async';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/auth_repository.dart';
+import '../data/firebase_auth_repository.dart';
 import '../domain/app_user.dart';
 
-/// Repository provider (swap to FirebaseAuthRepository in Phase 2B).
+/// Indicates whether Firebase is initialized in the active runtime.
+bool get isFirebaseAvailable => Firebase.apps.isNotEmpty;
+
+/// Repository provider using Firebase Auth when initialized, else preview mode.
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  if (isFirebaseAvailable) {
+    return FirebaseAuthRepository();
+  }
   return PreviewAuthRepository();
 });
 
@@ -15,7 +25,21 @@ final authControllerProvider = NotifierProvider<AuthController, AppUser?>(
 
 class AuthController extends Notifier<AppUser?> {
   @override
-  AppUser? build() => ref.read(authRepositoryProvider).currentUser;
+  AppUser? build() {
+    final repo = ref.read(authRepositoryProvider);
+    final initial = repo.currentUser;
+    if (initial != null && isFirebaseAvailable) {
+      unawaited(_hydrateProfile(repo));
+    }
+    return initial;
+  }
+
+  Future<void> _hydrateProfile(AuthRepository repo) async {
+    final profile = await repo.loadCurrentUserProfile();
+    if (profile != null) {
+      state = profile;
+    }
+  }
 
   Future<void> signIn({
     required String email,
@@ -47,7 +71,11 @@ class AuthController extends Notifier<AppUser?> {
         );
   }
 
-  /// Quick preview switcher so the Owner can verify Customer vs Dealer UX.
+  Future<void> signInAsGuest() async {
+    state = await ref.read(authRepositoryProvider).signInAsGuest();
+  }
+
+  /// Quick preview switcher used in offline tests / unconfigured preview mode.
   void enterPreviewRole(UserRole role) {
     state = AppUser(
       id: 'preview-${role.name}',

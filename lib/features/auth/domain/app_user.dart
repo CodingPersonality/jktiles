@@ -20,7 +20,8 @@ class AppUser {
     required this.email,
     required this.role,
     this.companyName,
-    this.isPreviewSession = true,
+    this.isPreviewSession = false,
+    this.isAnonymous = false,
   });
 
   final String id;
@@ -29,8 +30,9 @@ class AppUser {
   final UserRole role;
   final String? companyName;
   final bool isPreviewSession;
+  final bool isAnonymous;
 
-  bool get isDealer => role == UserRole.dealer;
+  bool get isDealer => role == UserRole.dealer && !isAnonymous;
 
   AppUser copyWith({
     String? id,
@@ -39,6 +41,7 @@ class AppUser {
     UserRole? role,
     String? companyName,
     bool? isPreviewSession,
+    bool? isAnonymous,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -47,6 +50,7 @@ class AppUser {
       role: role ?? this.role,
       companyName: companyName ?? this.companyName,
       isPreviewSession: isPreviewSession ?? this.isPreviewSession,
+      isAnonymous: isAnonymous ?? this.isAnonymous,
     );
   }
 }
