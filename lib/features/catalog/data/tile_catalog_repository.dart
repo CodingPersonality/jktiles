@@ -3,11 +3,13 @@ import '../domain/tile_product.dart';
 /// Catalog data contract (Cloud Firestore in live app, local seed fallback).
 abstract interface class TileCatalogRepository {
   Future<List<TileProduct>> fetchTiles({bool includeDealerPrices = false});
+  Future<void> saveTile(TileProduct tile);
+  Future<void> deleteTile(String tileId);
 }
 
 /// Curated sample catalog for JKtiles offline preview and testing.
 class LocalSeedTileCatalogRepository implements TileCatalogRepository {
-  const LocalSeedTileCatalogRepository();
+  LocalSeedTileCatalogRepository();
 
   static const List<TileProduct> seedTiles = [
     TileProduct(
@@ -222,7 +224,24 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
     ),
   ];
 
+  final List<TileProduct> _tiles = List<TileProduct>.of(seedTiles);
+
   @override
   Future<List<TileProduct>> fetchTiles({bool includeDealerPrices = false}) async =>
-      seedTiles;
+      List.unmodifiable(_tiles);
+
+  @override
+  Future<void> saveTile(TileProduct tile) async {
+    final index = _tiles.indexWhere((t) => t.id == tile.id);
+    if (index == -1) {
+      _tiles.insert(0, tile);
+    } else {
+      _tiles[index] = tile;
+    }
+  }
+
+  @override
+  Future<void> deleteTile(String tileId) async {
+    _tiles.removeWhere((t) => t.id == tileId);
+  }
 }

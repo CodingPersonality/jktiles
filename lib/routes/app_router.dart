@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants/app_constants.dart';
 import '../features/auth/presentation/account_screen.dart';
 import '../features/calculator/presentation/calculator_screen.dart';
+import '../features/catalog/domain/tile_product.dart';
+import '../features/catalog/presentation/admin_catalog_screen.dart';
+import '../features/catalog/presentation/admin_tile_form_screen.dart';
 import '../features/catalog/presentation/catalog_screen.dart';
 import '../features/catalog/presentation/compare_screen.dart';
 import '../features/catalog/presentation/tile_detail_screen.dart';
@@ -72,6 +75,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppConstants.compareRoute,
         name: 'compare',
         builder: (context, state) => const CompareScreen(),
+      ),
+      GoRoute(
+        path: AppConstants.adminCatalogRoute,
+        name: 'adminCatalog',
+        builder: (context, state) => const AdminCatalogScreen(),
+      ),
+      GoRoute(
+        path: AppConstants.adminTileFormRoute,
+        name: 'adminTileForm',
+        builder: (context, state) {
+          final existingTile = state.extra is TileProduct
+              ? state.extra as TileProduct
+              : null;
+          return AdminTileFormScreen(existingTile: existingTile);
+        },
       ),
       GoRoute(
         path: AppConstants.statusRoute,

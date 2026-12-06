@@ -22,6 +22,7 @@ class AppUser {
     this.companyName,
     this.isPreviewSession = false,
     this.isAnonymous = false,
+    this.isAdmin = false,
   });
 
   final String id;
@@ -31,6 +32,7 @@ class AppUser {
   final String? companyName;
   final bool isPreviewSession;
   final bool isAnonymous;
+  final bool isAdmin;
 
   bool get isDealer => role == UserRole.dealer && !isAnonymous;
 
@@ -42,6 +44,7 @@ class AppUser {
     String? companyName,
     bool? isPreviewSession,
     bool? isAnonymous,
+    bool? isAdmin,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -51,6 +54,7 @@ class AppUser {
       companyName: companyName ?? this.companyName,
       isPreviewSession: isPreviewSession ?? this.isPreviewSession,
       isAnonymous: isAnonymous ?? this.isAnonymous,
+      isAdmin: isAdmin ?? this.isAdmin,
     );
   }
 }

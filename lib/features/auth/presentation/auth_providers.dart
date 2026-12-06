@@ -76,16 +76,21 @@ class AuthController extends Notifier<AppUser?> {
   }
 
   /// Quick preview switcher used in offline tests / unconfigured preview mode.
-  void enterPreviewRole(UserRole role) {
+  void enterPreviewRole(UserRole role, {bool isAdmin = false}) {
     state = AppUser(
       id: 'preview-${role.name}',
-      name: role == UserRole.dealer ? 'JK Partner Studio' : 'Guest Customer',
-      email: role == UserRole.dealer
-          ? 'dealer@jktiles.example'
-          : 'customer@jktiles.example',
+      name: isAdmin
+          ? 'JKtiles Admin'
+          : (role == UserRole.dealer ? 'JK Partner Studio' : 'Guest Customer'),
+      email: isAdmin
+          ? 'admin@jktiles.example'
+          : (role == UserRole.dealer
+              ? 'dealer@jktiles.example'
+              : 'customer@jktiles.example'),
       role: role,
       companyName: role == UserRole.dealer ? 'Apex Builders & Interiors' : null,
       isPreviewSession: true,
+      isAdmin: isAdmin,
     );
   }
 

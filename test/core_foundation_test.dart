@@ -6,6 +6,8 @@ import 'package:jktiles/app.dart';
 import 'package:jktiles/core/errors/app_exception.dart';
 import 'package:jktiles/core/network/network_client.dart';
 import 'package:jktiles/core/utils/platform_utils.dart';
+import 'package:jktiles/features/auth/domain/app_user.dart';
+import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
 import 'package:jktiles/features/catalog/data/tile_catalog_repository.dart';
 import 'package:jktiles/features/catalog/domain/tile_product.dart';
@@ -209,6 +211,55 @@ void main() {
     expect(find.text('Compare Tiles'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
     expect(find.text('Nero Marquina Royale'), findsOneWidget);
+  });
+
+  testWidgets('Admin Catalog Editor blocks non-admin and adds tile for admin', (
+    WidgetTester tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Non-admin does not see Admin Catalog Editor button
+    expect(find.byTooltip('Admin Catalog Editor'), findsNothing);
+
+    // Grant preview admin role
+    container
+        .read(authControllerProvider.notifier)
+        .enterPreviewRole(UserRole.dealer, isAdmin: true);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Admin Catalog Editor'), findsOneWidget);
+    await tester.tap(find.byTooltip('Admin Catalog Editor'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Admin Catalog Editor'), findsOneWidget);
+    await tester.tap(find.text('Add Tile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add New Tile'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Tile Name'),
+      'Royal Carrara Test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'SKU Code'),
+      'JK-ROY-999',
+    );
+
+    final saveBtn = find.text('Save Tile');
+    await tester.ensureVisible(saveBtn);
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Royal Carrara Test'), findsOneWidget);
   });
 
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {

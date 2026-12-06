@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_handler.dart';
 import '../domain/tile_product.dart';
 import 'tile_catalog_repository.dart';
@@ -57,6 +58,64 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
         context: 'FirestoreTileCatalog.fetchTiles',
       );
       return LocalSeedTileCatalogRepository.seedTiles;
+    }
+  }
+
+  @override
+  Future<void> saveTile(TileProduct tile) async {
+    try {
+      final batch = _firestore.batch();
+      final tileRef = _firestore.collection('tiles').doc(tile.id);
+      final dealerRef = _firestore.collection('dealer_prices').doc(tile.id);
+
+      batch.set(tileRef, {
+        'name': tile.name,
+        'sku': tile.sku,
+        'category': tile.category.name,
+        'rooms': tile.rooms.map((r) => r.name).toList(),
+        'sizeLabel': tile.sizeLabel,
+        'widthMm': tile.widthMm,
+        'heightMm': tile.heightMm,
+        'tilesPerBox': tile.tilesPerBox,
+        'coverageSqFtPerBox': tile.coverageSqFtPerBox,
+        'finish': tile.finish.name,
+        'colorName': tile.colorName,
+        'customerPricePerSqFt': tile.customerPricePerSqFt,
+        'inStock': tile.inStock,
+        'primaryColorHex': tile.primaryColorHex,
+        'veinColorHex': tile.veinColorHex,
+        'description': tile.description,
+      });
+
+      batch.set(dealerRef, {
+        'dealerPricePerSqFt': tile.dealerPricePerSqFt,
+      });
+
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      throw NetworkException(
+        e.code == 'permission-denied'
+            ? 'Admin permission required to edit catalog.'
+            : (e.message ?? 'Could not save tile.'),
+        cause: e,
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteTile(String tileId) async {
+    try {
+      final batch = _firestore.batch();
+      batch.delete(_firestore.collection('tiles').doc(tileId));
+      batch.delete(_firestore.collection('dealer_prices').doc(tileId));
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      throw NetworkException(
+        e.code == 'permission-denied'
+            ? 'Admin permission required to delete catalog items.'
+            : (e.message ?? 'Could not delete tile.'),
+        cause: e,
+      );
     }
   }
 

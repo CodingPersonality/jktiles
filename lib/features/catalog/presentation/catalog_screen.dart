@@ -52,6 +52,12 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           ],
         ),
         actions: [
+          if (user?.isAdmin ?? false)
+            IconButton(
+              tooltip: 'Admin Catalog Editor',
+              icon: const Icon(Icons.edit_note_rounded),
+              onPressed: () => context.push(AppConstants.adminCatalogRoute),
+            ),
           if (ref.watch(compareTilesProvider).isNotEmpty)
             IconButton(
               tooltip: 'Compare selected tiles',

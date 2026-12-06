@@ -46,10 +46,18 @@ class FirebaseAuthRepository implements AuthRepository {
       );
     }
 
+    var isAdmin = false;
+    try {
+      final adminDoc = await _firestore.collection('admins').doc(user.uid).get();
+      isAdmin = adminDoc.exists;
+    } catch (e, st) {
+      ErrorHandler.logError(e, stackTrace: st, context: 'checkAdminStatus');
+    }
+
     try {
       final doc = await _firestore.collection('users').doc(user.uid).get();
       if (doc.exists) {
-        return _fromFirestoreDoc(user, doc.data() ?? const {});
+        return _fromFirestoreDoc(user, doc.data() ?? const {}, isAdmin: isAdmin);
       }
     } catch (e, st) {
       ErrorHandler.logError(e, stackTrace: st, context: 'loadCurrentUserProfile');
@@ -61,6 +69,7 @@ class FirebaseAuthRepository implements AuthRepository {
       email: user.email ?? '',
       role: UserRole.customer,
       isPreviewSession: false,
+      isAdmin: isAdmin,
     );
   }
 
@@ -81,10 +90,11 @@ class FirebaseAuthRepository implements AuthRepository {
         throw const AuthException('Sign-in failed. Please try again.');
       }
 
+      final isAdmin = await _checkIsAdmin(user.uid);
       final docRef = _firestore.collection('users').doc(user.uid);
       final doc = await docRef.get();
       if (doc.exists) {
-        return _fromFirestoreDoc(user, doc.data() ?? const {});
+        return _fromFirestoreDoc(user, doc.data() ?? const {}, isAdmin: isAdmin);
       }
 
       // First-time profile creation if Auth user existed without Firestore doc.
@@ -109,6 +119,7 @@ class FirebaseAuthRepository implements AuthRepository {
         companyName:
             role == UserRole.dealer ? _cleanOptional(companyName) : null,
         isPreviewSession: false,
+        isAdmin: isAdmin,
       );
     } on FirebaseAuthException catch (e) {
       throw AuthException(_mapAuthError(e), cause: e);
@@ -193,7 +204,21 @@ class FirebaseAuthRepository implements AuthRepository {
     await _auth.signOut();
   }
 
-  AppUser _fromFirestoreDoc(User user, Map<String, dynamic> data) {
+  Future<bool> _checkIsAdmin(String uid) async {
+    try {
+      final doc = await _firestore.collection('admins').doc(uid).get();
+      return doc.exists;
+    } catch (e, st) {
+      ErrorHandler.logError(e, stackTrace: st, context: 'checkIsAdmin');
+      return false;
+    }
+  }
+
+  AppUser _fromFirestoreDoc(
+    User user,
+    Map<String, dynamic> data, {
+    bool isAdmin = false,
+  }) {
     final roleStr = data['role'] as String?;
     final role = roleStr == UserRole.dealer.name
         ? UserRole.dealer
@@ -208,6 +233,7 @@ class FirebaseAuthRepository implements AuthRepository {
       companyName: data['companyName'] as String?,
       isPreviewSession: false,
       isAnonymous: user.isAnonymous,
+      isAdmin: isAdmin,
     );
   }
 

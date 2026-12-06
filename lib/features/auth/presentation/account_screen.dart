@@ -193,6 +193,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           ),
                           label: Text(user.role.label),
                         ),
+                        if (user.isAdmin)
+                          const Chip(
+                            avatar: Icon(Icons.admin_panel_settings_outlined, size: 16),
+                            label: Text('Admin'),
+                          ),
                         if (user.companyName != null &&
                             user.companyName!.isNotEmpty)
                           Chip(label: Text(user.companyName!)),
@@ -364,6 +369,21 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
           ],
           const SizedBox(height: AppConstants.spaceMd),
+          if (user?.isAdmin ?? false) ...[
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  Icons.edit_note_rounded,
+                  color: theme.colorScheme.primary,
+                ),
+                title: const Text('Admin Catalog Editor'),
+                subtitle: const Text('Add, edit, or toggle stock on live tiles'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push(AppConstants.adminCatalogRoute),
+              ),
+            ),
+            const SizedBox(height: AppConstants.spaceMd),
+          ],
           Card(
             child: Column(
               children: [

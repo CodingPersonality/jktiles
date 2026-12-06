@@ -1,0 +1,246 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/constants/app_constants.dart';
+import '../../../core/errors/app_exception.dart';
+import '../../../core/theme/responsive.dart';
+import '../../../shared/widgets/error_view.dart';
+import '../../auth/presentation/auth_providers.dart';
+import '../domain/tile_product.dart';
+import 'catalog_providers.dart';
+
+/// Admin screen to add, edit, toggle stock, or remove JKtiles SKUs.
+class AdminCatalogScreen extends ConsumerStatefulWidget {
+  const AdminCatalogScreen({super.key});
+
+  @override
+  ConsumerState<AdminCatalogScreen> createState() => _AdminCatalogScreenState();
+}
+
+class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleStock(TileProduct tile, bool inStock) async {
+    final updated = TileProduct(
+      id: tile.id,
+      name: tile.name,
+      sku: tile.sku,
+      category: tile.category,
+      rooms: tile.rooms,
+      sizeLabel: tile.sizeLabel,
+      widthMm: tile.widthMm,
+      heightMm: tile.heightMm,
+      tilesPerBox: tile.tilesPerBox,
+      coverageSqFtPerBox: tile.coverageSqFtPerBox,
+      finish: tile.finish,
+      colorName: tile.colorName,
+      customerPricePerSqFt: tile.customerPricePerSqFt,
+      dealerPricePerSqFt: tile.dealerPricePerSqFt,
+      inStock: inStock,
+      primaryColorHex: tile.primaryColorHex,
+      veinColorHex: tile.veinColorHex,
+      description: tile.description,
+    );
+
+    try {
+      await ref.read(tileCatalogRepositoryProvider).saveTile(updated);
+      ref.invalidate(catalogTilesProvider);
+    } on AppException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmDelete(TileProduct tile) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Tile?'),
+        content: Text(
+          'Remove "${tile.name}" (${tile.sku}) from the live catalog?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(tileCatalogRepositoryProvider).deleteTile(tile.id);
+      ref.invalidate(catalogTilesProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Deleted ${tile.name}')),
+        );
+      }
+    } on AppException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authControllerProvider);
+    if (!(user?.isAdmin ?? false)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Admin Catalog Editor')),
+        body: ErrorView(
+          title: 'Admin access required',
+          message:
+              'Sign in with an authorized JKtiles Admin account to add or edit catalog items.',
+          onRetry: () => context.go(AppConstants.accountRoute),
+          retryLabel: 'Go to Account',
+        ),
+      );
+    }
+
+    final tilesAsync = ref.watch(catalogTilesProvider);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Admin Catalog Editor'),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push(AppConstants.adminTileFormRoute),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add Tile'),
+      ),
+      body: SafeArea(
+        child: ResponsiveContainer(
+          child: Column(
+            children: [
+              TextField(
+                controller: _searchController,
+                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                decoration: InputDecoration(
+                  hintText: 'Search SKUs or tile names...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              Expanded(
+                child: tilesAsync.when(
+                  loading: () => const Center(
+                    child: CircularProgressIndicator.adaptive(),
+                  ),
+                  error: (err, _) => ErrorView(
+                    title: 'Failed to load catalog',
+                    message: err.toString(),
+                    onRetry: () => ref.invalidate(catalogTilesProvider),
+                    retryLabel: 'Retry',
+                  ),
+                  data: (tiles) {
+                    final filtered = _query.isEmpty
+                        ? tiles
+                        : tiles
+                            .where(
+                              (t) =>
+                                  t.name.toLowerCase().contains(_query) ||
+                                  t.sku.toLowerCase().contains(_query),
+                            )
+                            .toList();
+
+                    if (filtered.isEmpty) {
+                      return Center(
+                        child: Text(
+                          'No tiles match "$_query".',
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      padding: const EdgeInsets.only(bottom: 88),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppConstants.spaceSm),
+                      itemBuilder: (context, index) {
+                        final tile = filtered[index];
+                        return Card(
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: Color(tile.primaryColorHex),
+                              child: Icon(
+                                Icons.grid_on_rounded,
+                                size: 18,
+                                color: Color(tile.veinColorHex),
+                              ),
+                            ),
+                            title: Text(
+                              tile.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              '${tile.sku} • MRP ₹${tile.customerPricePerSqFt.toStringAsFixed(0)} / '
+                              'Dealer ₹${tile.dealerPricePerSqFt.toStringAsFixed(0)}',
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Switch.adaptive(
+                                  value: tile.inStock,
+                                  onChanged: (v) => _toggleStock(tile, v),
+                                ),
+                                IconButton(
+                                  tooltip: 'Edit tile',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () => context.push(
+                                    AppConstants.adminTileFormRoute,
+                                    extra: tile,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Delete tile',
+                                  icon: const Icon(Icons.delete_outline_rounded),
+                                  onPressed: () => _confirmDelete(tile),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

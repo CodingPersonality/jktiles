@@ -13,15 +13,17 @@ final tileCatalogRepositoryProvider = Provider<TileCatalogRepository>((ref) {
   if (Firebase.apps.isNotEmpty) {
     return FirestoreTileCatalogRepository();
   }
-  return const LocalSeedTileCatalogRepository();
+  return LocalSeedTileCatalogRepository();
 });
 
-/// Loads the tile catalog, including dealer trade rates for dealer accounts.
+/// Loads the tile catalog, including dealer trade rates for dealer/admin accounts.
 final catalogTilesProvider = FutureProvider<List<TileProduct>>((ref) async {
-  final isDealer = ref.watch(authControllerProvider)?.isDealer ?? false;
+  final user = ref.watch(authControllerProvider);
+  final includeDealerRates =
+      (user?.isDealer ?? false) || (user?.isAdmin ?? false);
   return ref
       .read(tileCatalogRepositoryProvider)
-      .fetchTiles(includeDealerPrices: isDealer);
+      .fetchTiles(includeDealerPrices: includeDealerRates);
 });
 
 @immutable

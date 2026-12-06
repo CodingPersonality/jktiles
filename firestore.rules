@@ -24,18 +24,41 @@ rules_version = '2';
 //   - tileId: string (required, 1..100 chars, must equal document ID {tileId})
 //   - savedAt: timestamp (required)
 //
+// Collection: admins
+// Document ID: {userId} (matches Firebase Auth request.auth.uid)
+// Fields:
+//   - Server/console-provisioned admin marker documents.
+//   - Readable only by the owner (users/{uid} cannot self-escalate; client writes
+//     are completely disallowed).
+//
 // Collection: tiles
 // Document ID: {tileId}
 // Fields:
-//   - Public tile catalog managed exclusively by admin/server tooling.
-//   - Client writes are completely disallowed.
+//   - name: string (required, 1..100 chars)
+//   - sku: string (required, 1..100 chars)
+//   - category: string (required, 'floor' | 'wall' | 'outdoor' | 'elevation')
+//   - rooms: list (required, 1..10 items, allowed TileRoom enum strings)
+//   - sizeLabel: string (required, 1..100 chars)
+//   - widthMm: int (required, > 0)
+//   - heightMm: int (required, > 0)
+//   - tilesPerBox: int (required, > 0)
+//   - coverageSqFtPerBox: number (required, > 0)
+//   - finish: string (required, 'glossy' | 'matte' | 'satin' | 'carving' | 'rustic')
+//   - colorName: string (required, 1..100 chars)
+//   - customerPricePerSqFt: number (required, >= 0)
+//   - inStock: bool (required)
+//   - primaryColorHex: int (required)
+//   - veinColorHex: int (required)
+//   - description: string (required, 0..500 chars)
+//   - Publicly readable; creates, updates, and deletes allowed only for admins
+//     provisioned in admins/{uid}.
 //
 // Collection: dealer_prices
 // Document ID: {tileId}
 // Fields:
-//   - Trade/dealer pricing per tile, managed exclusively by admin/server tooling.
-//   - Readable only by non-anonymous authenticated users whose users/{uid}
-//     document has role == 'dealer'. Client writes are completely disallowed.
+//   - dealerPricePerSqFt: number (required, >= 0)
+//   - Readable by verified non-anonymous dealers and provisioned admins.
+//   - Creates, updates, and deletes allowed only for provisioned admins.
 //
 // Collection: inquiries
 // Document ID: {inquiryId}
@@ -81,6 +104,12 @@ service cloud.firestore {
       return isNonAnonymous() &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'dealer';
+    }
+
+    // Check if user is a provisioned non-anonymous admin via admins/{uid}
+    function isAdmin() {
+      return isNonAnonymous() &&
+             exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     // Verify UID hasn't been tampered with on create
@@ -197,6 +226,79 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    // Validate tile catalog product schema (called on both create and update)
+    function isValidTile(data) {
+      let tileFields = [
+        'name',
+        'sku',
+        'category',
+        'rooms',
+        'sizeLabel',
+        'widthMm',
+        'heightMm',
+        'tilesPerBox',
+        'coverageSqFtPerBox',
+        'finish',
+        'colorName',
+        'customerPricePerSqFt',
+        'inStock',
+        'primaryColorHex',
+        'veinColorHex',
+        'description'
+      ];
+      return hasRequiredFields(tileFields) &&
+             hasOnlyAllowedFields(tileFields) &&
+             data.name is string &&
+             data.name.size() > 0 &&
+             data.name.size() <= 100 &&
+             data.sku is string &&
+             data.sku.size() > 0 &&
+             data.sku.size() <= 100 &&
+             data.category is string &&
+             data.category in ['floor', 'wall', 'outdoor', 'elevation'] &&
+             data.rooms is list &&
+             data.rooms.size() >= 1 &&
+             data.rooms.size() <= 10 &&
+             data.rooms.hasOnly([
+               'livingRoom',
+               'bathroom',
+               'kitchen',
+               'outdoor',
+               'commercial'
+             ]) &&
+             data.sizeLabel is string &&
+             data.sizeLabel.size() > 0 &&
+             data.sizeLabel.size() <= 100 &&
+             data.widthMm is int &&
+             data.widthMm > 0 &&
+             data.heightMm is int &&
+             data.heightMm > 0 &&
+             data.tilesPerBox is int &&
+             data.tilesPerBox > 0 &&
+             data.coverageSqFtPerBox is number &&
+             data.coverageSqFtPerBox > 0 &&
+             data.finish is string &&
+             data.finish in ['glossy', 'matte', 'satin', 'carving', 'rustic'] &&
+             data.colorName is string &&
+             data.colorName.size() > 0 &&
+             data.colorName.size() <= 100 &&
+             data.customerPricePerSqFt is number &&
+             data.customerPricePerSqFt >= 0 &&
+             data.inStock is bool &&
+             data.primaryColorHex is int &&
+             data.veinColorHex is int &&
+             data.description is string &&
+             data.description.size() <= 500;
+    }
+
+    // Validate dealer price schema (called on both create and update)
+    function isValidDealerPrice(data) {
+      return hasRequiredFields(['dealerPricePerSqFt']) &&
+             hasOnlyAllowedFields(['dealerPricePerSqFt']) &&
+             data.dealerPricePerSqFt is number &&
+             data.dealerPricePerSqFt >= 0;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -223,16 +325,26 @@ service cloud.firestore {
       }
     }
 
-    // Public tile catalog: publicly readable, server/admin-only writes
-    match /tiles/{tileId} {
-      allow read: if true;
+    // Provisioned admin markers: owner can check own admin status, no client writes
+    match /admins/{userId} {
+      allow read: if isOwner(userId);
       allow write: if false;
     }
 
-    // Dealer pricing: readable only by verified non-anonymous dealers, server/admin-only writes
+    // Public tile catalog: publicly readable, admin-only validated writes
+    match /tiles/{tileId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+                               isValidTile(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Dealer pricing: readable by dealers and admins, admin-only validated writes
     match /dealer_prices/{tileId} {
-      allow read: if isDealer();
-      allow write: if false;
+      allow read: if isDealer() || isAdmin();
+      allow create, update: if isAdmin() &&
+                               isValidDealerPrice(request.resource.data);
+      allow delete: if isAdmin();
     }
 
     // Quote/order inquiries: owner-only create & read, immutable after creation

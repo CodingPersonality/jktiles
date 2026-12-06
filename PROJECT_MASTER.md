@@ -19,9 +19,9 @@
 
 ## 0. Quick Orientation (read first)
 
-- **Current phase:** Step 1 Complete (Live Cloud Firestore Catalog Seeded) — Ready for Step 2 (Product Photos, Showroom Details & Custom Features)
-- **Current blocking priority (P0):** _None — Cloud Firestore `tiles` (10) and `dealer_prices` (10) are live and verified in `jktiles-app-2026`._
-- **Last session summary:** Seeded Cloud Firestore `(default)` database in `jktiles-app-2026` using `tool/seed_firestore.cjs` and Owner's temporary service account key (verified `10 tiles` and `10 dealer_prices` documents live in Firestore). Updated `PROJECT_MASTER.md` and committed to Git.
+- **Current phase:** Step 2/3 Complete (Admin Catalog Editor Built & Deployed) — Ready to Grant Owner Admin Account & Move to Step 4 (GitHub + iOS Cloud CI)
+- **Current blocking priority (P0):** _None — 14/14 tests pass, Admin Firestore security rules deployed, release APK (`52.4 MB`) built (`78.2s`) and verified on `SM M526B` (`PID 31888`)._
+- **Last session summary:** Built **Admin Catalog Editor** (`AdminCatalogScreen`, `AdminTileFormScreen`, `/admin-catalog` & `/admin-catalog/edit` routes), added `AppUser.isAdmin` backed by `admins/{uid}`, added Firestore batch CRUD (`saveTile`, `deleteTile`) in `FirestoreTileCatalogRepository`, delegated `firestore.rules` update to `firestore-rules-author` (allowing verified non-anonymous admins to manage `tiles` & `dealer_prices`), deployed rules to `jktiles-app-2026`, created `tool/grant_admin.cjs`, verified `flutter analyze` (0 issues), `flutter test` (`14/14` passed), `flutter build apk --release` (`52.4 MB`), and live launch on `SM M526B` (`PID 31888`, 0 errors).
 - **Safe to assume:** Live Firebase Auth (`3` test users), Cloud Firestore (`tiles`, `dealer_prices`, `users`, `favorites`, `inquiries`), Security Rules, and R8-verified Android release APK are all live and working.
 
 ---
@@ -201,6 +201,8 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 | Side-by-Side Tile Compare & Inquiry status polish built | Added `CompareTilesNotifier` (up to 3 tiles), `CompareScreen` (`/compare`), compare toggles on Catalog & Detail, and Inquiry `status` chip + timestamp |
 | 2026-12-07 | Android Release APK (`--release`) & Gradle RAM tuning verified | Tuned `android/gradle.properties` (`-Xmx2560m`, `workers.max=2`); `flutter analyze` (0 issues), `flutter test` (`13/13` passed), `flutter build apk --release` (`52.0 MB`, `144.9s`), launched on `SM M526B` (`PID 19442`, 0 errors) |
 | 2026-12-07 | Live Cloud Firestore catalog seeded (`tiles` & `dealer_prices`) | Converted seed script to `tool/seed_firestore.cjs`, ran against `jktiles-app-2026`, verified `10 tiles` and `10 dealer_prices` documents live in Firestore |
+| 2026-12-07 | Admin Catalog Editor & secure `admins/{uid}` rules built | Added `AdminCatalogScreen`, `AdminTileFormScreen`, `FirestoreTileCatalogRepository.saveTile/deleteTile`, `tool/grant_admin.cjs`, updated & deployed `firestore.rules` via `firestore-rules-author` |
+| 2026-12-07 | Admin tests (`14/14`), release APK (`52.4 MB`) & phone launch verified | `flutter analyze` (0 issues), `flutter test` (`14/14` passed), `flutter build apk --release` (`78.2s`), launched on `SM M526B` (`PID 31888`, 0 errors) |
 
 ## 2. In Progress 🔄
 
@@ -214,7 +216,8 @@ No architectural decision (state management choice, folder structure, core depen
 
 | Priority | Task | Notes |
 |---|---|---|
-| P2 | Replace procedural tile swatches with real JKtiles product photos & add Showroom Contact / Custom Features (Step 2–3) | Next step in Owner's 4-step walkthrough |
+| P1 | Grant Admin access (`tool/grant_admin.cjs`) to Owner's registered Email/Password account | Owner creates/shares their Email/Password account email so we add `admins/{uid}` in Firestore |
+| P2 | Replace procedural tile swatches with real JKtiles product photos & add Showroom Contact (if desired in Step 3) | Admin Catalog Editor is ready; photo uploads/contact details depend on Owner inputs |
 | P2 | Push repo to GitHub so `.github/workflows/ci.yml` runs automated macOS iOS & Android builds (Step 4) | CI config is ready; needs remote GitHub repo |
 | P3 | Configure production Android Play Store release signing keystore (before Play Store upload) | Release APK currently uses debug signing config in `android/app/build.gradle.kts` |
 
@@ -248,6 +251,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 | Pin Firebase packages: `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`, `com.google.gms.google-services` `4.4.2` | Latest stable FlutterFire releases compatible with Flutter `3.50.2` / Dart `3.14.2` | Gemini (Phase 2B session) |
 | 2026-12-07 | Set `kotlin.incremental=false` in `android/gradle.properties` | Prevents Windows NTFS file-locking failures (`Could not close incremental caches ... .tab`) during Flutter Android plugin compilation | Gemini (Phase 2B session) |
 | 2026-12-07 | Tune Gradle JVM memory in `android/gradle.properties` to `-Xmx2560m -XX:MaxMetaspaceSize=768m` and `org.gradle.workers.max=2` | Flutter's default `-Xmx8G` crashed with `OutOfMemoryError` during R8 `--release` shrinking on Owner's 8 GB RAM Windows laptop | Gemini (Compare & Release session) |
+| 2026-12-07 | Authorize Admin Catalog Editor via server-provisioned `admins/{uid}` collection rather than `users/{uid}.role` | Prevents any user from registering or escalating themselves to Admin from the client app; `admins/{uid}` is read-only to owner and non-writable by all clients | Gemini + `firestore-rules-author` |
 
 ## 6. Detailed Change Log
 
@@ -265,6 +269,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 01:30 IST | Gemini (Branding & UX polish session) | Confirmed `3` live Firebase Auth accounts on `jktiles-app-2026`. Generated luxury gold monogram logo (`assets/images/jktiles_logo.jpg`), registered asset in `pubspec.yaml`, created `lib/shared/widgets/jktiles_logo.dart`, updated `CatalogScreen` & `StatusScreen`, and generated all Android (`mipmap-*`) and iOS (`AppIcon.appiconset`) launcher icon PNGs. Added Calculator 1-tap room presets (`CalculatorController.applyRoomPreset`, `CalculatorScreen`), clickable Inquiry receipt preview (`InquiryScreen._showSubmissionDetails`), and `tool/seed_firestore.mjs` for seeding Cloud Firestore. Expanded `test/core_foundation_test.dart` (`12/12` tests passing, `0` analyze issues). Built APK (`68.5s`) and launched on `SM M526B` (`PID 11157`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 02:00 IST | Gemini (Compare & Release session) | Built Side-by-Side Tile Compare (`lib/features/catalog/presentation/compare_providers.dart`, `compare_screen.dart`, `/compare` route, toggles on `CatalogScreen` & `TileDetailScreen`). Added `status` field & formatted timestamps to `InquirySubmission` / `FirestoreInquiryRepository` / `InquiryScreen`. Diagnosed JVM `OutOfMemoryError` (`-Xmx8G` on 8 GB RAM host) during `--release` R8 build; tuned `android/gradle.properties` (`-Xmx2560m`, `workers.max=2`) and removed crash log. Verified `flutter analyze` (0 issues), `flutter test` (`13/13` passed), `flutter build apk --release` (`52.0 MB`, `144.9s`), and live release APK launch on `SM M526B` (`PID 19442`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 02:23 IST | Gemini (Firestore Seed session) | Replaced `tool/seed_firestore.mjs` with `tool/seed_firestore.cjs` and ran against `jktiles-app-2026` using temporary `firebase-admin` in `%TEMP%` and Owner's downloaded service account key (never committed). Verified `10 tiles` and `10 dealer_prices` documents live in Cloud Firestore. Updated `PROJECT_MASTER.md` and committed to Git. |
+| 2026-12-07 02:35 IST | Gemini (Admin Catalog Editor session) | Added `AppUser.isAdmin` (`admins/{uid}` lookup in `FirebaseAuthRepository`), `saveTile`/`deleteTile` in `TileCatalogRepository` & `FirestoreTileCatalogRepository`, `AdminCatalogScreen`, `AdminTileFormScreen`, `/admin-catalog` & `/admin-catalog/edit` routes, Admin entry buttons in `CatalogScreen` & `AccountScreen`, and `tool/grant_admin.cjs`. Delegated `firestore.rules` update (`isAdmin()`, `admins/{userId}`, validated admin writes on `tiles` & `dealer_prices`) to `firestore-rules-author` and deployed to `jktiles-app-2026`. Added Admin widget test (`14/14` tests passing, `0` analyze issues). Built release APK (`52.4 MB`, `78.2s`) and launched on `SM M526B` (`PID 31888`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 
 ## 7. Core Requirements Reminder (do not lose these)
 
