@@ -8,6 +8,7 @@ import '../../../core/theme/responsive.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../calculator/presentation/calculator_providers.dart';
+import '../../favorites/presentation/favorites_providers.dart';
 import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
@@ -225,6 +226,20 @@ class _FilterStrip extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(right: AppConstants.spaceSm),
             child: FilterChip(
+              avatar: Icon(
+                filter.onlyFavorites
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                size: 16,
+              ),
+              label: const Text('Favorites'),
+              selected: filter.onlyFavorites,
+              onSelected: (_) => notifier.toggleFavorites(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: AppConstants.spaceSm),
+            child: FilterChip(
               label: const Text('In Stock'),
               selected: filter.onlyInStock,
               onSelected: (_) => notifier.toggleInStock(),
@@ -276,6 +291,7 @@ class _TileProductCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final activePrice = tile.priceForRole(isDealer: isDealer);
+    final isFavorite = ref.watch(favoritesProvider).contains(tile.id);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -288,13 +304,39 @@ class _TileProductCard extends ConsumerWidget {
             children: [
               TileSwatchPreview(tile: tile, height: 122),
               const SizedBox(height: AppConstants.spaceSm),
-              Text(
-                tile.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: isFavorite ? 'Remove favorite' : 'Save favorite',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    icon: Icon(
+                      isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      size: 20,
+                      color: isFavorite
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    onPressed: () =>
+                        ref.read(favoritesProvider.notifier).toggle(tile.id),
+                  ),
+                ],
               ),
               const SizedBox(height: 2),
               Text(

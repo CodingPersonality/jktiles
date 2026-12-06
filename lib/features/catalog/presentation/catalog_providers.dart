@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/presentation/auth_providers.dart';
+import '../../favorites/presentation/favorites_providers.dart';
 import '../data/firestore_tile_catalog_repository.dart';
 import '../data/tile_catalog_repository.dart';
 import '../domain/tile_product.dart';
@@ -31,6 +32,7 @@ class CatalogFilterState {
     this.finish,
     this.sizeLabel,
     this.onlyInStock = false,
+    this.onlyFavorites = false,
   });
 
   final String query;
@@ -38,13 +40,15 @@ class CatalogFilterState {
   final TileFinish? finish;
   final String? sizeLabel;
   final bool onlyInStock;
+  final bool onlyFavorites;
 
   bool get hasActiveFilters =>
       query.trim().isNotEmpty ||
       room != null ||
       finish != null ||
       sizeLabel != null ||
-      onlyInStock;
+      onlyInStock ||
+      onlyFavorites;
 
   CatalogFilterState copyWith({
     String? query,
@@ -55,6 +59,7 @@ class CatalogFilterState {
     String? sizeLabel,
     bool clearSize = false,
     bool? onlyInStock,
+    bool? onlyFavorites,
   }) {
     return CatalogFilterState(
       query: query ?? this.query,
@@ -62,6 +67,7 @@ class CatalogFilterState {
       finish: clearFinish ? null : (finish ?? this.finish),
       sizeLabel: clearSize ? null : (sizeLabel ?? this.sizeLabel),
       onlyInStock: onlyInStock ?? this.onlyInStock,
+      onlyFavorites: onlyFavorites ?? this.onlyFavorites,
     );
   }
 }
@@ -99,16 +105,22 @@ class CatalogFilterNotifier extends Notifier<CatalogFilterState> {
     state = state.copyWith(onlyInStock: !state.onlyInStock);
   }
 
+  void toggleFavorites() {
+    state = state.copyWith(onlyFavorites: !state.onlyFavorites);
+  }
+
   void clearAll() => state = const CatalogFilterState();
 }
 
 /// Applies search text and attribute filters cleanly over loaded tiles.
 List<TileProduct> filterTiles(
   List<TileProduct> tiles,
-  CatalogFilterState filter,
-) {
+  CatalogFilterState filter, {
+  Set<String> favoriteIds = const {},
+}) {
   final q = filter.query.trim().toLowerCase();
   return tiles.where((tile) {
+    if (filter.onlyFavorites && !favoriteIds.contains(tile.id)) return false;
     if (filter.onlyInStock && !tile.inStock) return false;
     if (filter.room != null && !tile.rooms.contains(filter.room)) return false;
     if (filter.finish != null && tile.finish != filter.finish) return false;
@@ -130,7 +142,10 @@ List<TileProduct> filterTiles(
 final filteredTilesProvider = Provider<AsyncValue<List<TileProduct>>>((ref) {
   final tilesAsync = ref.watch(catalogTilesProvider);
   final filter = ref.watch(catalogFilterProvider);
-  return tilesAsync.whenData((tiles) => filterTiles(tiles, filter));
+  final favoriteIds = ref.watch(favoritesProvider);
+  return tilesAsync.whenData(
+    (tiles) => filterTiles(tiles, filter, favoriteIds: favoriteIds),
+  );
 });
 
 final availableTileSizesProvider = Provider<List<String>>((ref) {

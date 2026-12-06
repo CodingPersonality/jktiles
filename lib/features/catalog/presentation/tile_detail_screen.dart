@@ -7,6 +7,7 @@ import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../calculator/presentation/calculator_providers.dart';
+import '../../favorites/presentation/favorites_providers.dart';
 import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
@@ -59,9 +60,23 @@ class TileDetailScreen extends ConsumerWidget {
         final theme = Theme.of(context);
         final activeRate = tile.priceForRole(isDealer: isDealer);
         final boxPrice = activeRate * tile.coverageSqFtPerBox;
+        final isFavorite = ref.watch(favoritesProvider).contains(tile.id);
 
         return AdaptiveScaffold(
           title: tile.name,
+          actions: [
+            IconButton(
+              tooltip: isFavorite ? 'Remove favorite' : 'Save favorite',
+              icon: Icon(
+                isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: isFavorite ? theme.colorScheme.primary : null,
+              ),
+              onPressed: () =>
+                  ref.read(favoritesProvider.notifier).toggle(tile!.id),
+            ),
+          ],
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

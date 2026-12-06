@@ -10,6 +10,8 @@ import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
 import 'package:jktiles/features/catalog/data/tile_catalog_repository.dart';
 import 'package:jktiles/features/catalog/domain/tile_product.dart';
 import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
+import 'package:jktiles/features/inquiry/domain/inquiry_item.dart';
+import 'package:jktiles/features/inquiry/domain/quote_formatter.dart';
 import 'package:jktiles/shared/widgets/error_view.dart';
 
 void main() {
@@ -108,6 +110,54 @@ void main() {
       const CatalogFilterState(onlyInStock: true),
     );
     expect(inStockOnly.every((t) => t.inStock), isTrue);
+
+    final favOnly = filterTiles(
+      tiles,
+      const CatalogFilterState(onlyFavorites: true),
+      favoriteIds: {'jk-001', 'jk-003'},
+    );
+    expect(favOnly.map((t) => t.id), ['jk-001', 'jk-003']);
+  });
+
+  test('QuoteFormatter generates text summary and valid CSV output', () {
+    final tile = LocalSeedTileCatalogRepository.seedTiles.first;
+    final items = [InquiryItem(tile: tile, boxes: 4)];
+
+    final text = QuoteFormatter.formatTextSummary(
+      items: items,
+      isDealer: true,
+      total: 4 * tile.coverageSqFtPerBox * tile.dealerPricePerSqFt,
+      contactName: 'Apex Studio',
+    );
+    expect(text, contains('JKtiles Quote Summary (Dealer)'));
+    expect(text, contains(tile.sku));
+    expect(text, contains('4 boxes'));
+
+    final csv = QuoteFormatter.formatCsv(items: items, isDealer: false);
+    expect(csv, contains('SKU,Tile Name,Size,Finish,Boxes'));
+    expect(csv, contains(tile.sku));
+  });
+
+  testWidgets('Catalog Favorites toggle and Favorites filter chip work', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Favorite the first visible tile
+    await tester.tap(find.byTooltip('Save favorite').first);
+    await tester.pumpAndSettle();
+
+    // Tap Favorites filter chip
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
+    expect(find.text('Nero Marquina Royale'), findsNothing);
   });
 
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {

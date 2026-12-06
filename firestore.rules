@@ -18,6 +18,12 @@ rules_version = '2';
 //   - createdAt: timestamp (required, immutable)
 //   - updatedAt: timestamp (optional on update only)
 //
+// Subcollection: users/{userId}/favorites
+// Document ID: {tileId}
+// Fields:
+//   - tileId: string (required, 1..100 chars, must equal document ID {tileId})
+//   - savedAt: timestamp (required)
+//
 // Collection: tiles
 // Document ID: {tileId}
 // Fields:
@@ -137,6 +143,17 @@ service cloud.firestore {
              (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    // Validate favorite tile bookmark schema (called on both create and update)
+    function isValidFavorite(data, tileId) {
+      return hasRequiredFields(['tileId', 'savedAt']) &&
+             hasOnlyAllowedFields(['tileId', 'savedAt']) &&
+             data.tileId is string &&
+             data.tileId.size() > 0 &&
+             data.tileId.size() <= 100 &&
+             data.tileId == tileId &&
+             data.savedAt is timestamp;
+    }
+
     // Validate inquiry submission schema
     function isValidInquiry(data) {
       return hasRequiredFields([
@@ -196,6 +213,14 @@ service cloud.firestore {
                        areImmutableFieldsUnchanged(['uid', 'email', 'role', 'createdAt']) &&
                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'companyName', 'updatedAt']);
       allow delete: if false;
+
+      // User's saved favorite tiles: strict owner-only CRUD with schema validation
+      match /favorites/{tileId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+                                 isValidFavorite(request.resource.data, tileId);
+        allow delete: if isOwner(userId);
+      }
     }
 
     // Public tile catalog: publicly readable, server/admin-only writes

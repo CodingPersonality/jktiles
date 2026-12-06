@@ -9,6 +9,7 @@ import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/inquiry_item.dart';
+import '../domain/quote_formatter.dart';
 import 'inquiry_providers.dart';
 
 /// Quote & Bulk Order Inquiry screen for customers and dealers.
@@ -37,19 +38,92 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     required bool isDealer,
     required double total,
   }) {
-    final buffer = StringBuffer()
-      ..writeln('JKtiles Inquiry (${isDealer ? 'Dealer' : 'Customer'})');
-    for (final item in items) {
-      buffer.writeln(
-        '- ${item.tile.name} (${item.tile.sku}): ${item.boxes} boxes '
-        '(${item.totalSqFt.toStringAsFixed(1)} sq.ft)',
-      );
-    }
-    buffer.writeln('Estimated Total: ₹${total.toStringAsFixed(0)}');
-    if (_notesController.text.trim().isNotEmpty) {
-      buffer.writeln('Notes: ${_notesController.text.trim()}');
-    }
-    return buffer.toString();
+    return QuoteFormatter.formatTextSummary(
+      items: items,
+      isDealer: isDealer,
+      total: total,
+      contactName: _nameController.text,
+      phone: _phoneController.text,
+      notes: _notesController.text,
+    );
+  }
+
+  void _showQuotePreview(
+    BuildContext context, {
+    required String summaryText,
+    required String csvText,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppConstants.spaceMd),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Quote Export Preview',
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: AppConstants.spaceSm),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 260),
+                child: SingleChildScrollView(
+                  child: SelectableText(summaryText),
+                ),
+              ),
+              const SizedBox(height: AppConstants.spaceMd),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: csvText));
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('CSV table copied for Excel/Sheets'),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.table_chart_outlined, size: 18),
+                      label: const Text('Copy CSV'),
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spaceSm),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: summaryText),
+                        );
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Quote summary copied'),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: const Text('Copy Text'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -189,25 +263,24 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                       children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: () async {
+                            onPressed: () {
                               final text = _formatSummary(
                                 items: items,
                                 isDealer: isDealer,
                                 total: estimatedTotal,
                               );
-                              await Clipboard.setData(
-                                ClipboardData(text: text),
+                              final csv = QuoteFormatter.formatCsv(
+                                items: items,
+                                isDealer: isDealer,
                               );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Inquiry summary copied'),
-                                  ),
-                                );
-                              }
+                              _showQuotePreview(
+                                context,
+                                summaryText: text,
+                                csvText: csv,
+                              );
                             },
-                            icon: const Icon(Icons.copy_rounded, size: 18),
-                            label: const Text('Copy Summary'),
+                            icon: const Icon(Icons.ios_share_rounded, size: 18),
+                            label: const Text('Export Quote'),
                           ),
                         ),
                         const SizedBox(width: AppConstants.spaceSm),
