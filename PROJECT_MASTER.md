@@ -1,0 +1,245 @@
+# PROJECT_MASTER.md — Technical Specification + Live Tracking File
+
+> **MANDATORY FOR ALL AI MODELS:** Read this entire file before doing any work. Update **Part B** of this file immediately after any work — including minor edits — before ending your session. Do not skip this step.
+
+**Project:** JKtiles
+**Stack:** Flutter + Dart (Android + iOS)
+**Owner constraint:** No iPhone/Mac available — iOS cannot be manually tested. See Part A, Section 4.
+
+**Document type:** Project Specification & AI Collaboration Protocol
+**Status:** Draft v1.0 — Foundation Phase (Base Shell Built & Verified on Android)
+**Last updated:** 2026-12-06
+
+> **How this file is organized:** This file combines what was previously two separate files — `TECHNICAL_SPEC.md` and `PROJECT_STATE.md`.
+> - **Part A — Technical Specification** is the stable reference (formerly `TECHNICAL_SPEC.md`). It rarely changes once the foundation is set.
+> - **Part B — Live Tracking** is the operational, constantly updated state of the project (formerly `PROJECT_STATE.md`).
+> - Wherever the original files referred to "both files", `TECHNICAL_SPEC.md`, or `PROJECT_STATE.md`, those references now point to this single file and its Part A / Part B.
+
+---
+
+## 0. Quick Orientation (read first)
+
+- **Current phase:** Foundation / Base Setup (Complete for local Android build; ready for device run & feature planning)
+- **Current blocking priority (P0):** _None — Flutter `3.50.2` / Dart `3.14.2` installed, fresh Flutter project initialized, static analysis & widget tests pass, and Android debug APK builds cleanly._
+- **Last session summary:** Installed Flutter stable SDK (`3.50.2`) and Dart (`3.14.2`), replaced the pre-existing empty native Android Studio template with a clean Flutter project (`jktiles`, Android + iOS), selected `flutter_riverpod` + `go_router`, built a modular 2-screen responsive app shell (`HomeScreen` and `StatusScreen`) with centralized error handling, verified `flutter analyze`, `flutter test`, and `flutter build apk --debug`, saved `PROJECT_MASTER.md`, and initialized Git.
+- **Safe to assume:** Only the foundation shell and packages listed in Part B exist right now. No business logic, backend API, or domain screens exist yet.
+
+---
+---
+
+# PART A — TECHNICAL SPECIFICATION (Stable Reference)
+
+## 1. Objective
+
+Build a production-quality Android and iOS mobile application from scratch using Flutter + Dart. Development is led by a non-technical owner ("the Owner") with no prior coding, Android, or iOS experience, using a "vibe coding" workflow where multiple AI models write and modify code based on natural-language direction. Development must proceed in a controlled, trackable, and reproducible way so that **any** AI model, at **any** point in the project's life, can pick up work with full context.
+
+## 2. Project Roles
+
+| Role | Description |
+|---|---|
+| **Owner** | Provides direction, priorities, and approvals. No coding knowledge. Cannot test on iOS/Mac hardware. |
+| **AI Model (any)** | ChatGPT, Codex, Gemini, Claude, Kimi, Groq, Qwen, or any other model used in session. Writes/modifies code, and is **required** to read and update the tracking system (Section 5) before and after every work session. |
+| **Editor** | Android Studio and Antigravity (AI-native code editor), used as the primary interface for vibe coding. |
+
+## 3. Tools & Tech Stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Framework | **Flutter** (stable channel) | Single codebase for Android + iOS |
+| Language | **Dart** (null-safety enabled) | Latest stable SDK compatible with pinned Flutter version |
+| Editor | **Antigravity and Android Studio** | AI-assisted IDE used by the Owner |
+| AI Models | ChatGPT, Codex, Gemini, Claude, Kimi, Groq, Qwen, etc. | Interchangeable; must all follow this spec and the tracking protocol |
+| State Management | To be fixed in Architecture Decision Log (e.g., Riverpod or Bloc) — chosen for stability, strong community support, and testability | Must not be changed casually once fixed *(Resolved in Part B: `flutter_riverpod`)* |
+| Linting | `flutter_lints` (latest stable) | Enforced via `analysis_options.yaml` |
+| Dependency hygiene | All packages pinned to latest **stable** (non-pre-release) versions at time of use | Re-checked periodically for security updates |
+| Version Control | Git (recommended, even if local-only) | Enables rollback and change review |
+
+## 4. Platform Compatibility Strategy (Android + iOS, iOS Untestable Locally)
+
+The Owner has no iPhone, Apple device, or Mac, and **cannot manually test iOS builds**. This is a hard constraint that drives every technical decision. The project must therefore default to the **safest, most portable choice** at every step:
+
+- Prefer Flutter's own cross-platform widgets (Material + Cupertino adaptive patterns) over platform-specific native code.
+- Avoid or minimize use of native plugins that require manual iOS-side configuration (e.g., custom Xcode build steps, CocoaPods native code) unless no reliable pure-Dart/Flutter alternative exists.
+- Any plugin added must be verified (by documentation, changelog, and community adoption) to have **active iOS support**, not just "theoretically supports iOS."
+- Avoid device-specific assumptions (notches, aspect ratios, safe areas) — always use `SafeArea`, `MediaQuery`, and layout builders rather than hardcoded dimensions.
+- No feature should be shipped that is known to behave differently or unpredictably between platforms without an explicit platform-check and fallback (`Platform.isIOS` / `Platform.isAndroid` or `Theme.of(context).platform`).
+- Where iOS-specific testing would normally be required, the AI model must flag this explicitly in the tracking section (Part B) as an **"Unverified on iOS — requires manual check"** item, rather than silently assuming correctness.
+- CI-based iOS builds/emulation (e.g., a cloud build service) should be considered later as a substitute for physical device testing — to be logged as a future task, not assumed to exist yet.
+
+## 5. Tracking System (Mandatory for All AI Models)
+
+This file is the single source of truth for project state. It has two parts: the stable reference (Part A) and the live tracking (Part B). **Every AI model must read this entire file before starting any work, and update it (Part B) after any work** (code, config, planning, or discussion) — no exceptions, regardless of how small the change is.
+
+*(In the original setup these were two separate documents. Their roles are preserved below.)*
+
+### 5.1 Part B — Live Tracking (formerly `PROJECT_STATE.md`)
+The operational tracking section. Contains:
+- Current snapshot of the app
+- Completed / in-progress / backlog task lists
+- Priorities (what is urgent right now)
+- Detailed, timestamped change log (including minor edits)
+- Known risks, especially iOS-unverified items
+- Decisions log (why something was chosen, so it isn't re-litigated or silently reversed)
+
+### 5.2 Part A — Technical Specification (formerly `TECHNICAL_SPEC.md`)
+The stable reference. Rarely changes once the foundation is set. Defines scope, stack, constraints, and non-negotiable rules. If an AI model believes Part A must change, it must log the proposed change and reasoning in Part B under "Decisions Log" before editing Part A.
+
+### 5.3 Mandatory AI Workflow
+Every AI model, in every working session, must:
+1. **Read** this entire file (Part A and Part B) in full before writing or modifying any code.
+2. **Analyze** what is in progress, what is next priority, and what constraints apply (especially platform-compatibility rules).
+3. **Execute** the requested work within those constraints.
+4. **Update** Part B immediately afterward — moving tasks between Completed/In Progress/Backlog, logging every change (even minor ones) with a timestamp and short description, and noting any new risks or unverified-on-iOS items.
+5. **Never** silently skip this cycle, even for "small" or "quick" changes.
+
+## 6. Functional Requirements (Foundation Phase)
+
+- A fresh Flutter project, no legacy/inherited code.
+- Clean, modular folder structure (see Section 8) that scales as features are added.
+- A minimal but working app shell (navigable base screen(s)) to prove the build pipeline works end-to-end on both platforms.
+- No feature-specific business logic yet — this phase is strictly the professional, secure, robust base.
+
+## 7. Non-Functional Requirements
+
+| Category | Requirement |
+|---|---|
+| **Security** | No hardcoded secrets/keys; use secure storage patterns from the start; dependencies kept current to avoid known CVEs. |
+| **Robustness** | Centralized error handling; no unhandled exceptions; defensive coding on all async/network paths. |
+| **Up-to-date tooling** | Flutter SDK, Dart SDK, and all packages on latest **stable** releases at time of setup; documented versions in Part B of this file. |
+| **Responsiveness** | UI must adapt correctly across phone sizes, tablets, aspect ratios, and both platforms' safe areas/notches, using responsive layout techniques (not fixed pixel values). |
+| **Maintainability** | Code organized so any AI model (not just the one that wrote it) can understand and extend it, aided by comments and the tracking file. |
+| **Reproducibility** | Anyone following this file (Part B + Part A) should be able to reconstruct the current state of the app from scratch if needed. |
+
+## 8. Initial Project Structure
+
+```
+flutter_app/
+├── lib/
+│   ├── main.dart
+│   ├── core/
+│   │   ├── config/        # environment/config values
+│   │   ├── constants/     # app-wide constants
+│   │   ├── theme/         # colors, typography, responsive theme
+│   │   ├── utils/         # helpers, extensions
+│   │   ├── errors/        # error/failure handling
+│   │   └── network/       # future API/client setup
+│   ├── routes/            # app routing/navigation
+│   ├── shared/
+│   │   ├── widgets/       # reusable UI components
+│   │   └── models/        # shared data models
+│   └── features/          # one folder per feature, added later
+├── test/                  # unit/widget tests
+├── assets/
+│   ├── images/
+│   └── fonts/
+├── pubspec.yaml
+├── analysis_options.yaml
+└── docs/
+    ├── TECHNICAL_SPEC.md   # (originally planned location; now merged into PROJECT_MASTER.md)
+    └── PROJECT_STATE.md    # (originally planned location; now merged into PROJECT_MASTER.md)
+```
+
+## 9. Priority Rules for Task Management
+
+Tasks in Part B must be tagged with one of:
+- **P0 — Blocking:** must be done now; nothing else should proceed until resolved.
+- **P1 — High:** needed for current phase to be considered complete.
+- **P2 — Normal:** planned work, not urgent.
+- **P3 — Later:** backlog, future enhancement.
+
+Any AI model picking up work should default to the highest-priority open item unless the Owner explicitly directs otherwise.
+
+## 10. Change Management Rule
+
+No architectural decision (state management choice, folder structure, core dependency) may be silently changed by a later AI model. Any such change must be:
+1. Logged as a proposal in Part B under Decisions Log,
+2. Clearly justified,
+3. Applied only after being recorded — not reversed or re-decided invisibly in a later session.
+
+*End of Part A. Part A is the stable reference. For live status, see Part B below.*
+
+---
+---
+
+# PART B — LIVE TRACKING (Updated Every Session)
+
+## 1. Completed ✅
+
+| Date | Item | Notes |
+|---|---|---|
+| 2026-12-06 | `TECHNICAL_SPEC.md` drafted | Defines stack, platform strategy, tracking rules |
+| 2026-12-06 | `PROJECT_STATE.md` created | Initial template, no app code yet |
+| 2026-12-06 | Initial folder skeleton drafted | See `flutter_project_skeleton` — not yet a real `flutter create` project |
+| 2026-12-06 | `TECHNICAL_SPEC.md` and `PROJECT_STATE.md` merged into this single file (`PROJECT_MASTER.md`) | Content preserved; see Change Log |
+| 2026-12-06 | Flutter & Dart SDK installed and pinned | Flutter `3.50.2` (stable, rev `7ba05ddf9b`), Dart `3.14.2`, DevTools `2.61.0` at `C:\Users\Patel\develop\flutter` (added to User `PATH`) |
+| 2026-12-06 | Fresh Flutter project created (`flutter create`) | Replaced empty native Kotlin template with `jktiles` (`org: com.jktiles`, platforms: `android,ios`) |
+| 2026-12-06 | Linting & dependencies configured | `analysis_options.yaml` (`flutter_lints ^6.0.0`, `prefer_single_quotes`, `avoid_print`); `flutter_riverpod ^3.5.0`, `go_router ^18.1.5`, `material_ui ^1.1.0`, `cupertino_icons ^1.0.8` |
+| 2026-12-06 | Modular folder structure & core scaffolding created | `core/config`, `core/constants`, `core/theme` (+ `responsive.dart`), `core/utils`, `core/errors`, `core/network`, `routes/`, `shared/`, `features/home/`, `assets/` |
+| 2026-12-06 | Minimal 2-screen responsive app shell built | `HomeScreen` and `StatusScreen` with `GoRouter`, `ProviderScope`, `SafeArea`, `ResponsiveContainer`, and `ErrorHandler` |
+| 2026-12-06 | Static analysis, widget tests, and Android debug build verified | `flutter analyze` (0 issues), `flutter test` (2/2 tests passed), `flutter build apk --debug` built `build\app\outputs\flutter-apk\app-debug.apk` |
+| 2026-12-06 | `PROJECT_MASTER.md` saved in repo root and Git initialized | Version control enabled for safe rollback |
+
+## 2. In Progress 🔄
+
+| Item | Owner/Model | Status detail |
+|---|---|---|
+| _(none)_ | — | Foundation base is built and verified; ready for Owner to test on Android device and define first JKtiles feature |
+
+## 3. Backlog / To-Do (Prioritized)
+
+> Priority key: **P0** blocking · **P1** high (needed to finish this phase) · **P2** normal · **P3** later/backlog
+
+| Priority | Task | Notes |
+|---|---|---|
+| P1 | Launch and visually verify app shell on Owner's Android phone (`SM M526B`) or emulator (`flutter run`) | Debug APK already builds cleanly; live device launch awaits Owner run |
+| P1 | Install Android `cmdline-tools` in Android Studio SDK Manager and run `flutter doctor --android-licenses` | Clears the non-blocking `cmdline-tools` / license check warning in `flutter doctor` |
+| P2 | Gather JKtiles product requirements (screens, features, catalog/business logic, branding/logo) from Owner | Needed before building feature modules under `lib/features/` |
+| P3 | Investigate cloud-based iOS build/test CI (e.g., Codemagic or GitHub Actions macOS runner) | Substitute for local physical iOS device / Mac testing |
+| P3 | Add CI pipeline (lint + test + Android/iOS build check) once remote Git repo is set up | Automates Part A quality checks |
+
+## 4. Risks & Unverified Items ⚠️
+
+| Item | Risk | Mitigation |
+|---|---|---|
+| iOS cannot be physically tested by Owner | Platform-specific bugs may go unnoticed until a real device/tester is available | Favor pure-Flutter/Dart solutions over native plugins; flag every iOS-relevant change here explicitly |
+| Multiple AI models will touch this codebase | Risk of inconsistent style, silently reversed decisions, or duplicate effort | This file + mandatory read/update workflow; Decisions Log below is binding |
+| `ios/` runner, `Info.plist`, and adaptive UI (`HomeScreen`, `StatusScreen`, `AdaptiveScaffold`) | **Unverified on iOS — requires manual check / macOS CI** (only verified via cross-platform Dart static analysis and widget tests on Windows) | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; verify via macOS CI later |
+| `flutter doctor` reports missing Android `cmdline-tools` and unknown license status | Future Android release tooling or CLI license prompts may require `cmdline-tools` | Owner can install "Android SDK Command-line Tools (latest)" in Android Studio SDK Manager |
+
+## 5. Decisions Log
+
+> Record every non-trivial technical decision here — what was decided, why, and by which session/model. Do not reverse a logged decision without adding a new entry explaining why.
+
+| Date | Decision | Reasoning | Logged by |
+|---|---|---|---|
+| 2026-12-06 | Use Flutter + Dart for both platforms | Owner-specified; single codebase; mature cross-platform support | Claude (planning session) |
+| 2026-12-06 | Default to pure-Flutter/Dart solutions over native plugins wherever possible | Owner cannot test iOS; minimizes platform-specific breakage risk | Claude (planning session) |
+| 2026-12-06 | Merge `TECHNICAL_SPEC.md` and `PROJECT_STATE.md` into one file (`PROJECT_MASTER.md`) with Part A (spec) and Part B (live tracking) | Owner request; one file for AI models to read and update; all original content and rules preserved | Claude (merge session) |
+| 2026-12-06 | Replace pre-existing native Android (Kotlin/Compose) studio template with fresh `flutter create` (`jktiles`, org `com.jktiles`, `--platforms=android,ios`) | Existing folder only held Android Studio's default `"Hello Android!"` template with no custom code and no iOS support; replacing it aligns with Part A | Gemini (foundation session) |
+| 2026-12-06 | Use **Riverpod** (`flutter_riverpod ^3.5.0`) for state management | Pure Dart/Flutter (no native iOS/Android code), compile-time safe, strong community support, easy to test | Gemini (foundation session) |
+| 2026-12-06 | Use **GoRouter** (`go_router ^18.1.5`) for navigation/routing | Official Flutter team package, pure Dart, declarative routes with built-in fallback error screen | Gemini (foundation session) |
+| 2026-12-06 | Pin initial toolchain & dependencies: Flutter `3.50.2` (stable), Dart `3.14.2`, `material_ui ^1.1.0` (`1.12.0`), `cupertino_icons ^1.0.8` (`1.0.9`), `flutter_lints ^6.0.0` | Ensures reproducible builds and satisfies Part A version tracking | Gemini (foundation session) |
+
+## 6. Detailed Change Log
+
+> Every session, however small, appends an entry here. Never overwrite history — only add to it.
+
+| Timestamp | Model/Session | Change made |
+|---|---|---|
+| 2026-12-06 | Claude (planning) | Created `TECHNICAL_SPEC.md`, `PROJECT_STATE.md`, and draft folder skeleton. No executable code yet. |
+| 2026-12-06 | Claude (merge session) | Merged `TECHNICAL_SPEC.md` and `PROJECT_STATE.md` into `PROJECT_MASTER.md`. No content removed; file cross-references updated to point to Part A / Part B. No executable code yet. |
+| 2026-12-06 23:05 IST | Gemini (foundation session) | Analyzed workspace (found empty native Android template and no Flutter SDK). Installed Flutter `3.50.2` / Dart `3.14.2` to `C:\Users\Patel\develop\flutter`, added to User `PATH`, and pre-cached Android artifacts. Replaced native template with fresh Flutter project (`jktiles`, `com.jktiles`, Android+iOS). Added `flutter_riverpod ^3.5.0` and `go_router ^18.1.5`. Updated `analysis_options.yaml`, `AndroidManifest.xml`, and `Info.plist`. Created modular foundation in `lib/` (`main.dart`, `app.dart`, `core/config/app_config.dart`, `core/constants/app_constants.dart`, `core/theme/*`, `core/utils/platform_utils.dart`, `core/errors/*`, `core/network/network_client.dart`, `routes/app_router.dart`, `shared/*`, `features/home/presentation/*`), `assets/` placeholders, and `test/widget_test.dart`. Verified `flutter analyze` (0 issues), `flutter test` (2/2 passed), and `flutter build apk --debug` (`app-debug.apk` built). Saved `PROJECT_MASTER.md` and initialized Git. |
+
+## 7. Core Requirements Reminder (do not lose these)
+
+- Built from scratch, no inherited/legacy code.
+- Flutter + Dart, Android + iOS.
+- Owner has no coding background — explain nothing in jargon without also stating plainly what it means for the app.
+- Owner cannot test iOS physically — always take the safer, more portable technical path.
+- App must be professional, secure, robust, and error-free from the foundation phase onward.
+- All tooling/dependencies must be kept at latest stable versions.
+- App must be fully responsive across all modern screen sizes on both platforms.
+- Every AI model must read this file before working, and update this file after working — every time, no exceptions.
+
+---
+*End of file — append new entries to the relevant Part B tables above this line, keep history intact.*
