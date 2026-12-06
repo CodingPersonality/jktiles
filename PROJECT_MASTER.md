@@ -7,7 +7,7 @@
 **Owner constraint:** No iPhone/Mac available — iOS cannot be manually tested. See Part A, Section 4.
 
 **Document type:** Project Specification & AI Collaboration Protocol
-**Status:** Draft v1.0 — Phase 2 Complete (Firebase Auth & Cloud Firestore Connected & Verified on Android)
+**Status:** Draft v1.0 — Phase 2/3 Complete (Verified on Physical Android + Cloud macOS iOS CI)
 **Last updated:** 2026-12-07
 
 > **How this file is organized:** This file combines what was previously two separate files — `TECHNICAL_SPEC.md` and `PROJECT_STATE.md`.
@@ -19,9 +19,9 @@
 
 ## 0. Quick Orientation (read first)
 
-- **Current phase:** Step 2/3 Complete (Admin Access Granted to Owner) — Ready for Step 3 (Optional Tile Photos/Showroom Contact) or Step 4 (GitHub Push & iOS Cloud CI)
-- **Current blocking priority (P0):** _None — `coding3412@gmail.com` (`uid: qAm0IBYe8dbRqhnj514GXiTJNYU2`) now has live Admin Catalog Editor access in Firestore._
-- **Last session summary:** Ran `tool/grant_admin.cjs` for `coding3412@gmail.com`, creating `admins/qAm0IBYe8dbRqhnj514GXiTJNYU2` in Cloud Firestore `jktiles-app-2026`. Updated `PROJECT_MASTER.md` and committed to Git.
+- **Current phase:** All Core Milestones Complete — Live Firebase (`jktiles-app-2026`), Physical Android Verified (`SM M526B`), and iOS Compilation Verified on macOS GitHub Actions CI
+- **Current blocking priority (P0):** _None — GitHub CI run `#47703913667` passed all 3 jobs (`Analyze & Test`, `Android Debug APK`, `iOS Build Check (No Codesign)`)._
+- **Last session summary:** Verified iOS deployment target (`15.0`) compatibility with Firebase plugins, linked GitHub remote `https://github.com/CodingPersonality/jktiles`, pushed `main`, and confirmed GitHub Actions run `#47703913667` succeeded across `Analyze & Test`, `Android Debug APK`, and macOS `iOS Build Check (No Codesign)`. Updated `PROJECT_MASTER.md` and pushed to GitHub.
 - **Safe to assume:** Live Firebase Auth (`3` test users), Cloud Firestore (`tiles`, `dealer_prices`, `users`, `favorites`, `inquiries`), Security Rules, and R8-verified Android release APK are all live and working.
 
 ---
@@ -204,6 +204,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 | Admin Catalog Editor & secure `admins/{uid}` rules built | Added `AdminCatalogScreen`, `AdminTileFormScreen`, `FirestoreTileCatalogRepository.saveTile/deleteTile`, `tool/grant_admin.cjs`, updated & deployed `firestore.rules` via `firestore-rules-author` |
 | 2026-12-07 | Admin tests (`14/14`), release APK (`52.4 MB`) & phone launch verified | `flutter analyze` (0 issues), `flutter test` (`14/14` passed), `flutter build apk --release` (`78.2s`), launched on `SM M526B` (`PID 31888`, 0 errors) |
 | 2026-12-07 | Owner Admin account activated in Firestore | Ran `tool/grant_admin.cjs` for `coding3412@gmail.com` (`uid: qAm0IBYe8dbRqhnj514GXiTJNYU2`) |
+| 2026-12-07 | Pushed to GitHub & verified Android + macOS iOS Cloud CI | Remote `https://github.com/CodingPersonality/jktiles`; CI run `#47703913667` passed (`Analyze & Test`, `Android Debug APK`, `iOS Build Check (No Codesign)`) |
 
 ## 2. In Progress 🔄
 
@@ -217,9 +218,9 @@ No architectural decision (state management choice, folder structure, core depen
 
 | Priority | Task | Notes |
 |---|---|---|
-| P2 | Replace procedural tile swatches with real JKtiles product photos & add Showroom Contact (Step 3, optional) | Admin Catalog Editor is live; photo uploads/contact details depend on Owner inputs |
-| P2 | Push repo to GitHub so `.github/workflows/ci.yml` runs automated macOS iOS & Android builds (Step 4) | CI config is ready; needs remote GitHub repo |
-| P3 | Configure production Android Play Store release signing keystore (before Play Store upload) | Release APK currently uses debug signing config in `android/app/build.gradle.kts` |
+| P2 | Replace starter 10-SKU catalog & procedural swatches with real JKtiles products, photos, and Showroom Contact | Can be added anytime via the in-app **Admin Catalog Editor** or assets |
+| P3 | Configure production Android Play Store release signing keystore & Apple Developer signing (before store release) | Android release APK currently uses debug signing config in `android/app/build.gradle.kts` |
+| P3 | Run manual visual/runtime check on a physical iPhone or cloud iOS Simulator before App Store submission | iOS **compilation** is verified via macOS CI; live runtime UI check still needs an iOS device/simulator |
 
 ## 4. Risks & Unverified Items ⚠️
 
@@ -227,7 +228,7 @@ No architectural decision (state management choice, folder structure, core depen
 |---|---|---|
 | iOS cannot be physically tested by Owner | Platform-specific bugs may go unnoticed until a real device/tester is available | Favor pure-Flutter/Dart solutions over native plugins; flag every iOS-relevant change here explicitly |
 | Multiple AI models will touch this codebase | Risk of inconsistent style, silently reversed decisions, or duplicate effort | This file + mandatory read/update workflow; Decisions Log below is binding |
-| `ios/` runner, `Info.plist`, `GoogleService-Info.plist`, Firebase iOS plugins (`firebase_core`, `firebase_auth`, `cloud_firestore`), and Phase 2 adaptive UI | **Unverified on iOS — requires manual check / macOS CI** (verified via cross-platform Dart static analysis, widget tests, and physical Android phone `SM M526B`; iOS CocoaPods/Xcode resource linking has not been built on macOS) | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; verify iOS Firebase build via macOS CI later |
+| `ios/` runner, `Info.plist`, `GoogleService-Info.plist`, Firebase iOS plugins (`firebase_core`, `firebase_auth`, `cloud_firestore`), and Phase 2 adaptive UI | **iOS compilation verified on macOS CI (`#47703913667`); runtime behavior unverified on physical iOS device — requires manual check before App Store release** | Keep all UI pure Flutter + `SafeArea` + `ResponsiveContainer`; macOS CI checks every push automatically |
 | `firestore.rules` emulator suite dry-run not run locally | Rules compiled & deployed to Firebase cloud cleanly, but automated rules unit tests via Firebase Emulator were not executed | Test live reads/writes from phone and add Firestore rules emulator tests if needed |
 
 ## 5. Decisions Log
@@ -271,6 +272,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 02:23 IST | Gemini (Firestore Seed session) | Replaced `tool/seed_firestore.mjs` with `tool/seed_firestore.cjs` and ran against `jktiles-app-2026` using temporary `firebase-admin` in `%TEMP%` and Owner's downloaded service account key (never committed). Verified `10 tiles` and `10 dealer_prices` documents live in Cloud Firestore. Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 02:35 IST | Gemini (Admin Catalog Editor session) | Added `AppUser.isAdmin` (`admins/{uid}` lookup in `FirebaseAuthRepository`), `saveTile`/`deleteTile` in `TileCatalogRepository` & `FirestoreTileCatalogRepository`, `AdminCatalogScreen`, `AdminTileFormScreen`, `/admin-catalog` & `/admin-catalog/edit` routes, Admin entry buttons in `CatalogScreen` & `AccountScreen`, and `tool/grant_admin.cjs`. Delegated `firestore.rules` update (`isAdmin()`, `admins/{userId}`, validated admin writes on `tiles` & `dealer_prices`) to `firestore-rules-author` and deployed to `jktiles-app-2026`. Added Admin widget test (`14/14` tests passing, `0` analyze issues). Built release APK (`52.4 MB`, `78.2s`) and launched on `SM M526B` (`PID 31888`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 02:44 IST | Gemini (Admin grant session) | Ran `tool/grant_admin.cjs` for `coding3412@gmail.com` (`uid: qAm0IBYe8dbRqhnj514GXiTJNYU2`), creating `admins/qAm0IBYe8dbRqhnj514GXiTJNYU2` in Cloud Firestore `jktiles-app-2026`. Updated `PROJECT_MASTER.md` and committed to Git. |
+| 2026-12-07 03:07 IST | Gemini (GitHub & iOS CI session) | Verified `IPHONEOS_DEPLOYMENT_TARGET = 15.0` matches Firebase iOS podspecs (`firebase_core`, `firebase_auth`, `cloud_firestore`). Added `origin` remote (`https://github.com/CodingPersonality/jktiles.git`), pushed `main`, and verified GitHub Actions run `#47703913667` passed all jobs (`Analyze & Test`, `Android Debug APK`, and macOS `iOS Build Check (No Codesign)`). Updated `PROJECT_MASTER.md` and pushed to GitHub. |
 
 ## 7. Core Requirements Reminder (do not lose these)
 
