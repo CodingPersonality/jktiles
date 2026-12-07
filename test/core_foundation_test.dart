@@ -421,6 +421,13 @@ void main() {
     expect(find.text('Selected Material'), findsOneWidget);
     expect(find.text('Random Room'), findsOneWidget);
     expect(find.text('Project Spaces (1)'), findsOneWidget);
+    expect(find.byType(Slider), findsNothing);
+
+    final wastage15 = find.text('15%');
+    await tester.ensureVisible(wastage15);
+    await tester.tap(wastage15);
+    await tester.pumpAndSettle();
+    expect(find.text('With 15% Wastage'), findsOneWidget);
 
     // First Add Room replaces Random Room
     final addRoomBtn = find.text('Add Room');

@@ -1162,24 +1162,34 @@ class _WastageSectionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppConstants.gutterMd),
-          Wrap(
-            spacing: AppConstants.gutterXs,
-            runSpacing: AppConstants.gutterXs,
+          Row(
             children: [
-              for (final pct in const [0.0, 5.0, 10.0, 15.0, 20.0])
-                ChoiceChip(
-                  label: Text('${pct.toStringAsFixed(0)}%'),
-                  selected: wastagePercent == pct,
-                  onSelected: (_) => onChanged(pct),
+              for (var i = 0; i < 5; i++) ...[
+                if (i > 0) const SizedBox(width: AppConstants.gutterXs),
+                Expanded(
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 8,
+                    ),
+                    label: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${i * 5}%',
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    selected: wastagePercent == i * 5.0,
+                    onSelected: (_) => onChanged(i * 5.0),
+                  ),
                 ),
+              ],
             ],
-          ),
-          Slider(
-            min: 0,
-            max: 25,
-            divisions: 25,
-            value: wastagePercent.clamp(0, 25),
-            onChanged: (v) => onChanged(v.roundToDouble()),
           ),
         ],
       ),
