@@ -60,7 +60,7 @@ class CalculatorRoom {
   const CalculatorRoom({
     required this.id,
     required this.name,
-    this.roomType = 'Living Room Tiles',
+    this.roomType = 'None',
     this.spaceType = SpaceSurfaceType.floor,
     this.useDimensions = true,
     this.unit = AreaUnit.feet,
@@ -68,6 +68,7 @@ class CalculatorRoom {
     this.width = 10.0,
     this.directArea = 120.0,
     this.deduction = 0.0,
+    this.isDefault = false,
   });
 
   final String id;
@@ -80,6 +81,7 @@ class CalculatorRoom {
   final double width;
   final double directArea;
   final double deduction;
+  final bool isDefault;
 
   double get grossRawArea =>
       useDimensions ? math.max(0.0, length * width) : math.max(0.0, directArea);
@@ -104,6 +106,7 @@ class CalculatorRoom {
     double? width,
     double? directArea,
     double? deduction,
+    bool? isDefault,
   }) {
     return CalculatorRoom(
       id: id ?? this.id,
@@ -116,6 +119,7 @@ class CalculatorRoom {
       width: width ?? this.width,
       directArea: directArea ?? this.directArea,
       deduction: deduction ?? this.deduction,
+      isDefault: isDefault ?? this.isDefault,
     );
   }
 

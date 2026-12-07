@@ -16,8 +16,8 @@ class CalculatorState {
     this.rooms = const [
       CalculatorRoom(
         id: 'room-1',
-        name: 'Living Room',
-        roomType: 'Living Room Tiles',
+        name: 'Random Room',
+        roomType: 'None',
         spaceType: SpaceSurfaceType.floor,
         useDimensions: true,
         unit: AreaUnit.feet,
@@ -25,6 +25,7 @@ class CalculatorState {
         width: 10.0,
         directArea: 120.0,
         deduction: 0.0,
+        isDefault: true,
       ),
     ],
     this.nextRoomSeq = 2,
@@ -181,6 +182,7 @@ class CalculatorController extends Notifier<CalculatorState> {
     required double deduction,
   }) {
     final seq = state.nextRoomSeq;
+    final hasDefaultRoom = state.rooms.any((r) => r.isDefault);
     final nextRoom = CalculatorRoom(
       id: 'room-$seq',
       name: name.trim().isEmpty ? 'Room $seq' : name.trim(),
@@ -192,12 +194,20 @@ class CalculatorController extends Notifier<CalculatorState> {
       width: width,
       directArea: directArea,
       deduction: deduction,
+      isDefault: false,
     );
 
-    // Align newly added room into the active unit if user prefers consistent view,
-    // or keep the exact inputs in the room's unit (all calculations convert cleanly).
+    // Replace the default Random Room container once the user adds their first specific room;
+    // append subsequent added rooms normally for multi-room calculations.
+    final nextRooms = hasDefaultRoom
+        ? [
+            ...state.rooms.where((r) => !r.isDefault),
+            nextRoom,
+          ]
+        : [...state.rooms, nextRoom];
+
     state = state.copyWith(
-      rooms: [...state.rooms, nextRoom],
+      rooms: nextRooms,
       nextRoomSeq: seq + 1,
     );
   }

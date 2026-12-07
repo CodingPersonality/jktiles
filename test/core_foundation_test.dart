@@ -338,15 +338,18 @@ void main() {
     expect(find.text('Dark Atelier Appearance'), findsOneWidget);
   });
 
-  test('CalculatorController combines multiple rooms, deductions, and companion materials', () {
+  test('CalculatorController replaces Random Room on first add and combines multi-room totals', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
     final notifier = container.read(calculatorControllerProvider.notifier);
-    // Default room is 12 x 10 = 120 sq.ft
-    expect(container.read(calculatorControllerProvider).totalNetAreaSqFt, 120.0);
+    // Default Random Room is 12 x 10 = 120 sq.ft
+    final initial = container.read(calculatorControllerProvider);
+    expect(initial.rooms.single.name, 'Random Room');
+    expect(initial.rooms.single.isDefault, isTrue);
+    expect(initial.totalNetAreaSqFt, 120.0);
 
-    // Add 2nd room: 10 x 10 = 100 - 20 deduction = 80 sq.ft -> total 200 sq.ft
+    // Adding first specific room replaces Random Room (remains 1 room, 80 sq.ft)
     notifier.addRoom(
       name: 'Kitchen',
       roomType: 'Kitchen Tiles',
@@ -357,6 +360,25 @@ void main() {
       width: 10,
       directArea: 100,
       deduction: 20,
+    );
+
+    final afterFirstAdd = container.read(calculatorControllerProvider);
+    expect(afterFirstAdd.rooms.length, 1);
+    expect(afterFirstAdd.rooms.single.name, 'Kitchen');
+    expect(afterFirstAdd.rooms.single.isDefault, isFalse);
+    expect(afterFirstAdd.totalNetAreaSqFt, closeTo(80.0, 0.01));
+
+    // Adding a second specific room appends cleanly -> 80 + 120 = 200 sq.ft
+    notifier.addRoom(
+      name: 'Bedroom',
+      roomType: 'Bedroom Tiles',
+      spaceType: SpaceSurfaceType.floor,
+      useDimensions: true,
+      unit: AreaUnit.feet,
+      length: 12,
+      width: 10,
+      directArea: 120,
+      deduction: 0,
     );
 
     final calc = container.read(calculatorControllerProvider);
@@ -373,13 +395,13 @@ void main() {
     expect(companions.groutKg, 5);
     expect(companions.spacerPacks, 3);
 
-    // Removing room returns cleanly to 120 sq.ft and never deletes the last room
+    // Removing room returns cleanly to 80 sq.ft and never deletes the last room
     notifier.removeRoom(calc.rooms.last.id);
     notifier.removeRoom(calc.rooms.first.id);
     expect(container.read(calculatorControllerProvider).rooms.length, 1);
   });
 
-  testWidgets('Calculator Pro multi-room flow & Add Room dialog work at 390px mobile width', (
+  testWidgets('Calculator Pro replaces Random Room on first Add Room and appends on second at 390px', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -397,8 +419,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Selected Material'), findsOneWidget);
+    expect(find.text('Random Room'), findsOneWidget);
     expect(find.text('Project Spaces (1)'), findsOneWidget);
 
+    // First Add Room replaces Random Room
     final addRoomBtn = find.text('Add Room');
     await tester.ensureVisible(addRoomBtn);
     await tester.tap(addRoomBtn);
@@ -408,7 +432,17 @@ void main() {
     await tester.tap(find.text('Wall'));
     await tester.pumpAndSettle();
 
-    // Confirm inside dialog
+    await tester.tap(find.widgetWithText(FilledButton, 'Add Room'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Random Room'), findsNothing);
+    expect(find.text('Project Spaces (1)'), findsOneWidget);
+
+    // Second Add Room appends a 2nd room
+    await tester.ensureVisible(addRoomBtn);
+    await tester.tap(addRoomBtn);
+    await tester.pumpAndSettle();
+
     await tester.tap(find.widgetWithText(FilledButton, 'Add Room'));
     await tester.pumpAndSettle();
 
