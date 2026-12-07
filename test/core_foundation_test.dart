@@ -450,6 +450,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Room Type'), findsOneWidget);
+    await tester.tap(find.text('Room Type'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select Room Type'), findsOneWidget);
+    expect(find.text('Scroll down for more'), findsOneWidget);
+    await tester.tap(find.text('Kitchen Tiles'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Wall'));
     await tester.pumpAndSettle();
 
@@ -457,6 +465,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Random Room'), findsNothing);
+    expect(find.text('Kitchen'), findsOneWidget);
     expect(find.text('Project Spaces (1)'), findsOneWidget);
 
     // Second Add Room appends a 2nd room

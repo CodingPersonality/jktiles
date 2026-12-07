@@ -1513,27 +1513,8 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
     final chosen = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView.separated(
-          padding: const EdgeInsets.all(AppConstants.gutterLg),
-          itemCount: CalculatorRoomTypeCatalog.types.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final type = CalculatorRoomTypeCatalog.types[index];
-            final selected = type == _roomType;
-            return ListTile(
-              title: Text(type),
-              trailing: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                    )
-                  : null,
-              onTap: () => Navigator.of(sheetContext).pop(type),
-            );
-          },
-        ),
-      ),
+      isScrollControlled: true,
+      builder: (_) => _RoomTypePickerSheet(selectedType: _roomType),
     );
     if (chosen != null && mounted) {
       setState(() => _roomType = chosen);
@@ -1760,6 +1741,220 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoomTypePickerSheet extends StatefulWidget {
+  const _RoomTypePickerSheet({required this.selectedType});
+
+  final String selectedType;
+
+  @override
+  State<_RoomTypePickerSheet> createState() => _RoomTypePickerSheetState();
+}
+
+class _RoomTypePickerSheetState extends State<_RoomTypePickerSheet> {
+  final _scrollController = ScrollController();
+  bool _canScrollMore = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_updateScrollCue);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateScrollCue());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_updateScrollCue);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _updateScrollCue() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final hasMore = pos.maxScrollExtent > 8 && pos.pixels < pos.maxScrollExtent - 16;
+    if (hasMore != _canScrollMore) {
+      setState(() => _canScrollMore = hasMore);
+    }
+  }
+
+  void _scrollDownABit() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final nextOffset = (pos.pixels + 220).clamp(0.0, pos.maxScrollExtent);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) {
+      _scrollController.jumpTo(nextOffset);
+    } else {
+      _scrollController.animateTo(
+        nextOffset,
+        duration: AppMotion.surfaceEnterDuration,
+        curve: AppMotion.surfaceEnterCurve,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final sheetHeight = (MediaQuery.sizeOf(context).height * 0.62).clamp(
+      280.0,
+      520.0,
+    );
+    final totalCount = CalculatorRoomTypeCatalog.types.length;
+
+    return SafeArea(
+      child: SizedBox(
+        height: sheetHeight,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppConstants.gutterLg,
+                0,
+                AppConstants.gutterLg,
+                AppConstants.gutterMd,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Select Room Type',
+                          style: theme.textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${CalculatorRoomTypeCatalog.types.length} room types · Scroll for more options',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TerraMonoBadge(
+                    text: '$totalCount TYPES',
+                    backgroundColor: colorScheme.secondaryContainer,
+                    foregroundColor: colorScheme.onSecondaryContainer,
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: Stack(
+                children: [
+                  Scrollbar(
+                    controller: _scrollController,
+                    thumbVisibility: true,
+                    interactive: true,
+                    child: ListView.separated(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppConstants.gutterLg,
+                        AppConstants.gutterSm,
+                        AppConstants.gutterLg,
+                        AppConstants.gutterXl * 2,
+                      ),
+                      itemCount: CalculatorRoomTypeCatalog.types.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final type = CalculatorRoomTypeCatalog.types[index];
+                        final selected = type == widget.selectedType;
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.gutterSm,
+                          ),
+                          title: Text(type),
+                          trailing: selected
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  color: colorScheme.primary,
+                                )
+                              : null,
+                          onTap: () => Navigator.of(context).pop(type),
+                        );
+                      },
+                    ),
+                  ),
+                  if (_canScrollMore)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppConstants.gutterLg,
+                          18,
+                          AppConstants.gutterLg,
+                          AppConstants.gutterSm,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              colorScheme.surfaceContainerLow.withValues(
+                                alpha: 0.0,
+                              ),
+                              colorScheme.surfaceContainerLow.withValues(
+                                alpha: 0.96,
+                              ),
+                            ],
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Material(
+                          color: colorScheme.secondaryContainer,
+                          shape: const StadiumBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: _scrollDownABit,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 16,
+                                    color: colorScheme.onSecondaryContainer,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'Scroll down for more',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: colorScheme
+                                                .onSecondaryContainer,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
