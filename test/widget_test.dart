@@ -28,7 +28,7 @@ void main() {
     // Navigate to Inquiry tab
     await tester.tap(find.text('Inquiry'));
     await tester.pumpAndSettle();
-    expect(find.text('Quote & Inquiry List'), findsOneWidget);
+    expect(find.text('Quote Pro · v0.2.0'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsOneWidget);
 
     // Navigate to Account tab

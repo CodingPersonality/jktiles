@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/domain/app_user.dart';
@@ -55,7 +56,159 @@ class InquiryItemsNotifier extends Notifier<List<InquiryItem>> {
     state = state.where((item) => item.tile.id != tileId).toList();
   }
 
+  void replaceAll(List<InquiryItem> items) {
+    state = List<InquiryItem>.unmodifiable(items);
+  }
+
   void clear() => state = const [];
+}
+
+/// Trade discount (%) and GST slab (%) state for Quote Pro Smart Estimate.
+@immutable
+class InquiryTaxDiscountState {
+  const InquiryTaxDiscountState({
+    this.discountPercent = 0,
+    this.gstPercent = 0,
+  });
+
+  final int discountPercent;
+  final int gstPercent;
+
+  InquiryTaxDiscountState copyWith({
+    int? discountPercent,
+    int? gstPercent,
+  }) {
+    return InquiryTaxDiscountState(
+      discountPercent: discountPercent ?? this.discountPercent,
+      gstPercent: gstPercent ?? this.gstPercent,
+    );
+  }
+
+  double discountAmount(double subtotal) => subtotal * (discountPercent / 100.0);
+
+  double gstAmount(double subtotal) {
+    final afterDiscount = (subtotal - discountAmount(subtotal)).clamp(
+      0.0,
+      double.infinity,
+    );
+    return afterDiscount * (gstPercent / 100.0);
+  }
+
+  double grandTotal(double subtotal) {
+    final afterDiscount = (subtotal - discountAmount(subtotal)).clamp(
+      0.0,
+      double.infinity,
+    );
+    return afterDiscount + gstAmount(subtotal);
+  }
+}
+
+final inquiryTaxDiscountProvider =
+    NotifierProvider<InquiryTaxDiscountNotifier, InquiryTaxDiscountState>(
+  InquiryTaxDiscountNotifier.new,
+);
+
+class InquiryTaxDiscountNotifier extends Notifier<InquiryTaxDiscountState> {
+  @override
+  InquiryTaxDiscountState build() => const InquiryTaxDiscountState();
+
+  void setDiscount(int percent) {
+    state = state.copyWith(discountPercent: percent);
+  }
+
+  void setGst(int percent) {
+    state = state.copyWith(gstPercent: percent);
+  }
+}
+
+/// Local draft quote stored in session memory for quick reload and sharing.
+@immutable
+class InquiryDraft {
+  const InquiryDraft({
+    required this.id,
+    required this.quoteNumber,
+    required this.contactName,
+    required this.phone,
+    required this.site,
+    required this.notes,
+    required this.role,
+    required this.items,
+    required this.discountPercent,
+    required this.gstPercent,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String quoteNumber;
+  final String contactName;
+  final String phone;
+  final String site;
+  final String notes;
+  final UserRole role;
+  final List<InquiryItem> items;
+  final int discountPercent;
+  final int gstPercent;
+  final DateTime createdAt;
+
+  int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
+
+  double grandTotal({required bool isDealer}) {
+    final subtotal = items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+    );
+    return InquiryTaxDiscountState(
+      discountPercent: discountPercent,
+      gstPercent: gstPercent,
+    ).grandTotal(subtotal);
+  }
+}
+
+final inquiryDraftsProvider =
+    NotifierProvider<InquiryDraftsNotifier, List<InquiryDraft>>(
+  InquiryDraftsNotifier.new,
+);
+
+class InquiryDraftsNotifier extends Notifier<List<InquiryDraft>> {
+  int _counter = 1;
+
+  @override
+  List<InquiryDraft> build() => const [];
+
+  InquiryDraft saveDraft({
+    required String contactName,
+    required String phone,
+    required String site,
+    required String notes,
+  }) {
+    final items = ref.read(inquiryItemsProvider);
+    final taxState = ref.read(inquiryTaxDiscountProvider);
+    final user = ref.read(authControllerProvider);
+    final now = DateTime.now();
+    final seq = _counter.toString().padLeft(3, '0');
+    _counter++;
+    final draft = InquiryDraft(
+      id: 'DRAFT-${now.millisecondsSinceEpoch}',
+      quoteNumber: 'QT-${now.year}-D$seq',
+      contactName: contactName.trim().isEmpty
+          ? 'Draft Customer'
+          : contactName.trim(),
+      phone: phone.trim(),
+      site: site.trim(),
+      notes: notes.trim(),
+      role: user?.role ?? UserRole.customer,
+      items: List.unmodifiable(items),
+      discountPercent: taxState.discountPercent,
+      gstPercent: taxState.gstPercent,
+      createdAt: now,
+    );
+    state = [draft, ...state];
+    return draft;
+  }
+
+  void deleteDraft(String id) {
+    state = state.where((d) => d.id != id).toList();
+  }
 }
 
 final inquiryHistoryProvider =
@@ -101,6 +254,11 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
     state = [saved, ...state];
     ref.read(inquiryItemsProvider.notifier).clear();
     return saved;
+  }
+
+  /// Removes a preview-only inquiry record from local session history.
+  void removePreviewEntry(String id) {
+    state = state.where((item) => item.id != id).toList();
   }
 }
 

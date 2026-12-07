@@ -492,7 +492,7 @@ void main() {
     expect(find.text('Share Spec'), findsOneWidget);
   });
 
-  testWidgets('Inquiry Quote Pro supports client toggle, Add Tile picker, stepper, and submission on 390px mobile', (
+  testWidgets('Inquiry Quote Pro supports client toggle, Add Tile, Discount & GST, Drafts, and Save Quote on 390px mobile', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -510,32 +510,33 @@ void main() {
     await tester.tap(find.text('Inquiry'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Quote & Inquiry List'), findsOneWidget);
+    expect(find.text('JK Tiles & Ceramics'), findsOneWidget);
+    expect(find.text('Quote Pro · v0.2.0'), findsOneWidget);
     expect(find.text('0 SKUs'), findsOneWidget);
     expect(find.text('Customer Details'), findsOneWidget);
     expect(find.text('Line Items (0)'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsOneWidget);
 
-    // Fill customer details and collapse to summary view
+    // Fill customer details and toggle to compact summary view via Edit -> Done
     await tester.enterText(
-      find.widgetWithText(TextField, 'Customer / Dealer Name'),
+      find.widgetWithText(TextField, 'Your Name / Firm Name'),
       'Aarav Mehta',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Phone / WhatsApp'),
+      find.widgetWithText(TextField, '9876543210'),
       '9876543210',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Site / Project'),
+      find.widgetWithText(TextField, 'Project / Site'),
       'Mercury Residency',
     );
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
 
     expect(find.text('Aarav Mehta'), findsOneWidget);
     expect(find.text('9876543210'), findsOneWidget);
     expect(find.text('Site: Mercury Residency'), findsOneWidget);
-    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
 
     // Add a tile from catalog picker sheet directly on Inquiry page
     await tester.tap(find.widgetWithText(FilledButton, 'Add Tile').first);
@@ -548,35 +549,57 @@ void main() {
     expect(find.text('1 SKU'), findsOneWidget);
     expect(find.text('Line Items (1)'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsNothing);
+    expect(find.text('Remove'), findsOneWidget);
+    expect(find.text('Discount & Tax'), findsOneWidget);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
-    expect(find.text('Export Quote'), findsOneWidget);
-    expect(find.text('Submit Inquiry'), findsOneWidget);
+    expect(find.text('GRAND TOTAL'), findsOneWidget);
 
-    // Increment box quantity with stepper
+    // Increment box quantity with circular stepper
     await tester.tap(find.byTooltip('Increase boxes'));
     await tester.pumpAndSettle();
     expect(find.text('2 boxes'), findsOneWidget);
     expect(find.text('2 Boxes'), findsOneWidget);
 
-    // Open Export Quote modal
-    final exportBtn = find.text('Export Quote');
-    await tester.ensureVisible(exportBtn);
-    await tester.tap(exportBtn);
+    // Select 5% Trade Discount and 18% GST Slab
+    final discountChip = find.text('5%').first;
+    await tester.ensureVisible(discountChip);
+    await tester.tap(discountChip);
+    await tester.pumpAndSettle();
+    expect(find.text('Discount (5%)'), findsOneWidget);
+
+    final gstChip = find.text('18%');
+    await tester.ensureVisible(gstChip);
+    await tester.tap(gstChip);
+    await tester.pumpAndSettle();
+    expect(find.text('GST (18%)'), findsOneWidget);
+
+    // Open Share Quote modal and copy text
+    final shareBtn = find.text('Share Quote');
+    await tester.ensureVisible(shareBtn);
+    await tester.tap(shareBtn);
     await tester.pumpAndSettle();
     expect(find.text('Quote Export Preview'), findsOneWidget);
-    expect(find.text('Copy CSV'), findsOneWidget);
-    expect(find.text('Copy Text'), findsOneWidget);
     await tester.tap(find.text('Copy Text'));
     await tester.pumpAndSettle();
 
-    // Submit inquiry into preview history
-    final submitBtn = find.text('Submit Inquiry');
-    await tester.ensureVisible(submitBtn);
-    await tester.tap(submitBtn);
+    // Save as Draft -> verify Saved Quotes card & filter pills
+    final draftBtn = find.text('Save as Draft');
+    await tester.ensureVisible(draftBtn);
+    await tester.tap(draftBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saved Quotes (1)'), findsOneWidget);
+    expect(find.text('Draft'), findsNWidgets(2)); // filter pill + Draft status pill
+    expect(find.text('Load'), findsOneWidget);
+
+    // Save Quote -> submits into saved quotes list with Approved badge
+    final saveBtn = find.text('Save Quote');
+    await tester.ensureVisible(saveBtn);
+    await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('0 SKUs'), findsOneWidget);
-    expect(find.text('Recent Inquiries (Preview Session)'), findsOneWidget);
-    expect(find.text('Aarav Mehta • 2 boxes'), findsOneWidget);
+    expect(find.text('Saved Quotes (2)'), findsOneWidget);
+    expect(find.text('Approved'), findsOneWidget);
   });
 }

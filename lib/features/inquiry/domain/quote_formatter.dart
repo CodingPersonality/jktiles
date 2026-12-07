@@ -13,6 +13,8 @@ class QuoteFormatter {
     String contactName = '',
     String phone = '',
     String notes = '',
+    int discountPercent = 0,
+    int gstPercent = 0,
   }) {
     final buffer = StringBuffer()
       ..writeln('JKtiles Quote Summary (${isDealer ? 'Dealer' : 'Customer'})');
@@ -23,18 +25,41 @@ class QuoteFormatter {
       buffer.writeln('Phone: ${phone.trim()}');
     }
     buffer.writeln('---');
+    final subtotal = items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+    );
     for (final item in items) {
       final rate = item.tile.priceForRole(isDealer: isDealer);
-      final subtotal = item.estimatedCost(isDealer: isDealer);
+      final itemSubtotal = item.estimatedCost(isDealer: isDealer);
       buffer.writeln(
         '- ${item.tile.name} (${item.tile.sku}, '
         '${TerraFormat.dimensionsMm(item.tile.widthMm, item.tile.heightMm)}): '
         '${item.boxes} boxes (${TerraFormat.sqFt(item.totalSqFt)} @ '
-        '${TerraFormat.inr(rate)}/sq.ft) = ${TerraFormat.inr(subtotal)}',
+        '${TerraFormat.inr(rate)}/sq.ft) = ${TerraFormat.inr(itemSubtotal)}',
       );
     }
     buffer.writeln('---');
-    buffer.writeln('Estimated Total: ${TerraFormat.inr(total)}');
+    if (discountPercent > 0 || gstPercent > 0) {
+      final discountAmt = subtotal * (discountPercent / 100.0);
+      final afterDiscount = (subtotal - discountAmt).clamp(
+        0.0,
+        double.infinity,
+      );
+      final gstAmt = afterDiscount * (gstPercent / 100.0);
+      buffer.writeln('Tiles Subtotal: ${TerraFormat.inr(subtotal)}');
+      if (discountPercent > 0) {
+        buffer.writeln(
+          'Discount ($discountPercent%): -${TerraFormat.inr(discountAmt)}',
+        );
+      }
+      if (gstPercent > 0) {
+        buffer.writeln('GST ($gstPercent%): +${TerraFormat.inr(gstAmt)}');
+      }
+      buffer.writeln('Grand Total: ${TerraFormat.inr(total)}');
+    } else {
+      buffer.writeln('Estimated Total: ${TerraFormat.inr(total)}');
+    }
     if (notes.trim().isNotEmpty) {
       buffer.writeln('Notes: ${notes.trim()}');
     }

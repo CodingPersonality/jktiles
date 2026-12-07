@@ -5,9 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
-import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -17,6 +18,54 @@ import '../../catalog/presentation/widgets/tile_swatch_preview.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_formatter.dart';
 import 'inquiry_providers.dart';
+
+enum _SavedQuoteFilter { all, draft }
+
+/// Unified record combining local drafts and submitted cloud/preview inquiries.
+class _SavedQuoteEntry {
+  const _SavedQuoteEntry({
+    required this.id,
+    required this.code,
+    required this.contactName,
+    required this.phone,
+    required this.site,
+    required this.notes,
+    required this.role,
+    required this.items,
+    required this.discountPercent,
+    required this.gstPercent,
+    required this.createdAt,
+    required this.statusLabel,
+    required this.isDraft,
+  });
+
+  final String id;
+  final String code;
+  final String contactName;
+  final String phone;
+  final String site;
+  final String notes;
+  final UserRole role;
+  final List<InquiryItem> items;
+  final int discountPercent;
+  final int gstPercent;
+  final DateTime createdAt;
+  final String statusLabel;
+  final bool isDraft;
+
+  int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
+
+  double totalAmount({required bool isDealer}) {
+    final subtotal = items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+    );
+    return InquiryTaxDiscountState(
+      discountPercent: discountPercent,
+      gstPercent: gstPercent,
+    ).grandTotal(subtotal);
+  }
+}
 
 /// Quote Pro — Smart Estimate screen for customers and authorized dealers.
 class InquiryScreen extends ConsumerStatefulWidget {
@@ -35,6 +84,22 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
   bool _isEditingClient = true;
   bool _isSubmitting = false;
   bool _didPrefillUser = false;
+  _SavedQuoteFilter _savedFilter = _SavedQuoteFilter.all;
+
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 
   @override
   void initState() {
@@ -70,36 +135,33 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     super.dispose();
   }
 
-  String _combinedNotes() {
+  String _combinedNotes({required InquiryTaxDiscountState taxState}) {
     final site = _siteController.text.trim();
     final notes = _notesController.text.trim();
+    final taxNote =
+        (taxState.discountPercent > 0 || taxState.gstPercent > 0)
+            ? 'Discount ${taxState.discountPercent}%, GST ${taxState.gstPercent}%'
+            : '';
     return [
       if (site.isNotEmpty) 'Site: $site',
+      if (taxNote.isNotEmpty) taxNote,
       if (notes.isNotEmpty) notes,
     ].join('\n');
   }
 
-  String _formatSummary({
-    required List<InquiryItem> items,
-    required bool isDealer,
-    required double total,
-  }) {
-    return QuoteFormatter.formatTextSummary(
-      items: items,
-      isDealer: isDealer,
-      total: total,
-      contactName: _nameController.text,
-      phone: _phoneController.text,
-      notes: _combinedNotes(),
-    );
+  String _formatShortDate(DateTime dt) {
+    final day = dt.day.toString().padLeft(2, '0');
+    final month = _months[dt.month - 1];
+    return '$day $month';
   }
 
-  String _formatDate(DateTime dt) {
-    final day = dt.day.toString().padLeft(2, '0');
-    final month = dt.month.toString().padLeft(2, '0');
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$day/$month/${dt.year} $hour:$minute';
+  String _submissionCode(InquirySubmission submission) {
+    final year = submission.createdAt.year;
+    final digits = submission.id.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
+    final tail = digits.length >= 3
+        ? digits.substring(digits.length - 3).toUpperCase()
+        : digits.toUpperCase().padLeft(3, '0');
+    return 'QT-$year-$tail';
   }
 
   Future<void> _openCatalogPicker(BuildContext context) async {
@@ -135,53 +197,78 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     }
   }
 
-  Future<void> _handleSubmit(BuildContext context) async {
+  void _handleSaveDraft(BuildContext context) {
+    final items = ref.read(inquiryItemsProvider);
+    if (items.isEmpty) return;
+
+    final draft = ref.read(inquiryDraftsProvider.notifier).saveDraft(
+          contactName: _nameController.text,
+          phone: _phoneController.text,
+          site: _siteController.text,
+          notes: _notesController.text,
+        );
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Saved draft ${draft.quoteNumber}')),
+      );
+  }
+
+  Future<void> _handleSaveQuote(BuildContext context) async {
     if (_isSubmitting) return;
 
     if (_nameController.text.trim().isEmpty ||
         _phoneController.text.trim().isEmpty) {
       setState(() => _isEditingClient = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your name and phone number.'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Please enter your name and phone number.'),
+          ),
+        );
       return;
     }
 
+    final taxState = ref.read(inquiryTaxDiscountProvider);
     setState(() => _isSubmitting = true);
     try {
       final saved = await ref.read(inquiryHistoryProvider.notifier).submit(
             contactName: _nameController.text,
             phone: _phoneController.text,
-            notes: _combinedNotes(),
+            notes: _combinedNotes(taxState: taxState),
           );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isFirebaseAvailable
-                  ? 'Inquiry submitted (${saved.id})'
-                  : 'Saved inquiry ${saved.id} (preview mode)',
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                isFirebaseAvailable
+                    ? 'Quote saved & submitted (${saved.id})'
+                    : 'Quote saved (${_submissionCode(saved)})',
+              ),
             ),
-          ),
-        );
+          );
       }
     } on AppException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.message)));
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not submit inquiry. Please check connection and try again.',
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not save quote. Please check connection and try again.',
+              ),
             ),
-          ),
-        );
+          );
       }
     } finally {
       if (mounted) {
@@ -190,25 +277,46 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     }
   }
 
-  void _showSubmissionDetails(
-    BuildContext context,
-    InquirySubmission submission,
-  ) {
-    final isDealer = submission.role == UserRole.dealer;
-    final total = submission.items.fold<double>(
-      0.0,
-      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
-    );
+  void _loadSavedEntry(_SavedQuoteEntry entry) {
+    ref.read(inquiryItemsProvider.notifier).replaceAll(entry.items);
+    ref.read(inquiryTaxDiscountProvider.notifier)
+      ..setDiscount(entry.discountPercent)
+      ..setGst(entry.gstPercent);
+    _nameController.text = entry.contactName;
+    if (entry.phone.isNotEmpty) {
+      _phoneController.text = entry.phone;
+    }
+    _siteController.text = entry.site;
+    _notesController.text = entry.notes;
+    setState(() {});
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Loaded ${entry.code} into active quote')),
+      );
+  }
+
+  void _shareSavedEntry(BuildContext context, _SavedQuoteEntry entry) {
+    final isDealer = entry.role == UserRole.dealer;
+    final total = entry.totalAmount(isDealer: isDealer);
+    final noteLines = [
+      if (entry.site.trim().isNotEmpty) 'Site: ${entry.site.trim()}',
+      if (entry.notes.trim().isNotEmpty) entry.notes.trim(),
+    ].join('\n');
+
     final summaryText = QuoteFormatter.formatTextSummary(
-      items: submission.items,
+      items: entry.items,
       isDealer: isDealer,
       total: total,
-      contactName: submission.contactName,
-      phone: submission.phone,
-      notes: submission.notes,
+      contactName: entry.contactName,
+      phone: entry.phone,
+      notes: noteLines,
+      discountPercent: entry.discountPercent,
+      gstPercent: entry.gstPercent,
     );
     final csvText = QuoteFormatter.formatCsv(
-      items: submission.items,
+      items: entry.items,
       isDealer: isDealer,
     );
     _showQuotePreview(
@@ -216,6 +324,34 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
       summaryText: summaryText,
       csvText: csvText,
     );
+  }
+
+  void _deleteSavedEntry(BuildContext context, _SavedQuoteEntry entry) {
+    if (entry.isDraft) {
+      ref.read(inquiryDraftsProvider.notifier).deleteDraft(entry.id);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Deleted ${entry.code}')));
+      return;
+    }
+
+    if (!isFirebaseAvailable) {
+      ref.read(inquiryHistoryProvider.notifier).removePreviewEntry(entry.id);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Removed ${entry.code}')));
+      return;
+    }
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Submitted cloud quotes are archived permanently; only local drafts can be deleted.',
+          ),
+        ),
+      );
   }
 
   void _showQuotePreview(
@@ -315,15 +451,60 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     }
   }
 
+  List<_SavedQuoteEntry> _buildSavedEntries(
+    List<InquiryDraft> drafts,
+    List<InquirySubmission> history,
+  ) {
+    final entries = <_SavedQuoteEntry>[
+      for (final d in drafts)
+        _SavedQuoteEntry(
+          id: d.id,
+          code: d.quoteNumber,
+          contactName: d.contactName,
+          phone: d.phone,
+          site: d.site,
+          notes: d.notes,
+          role: d.role,
+          items: d.items,
+          discountPercent: d.discountPercent,
+          gstPercent: d.gstPercent,
+          createdAt: d.createdAt,
+          statusLabel: 'Draft',
+          isDraft: true,
+        ),
+      for (final s in history)
+        _SavedQuoteEntry(
+          id: s.id,
+          code: _submissionCode(s),
+          contactName: s.contactName,
+          phone: s.phone,
+          site: '',
+          notes: s.notes,
+          role: s.role,
+          items: s.items,
+          discountPercent: 0,
+          gstPercent: 0,
+          createdAt: s.createdAt,
+          statusLabel: s.status == 'Submitted' ? 'Approved' : s.status,
+          isDraft: false,
+        ),
+    ];
+
+    entries.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return entries;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final items = ref.watch(inquiryItemsProvider);
     final totalBoxes = ref.watch(inquiryTotalBoxesProvider);
-    final estimatedTotal = ref.watch(inquiryEstimatedTotalProvider);
+    final subtotal = ref.watch(inquiryEstimatedTotalProvider);
+    final taxState = ref.watch(inquiryTaxDiscountProvider);
     final user = ref.watch(authControllerProvider);
     final isDealer = user?.isDealer ?? false;
+    final drafts = ref.watch(inquiryDraftsProvider);
     final history = ref.watch(inquiryHistoryProvider);
 
     if (!_didPrefillUser &&
@@ -340,130 +521,227 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     }
 
     final totalSqFt = items.fold<double>(0.0, (s, item) => s + item.totalSqFt);
-    final skuLabel = items.length == 1 ? '1 SKU' : '${items.length} SKUs';
+    final totalSqM = totalSqFt / AppConstants.sqMetersToSqFeet;
+    final discountAmt = taxState.discountAmount(subtotal);
+    final gstAmt = taxState.gstAmount(subtotal);
+    final grandTotal = taxState.grandTotal(subtotal);
 
-    return AdaptiveScaffold(
-      title: 'Quote & Inquiry List',
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: AppConstants.gutterMd),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.gutterMd,
-              vertical: 6,
+    final skuLabel = items.length == 1 ? '1 SKU' : '${items.length} SKUs';
+    final savedEntries = _buildSavedEntries(drafts, history);
+    final visibleSaved = _savedFilter == _SavedQuoteFilter.draft
+        ? savedEntries.where((e) => e.isDraft).toList()
+        : savedEntries;
+
+    return Scaffold(
+      backgroundColor: colorScheme.surface,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(68),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(color: colorScheme.outlineVariant),
             ),
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.receipt_long_outlined,
-                  size: 14,
-                  color: colorScheme.onSecondaryContainer,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  skuLabel,
-                  style: TerraTypography.tabular(
-                    theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSecondaryContainer,
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.pageMargin,
+                vertical: AppConstants.gutterSm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'JK Tiles & Ceramics',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontFamily: TerraTypography.displayFont,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'Quote Pro · v0.2.0',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: AppConstants.gutterSm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppConstants.gutterMd,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusFull,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.receipt_long_outlined,
+                          size: 14,
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          skuLabel,
+                          style: TerraTypography.tabular(
+                            theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ],
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _CustomerDetailsCard(
-            nameController: _nameController,
-            phoneController: _phoneController,
-            siteController: _siteController,
-            notesController: _notesController,
-            isEditing: _isEditingClient,
-            onToggleEdit: () {
-              setState(() => _isEditingClient = !_isEditingClient);
-            },
+      ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: ResponsiveContainer(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: AppConstants.gutterXl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CustomerDetailsCard(
+                    nameController: _nameController,
+                    phoneController: _phoneController,
+                    siteController: _siteController,
+                    notesController: _notesController,
+                    isEditing: _isEditingClient,
+                    onToggleEdit: () {
+                      setState(() => _isEditingClient = !_isEditingClient);
+                    },
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  _LineItemsHeader(
+                    itemCount: items.length,
+                    onAddTile: () => _openCatalogPicker(context),
+                  ),
+                  const SizedBox(height: AppConstants.gutterMd),
+                  if (items.isEmpty)
+                    _EmptyInquiryCard(
+                      onAddTile: () => _openCatalogPicker(context),
+                      onBrowseCatalog: () =>
+                          context.go(AppConstants.catalogRoute),
+                    )
+                  else ...[
+                    for (var i = 0; i < items.length; i++) ...[
+                      if (i > 0) const SizedBox(height: AppConstants.gutterMd),
+                      _LineItemCard(
+                        item: items[i],
+                        isDealer: isDealer,
+                      ),
+                    ],
+                    const SizedBox(height: AppConstants.gutterLg),
+                    _DiscountTaxCard(
+                      taxState: taxState,
+                      onSelectDiscount: (pct) => ref
+                          .read(inquiryTaxDiscountProvider.notifier)
+                          .setDiscount(pct),
+                      onSelectGst: (pct) => ref
+                          .read(inquiryTaxDiscountProvider.notifier)
+                          .setGst(pct),
+                    ),
+                    const SizedBox(height: AppConstants.gutterLg),
+                    _GrandTotalSummaryCard(
+                      totalBoxes: totalBoxes,
+                      totalSqFt: totalSqFt,
+                      totalSqM: totalSqM,
+                      subtotal: subtotal,
+                      discountPercent: taxState.discountPercent,
+                      discountAmount: discountAmt,
+                      gstPercent: taxState.gstPercent,
+                      gstAmount: gstAmt,
+                      grandTotal: grandTotal,
+                      isSubmitting: _isSubmitting,
+                      onShareQuote: () {
+                        final text = QuoteFormatter.formatTextSummary(
+                          items: items,
+                          isDealer: isDealer,
+                          total: grandTotal,
+                          contactName: _nameController.text,
+                          phone: _phoneController.text,
+                          notes: _combinedNotes(taxState: taxState),
+                          discountPercent: taxState.discountPercent,
+                          gstPercent: taxState.gstPercent,
+                        );
+                        final csv = QuoteFormatter.formatCsv(
+                          items: items,
+                          isDealer: isDealer,
+                        );
+                        _showQuotePreview(
+                          context,
+                          summaryText: text,
+                          csvText: csv,
+                        );
+                      },
+                      onSaveDraft: () => _handleSaveDraft(context),
+                      onSaveQuote: () => _handleSaveQuote(context),
+                    ),
+                  ],
+                  if (savedEntries.isNotEmpty) ...[
+                    const SizedBox(height: AppConstants.sectionGap),
+                    _SavedQuotesHeader(
+                      count: visibleSaved.length,
+                      filter: _savedFilter,
+                      onFilterChanged: (next) {
+                        setState(() => _savedFilter = next);
+                      },
+                    ),
+                    const SizedBox(height: AppConstants.gutterMd),
+                    if (visibleSaved.isEmpty)
+                      TerraCard(
+                        tone: TerraCardTone.lowest,
+                        child: Text(
+                          'No draft quotes saved yet. Tap Save as Draft above to store a working copy.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else
+                      for (var i = 0; i < visibleSaved.length; i++) ...[
+                        if (i > 0)
+                          const SizedBox(height: AppConstants.gutterMd),
+                        _SavedQuoteCard(
+                          entry: visibleSaved[i],
+                          isDealer: isDealer,
+                          formattedDate:
+                              _formatShortDate(visibleSaved[i].createdAt),
+                          onLoad: () => _loadSavedEntry(visibleSaved[i]),
+                          onShare: () =>
+                              _shareSavedEntry(context, visibleSaved[i]),
+                          onDelete: () =>
+                              _deleteSavedEntry(context, visibleSaved[i]),
+                        ),
+                      ],
+                  ],
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: AppConstants.gutterLg),
-          _LineItemsHeader(
-            itemCount: items.length,
-            onAddTile: () => _openCatalogPicker(context),
-          ),
-          const SizedBox(height: AppConstants.gutterMd),
-          if (items.isEmpty)
-            _EmptyInquiryCard(
-              onAddTile: () => _openCatalogPicker(context),
-              onBrowseCatalog: () => context.go(AppConstants.catalogRoute),
-            )
-          else ...[
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppConstants.gutterMd),
-              _LineItemCard(
-                item: items[i],
-                isDealer: isDealer,
-              ),
-            ],
-            const SizedBox(height: AppConstants.gutterLg),
-            _EstimateSummaryCard(
-              totalBoxes: totalBoxes,
-              totalSqFt: totalSqFt,
-              skuCount: items.length,
-              estimatedTotal: estimatedTotal,
-              isDealer: isDealer,
-              isSubmitting: _isSubmitting,
-              onExport: () {
-                final text = _formatSummary(
-                  items: items,
-                  isDealer: isDealer,
-                  total: estimatedTotal,
-                );
-                final csv = QuoteFormatter.formatCsv(
-                  items: items,
-                  isDealer: isDealer,
-                );
-                _showQuotePreview(
-                  context,
-                  summaryText: text,
-                  csvText: csv,
-                );
-              },
-              onSubmit: () => _handleSubmit(context),
-            ),
-          ],
-          if (history.isNotEmpty) ...[
-            const SizedBox(height: AppConstants.sectionGap),
-            Text(
-              'HISTORY',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.primary,
-                letterSpacing: 1.0,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              isFirebaseAvailable
-                  ? 'Recent Cloud Inquiries'
-                  : 'Recent Inquiries (Preview Session)',
-              style: theme.textTheme.headlineMedium,
-            ),
-            const SizedBox(height: AppConstants.gutterMd),
-            for (final submission in history) ...[
-              _RecentInquiryCard(
-                submission: submission,
-                formattedDate: _formatDate(submission.createdAt),
-                onTap: () => _showSubmissionDetails(context, submission),
-              ),
-              const SizedBox(height: AppConstants.gutterSm),
-            ],
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -541,14 +819,14 @@ class _CustomerDetailsCard extends StatelessWidget {
                         children: [
                           Icon(
                             isEditing
-                                ? Icons.check_rounded
-                                : Icons.edit_outlined,
+                                ? Icons.edit_outlined
+                                : Icons.check_rounded,
                             size: 16,
                             color: colorScheme.onSurface,
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            isEditing ? 'Done' : 'Edit',
+                            isEditing ? 'Edit' : 'Done',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: colorScheme.onSurface,
                             ),
@@ -607,7 +885,7 @@ class _CustomerDetailsCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           site.isEmpty
-                              ? 'Site: Tap Edit to add site'
+                              ? 'Site: Tap Done to edit details'
                               : 'Site: $site',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
@@ -632,40 +910,31 @@ class _CustomerDetailsCard extends StatelessWidget {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      TextField(
+                      _LabeledInputField(
+                        label: 'Customer / Dealer Name',
                         controller: nameController,
+                        hintText: 'Your Name / Firm Name',
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Customer / Dealer Name',
-                          hintText: 'Your Name / Firm Name',
-                        ),
                       ),
                       const SizedBox(height: AppConstants.gutterSm),
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final phoneField = TextField(
+                          final phoneField = _LabeledInputField(
+                            label: 'Phone / WhatsApp',
                             controller: phoneController,
+                            hintText: '9876543210',
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
-                            style: TerraTypography.tabular(
-                              theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Phone / WhatsApp',
-                            ),
+                            isBoldNumeric: true,
                           );
-                          final siteField = TextField(
+                          final siteField = _LabeledInputField(
+                            label: 'Site / Project',
                             controller: siteController,
+                            hintText: 'Project / Site',
                             textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Site / Project',
-                              hintText: 'Optional',
-                            ),
                           );
 
-                          if (constraints.maxWidth < 300) {
+                          if (constraints.maxWidth < 290) {
                             return Column(
                               children: [
                                 phoneField,
@@ -683,19 +952,96 @@ class _CustomerDetailsCard extends StatelessWidget {
                           );
                         },
                       ),
-                      const SizedBox(height: AppConstants.gutterSm),
-                      TextField(
-                        controller: notesController,
-                        maxLines: 2,
-                        decoration: const InputDecoration(
-                          labelText: 'Delivery Notes (optional)',
+                      if (notes.isNotEmpty) ...[
+                        const SizedBox(height: AppConstants.gutterSm),
+                        _LabeledInputField(
+                          label: 'Delivery Notes (optional)',
+                          controller: notesController,
+                          hintText: 'Optional delivery notes',
+                          textInputAction: TextInputAction.done,
                         ),
-                      ),
+                      ],
                     ],
                   ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LabeledInputField extends StatelessWidget {
+  const _LabeledInputField({
+    required this.label,
+    required this.controller,
+    required this.hintText,
+    this.keyboardType,
+    this.textInputAction,
+    this.isBoldNumeric = false,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String hintText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final bool isBoldNumeric;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 4),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          style: isBoldNumeric
+              ? TerraTypography.tabular(
+                  theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
+                  ),
+                )
+              : theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                ),
+          decoration: InputDecoration(
+            hintText: hintText,
+            filled: true,
+            fillColor: colorScheme.surfaceContainerLow,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.gutterMd,
+              vertical: 12,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+              borderSide: BorderSide(color: colorScheme.outlineVariant),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+              borderSide: BorderSide(color: colorScheme.outlineVariant),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+              borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -769,7 +1115,7 @@ class _EmptyInquiryCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return TerraCard(
-      tone: TerraCardTone.container,
+      tone: TerraCardTone.lowest,
       padding: const EdgeInsets.all(AppConstants.gutterXl),
       child: Column(
         children: [
@@ -777,7 +1123,7 @@ class _EmptyInquiryCard extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLowest,
+              color: colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               border: Border.all(color: colorScheme.outlineVariant),
             ),
@@ -841,6 +1187,10 @@ class _LineItemCard extends ConsumerWidget {
     final notifier = ref.read(inquiryItemsProvider.notifier);
     final rate = item.tile.priceForRole(isDealer: isDealer);
     final subtotal = item.estimatedCost(isDealer: isDealer);
+    final pcsCount = item.boxes * item.tile.tilesPerBox;
+    final roomTag = item.tile.rooms.isNotEmpty
+        ? '${item.tile.rooms.first.label} · ${item.tile.category.label}'
+        : item.tile.category.label;
 
     return TerraCard(
       tone: TerraCardTone.lowest,
@@ -851,14 +1201,24 @@ class _LineItemCard extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 64,
-                height: 64,
-                child: TileSwatchPreview(
-                  tile: item.tile,
-                  height: 64,
-                  borderRadius: AppConstants.radiusDefault,
-                  showBadges: false,
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(
+                    AppConstants.radiusDefault,
+                  ),
+                  border: Border.all(color: colorScheme.outlineVariant),
+                ),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: TileSwatchPreview(
+                    tile: item.tile,
+                    height: 56,
+                    borderRadius: AppConstants.radiusSm,
+                    showBadges: false,
+                  ),
                 ),
               ),
               const SizedBox(width: AppConstants.gutterMd),
@@ -867,56 +1227,61 @@ class _LineItemCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Wrap(
-                            spacing: AppConstants.gutterXs,
-                            runSpacing: AppConstants.gutterXs,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              TerraMonoBadge(text: item.tile.sku),
-                              TerraStatusPill(
-                                label: item.tile.inStock ? 'In Stock' : 'Order',
-                                tone: item.tile.inStock
-                                    ? TerraPillTone.success
-                                    : TerraPillTone.warning,
-                              ),
-                            ],
+                          child: Text(
+                            item.tile.name,
+                            style: theme.textTheme.titleMedium,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Remove tile',
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
+                        const SizedBox(width: AppConstants.gutterSm),
+                        InkWell(
+                          onTap: () => notifier.removeTile(item.tile.id),
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.radiusSm,
                           ),
-                          icon: Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: colorScheme.onSurfaceVariant,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'Remove',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colorScheme.error,
+                              ),
+                            ),
                           ),
-                          onPressed: () => notifier.removeTile(item.tile.id),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.tile.name,
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
                     const SizedBox(height: 2),
                     Text(
-                      '${TerraFormat.dimensionsMm(item.tile.widthMm, item.tile.heightMm)} '
-                      '· ${item.tile.finish.label} '
-                      '· ${TerraFormat.sqFt(item.tile.coverageSqFtPerBox)}/box '
-                      '· ${TerraFormat.inr(rate)}/sq.ft',
-                      style: TerraTypography.tabular(
-                        theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                      '${item.tile.sku} · ${TerraFormat.inr(rate)}/sq.ft',
+                      style: TerraTypography.monoSm(
+                        context,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppConstants.gutterSm,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusSm,
+                        ),
+                      ),
+                      child: Text(
+                        roomTag,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSecondaryContainer,
                         ),
                       ),
                     ),
@@ -926,72 +1291,56 @@ class _LineItemCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.gutterMd),
-          const Divider(height: 1),
+          Divider(height: 1, color: colorScheme.outlineVariant),
           const SizedBox(height: AppConstants.gutterMd),
           Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      TerraFormat.sqFt(item.totalSqFt),
-                      style: TerraTypography.tabular(
-                        theme.textTheme.titleSmall,
-                      ),
-                    ),
-                    Text(
-                      '${TerraFormat.inr(subtotal)} (${isDealer ? 'Dealer' : 'MRP'})',
-                      style: TerraTypography.tabular(
-                        theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
+              _CircleStepperButton(
+                tooltip: 'Decrease boxes',
+                icon: Icons.remove_rounded,
+                onPressed: () =>
+                    notifier.updateBoxes(item.tile.id, item.boxes - 1),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.gutterSm,
+                ),
+                child: Text(
+                  '${item.boxes} ${item.boxes == 1 ? 'box' : 'boxes'}',
+                  style: TerraTypography.tabular(
+                    theme.textTheme.titleSmall,
+                  ),
                 ),
               ),
+              _CircleStepperButton(
+                tooltip: 'Increase boxes',
+                icon: Icons.add_rounded,
+                onPressed: () =>
+                    notifier.updateBoxes(item.tile.id, item.boxes + 1),
+              ),
               const SizedBox(width: AppConstants.gutterSm),
-              Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-                  border: Border.all(color: colorScheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    IconButton(
-                      tooltip: 'Decrease boxes',
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
-                      ),
-                      icon: const Icon(Icons.remove_rounded, size: 18),
-                      onPressed: () =>
-                          notifier.updateBoxes(item.tile.id, item.boxes - 1),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        '${item.boxes} ${item.boxes == 1 ? 'box' : 'boxes'}',
-                        style: TerraTypography.tabular(
-                          theme.textTheme.titleSmall,
+                    Text(
+                      TerraFormat.inr(subtotal),
+                      textAlign: TextAlign.right,
+                      style: TerraTypography.tabular(
+                        theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.onSurface,
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Increase boxes',
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
+                    Text(
+                      '${TerraFormat.sqFt(item.totalSqFt)} ($pcsCount pcs)',
+                      textAlign: TextAlign.right,
+                      style: TerraTypography.tabular(
+                        theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      onPressed: () =>
-                          notifier.updateBoxes(item.tile.id, item.boxes + 1),
                     ),
                   ],
                 ),
@@ -1004,31 +1353,225 @@ class _LineItemCard extends ConsumerWidget {
   }
 }
 
-class _EstimateSummaryCard extends StatelessWidget {
-  const _EstimateSummaryCard({
-    required this.totalBoxes,
-    required this.totalSqFt,
-    required this.skuCount,
-    required this.estimatedTotal,
-    required this.isDealer,
-    required this.isSubmitting,
-    required this.onExport,
-    required this.onSubmit,
+class _CircleStepperButton extends StatelessWidget {
+  const _CircleStepperButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
   });
 
-  final int totalBoxes;
-  final double totalSqFt;
-  final int skuCount;
-  final double estimatedTotal;
-  final bool isDealer;
-  final bool isSubmitting;
-  final VoidCallback onExport;
-  final VoidCallback onSubmit;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: colorScheme.surfaceContainerLowest,
+        shape: CircleBorder(
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Icon(
+              icon,
+              size: 16,
+              color: colorScheme.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DiscountTaxCard extends StatelessWidget {
+  const _DiscountTaxCard({
+    required this.taxState,
+    required this.onSelectDiscount,
+    required this.onSelectGst,
+  });
+
+  final InquiryTaxDiscountState taxState;
+  final ValueChanged<int> onSelectDiscount;
+  final ValueChanged<int> onSelectGst;
+
+  static const _discountOptions = [0, 5, 10, 15];
+  static const _gstOptions = [0, 5, 12, 18];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+
+    return TerraCard(
+      tone: TerraCardTone.lowest,
+      padding: const EdgeInsets.all(AppConstants.gutterLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Discount & Tax',
+            style: theme.textTheme.headlineMedium,
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          Row(
+            children: [
+              Text(
+                'Trade Discount: ',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                '${taxState.discountPercent}%',
+                style: TerraTypography.tabular(
+                  theme.textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          _PercentagePillRow(
+            options: _discountOptions,
+            selectedValue: taxState.discountPercent,
+            onSelect: onSelectDiscount,
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          Row(
+            children: [
+              Text(
+                'GST Slab: ',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              Text(
+                '${taxState.gstPercent}%',
+                style: TerraTypography.tabular(
+                  theme.textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          _PercentagePillRow(
+            options: _gstOptions,
+            selectedValue: taxState.gstPercent,
+            onSelect: onSelectGst,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PercentagePillRow extends StatelessWidget {
+  const _PercentagePillRow({
+    required this.options,
+    required this.selectedValue,
+    required this.onSelect,
+  });
+
+  final List<int> options;
+  final int selectedValue;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppConstants.gutterSm),
+          Expanded(
+            child: Material(
+              color: options[i] == selectedValue
+                  ? colorScheme.primary
+                  : colorScheme.surfaceContainerLowest,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: options[i] == selectedValue
+                      ? colorScheme.primary
+                      : colorScheme.outlineVariant,
+                ),
+              ),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () => onSelect(options[i]),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  child: Center(
+                    child: Text(
+                      '${options[i]}%',
+                      style: TerraTypography.tabular(
+                        theme.textTheme.labelMedium?.copyWith(
+                          color: options[i] == selectedValue
+                              ? colorScheme.onPrimary
+                              : colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _GrandTotalSummaryCard extends StatelessWidget {
+  const _GrandTotalSummaryCard({
+    required this.totalBoxes,
+    required this.totalSqFt,
+    required this.totalSqM,
+    required this.subtotal,
+    required this.discountPercent,
+    required this.discountAmount,
+    required this.gstPercent,
+    required this.gstAmount,
+    required this.grandTotal,
+    required this.isSubmitting,
+    required this.onShareQuote,
+    required this.onSaveDraft,
+    required this.onSaveQuote,
+  });
+
+  final int totalBoxes;
+  final double totalSqFt;
+  final double totalSqM;
+  final double subtotal;
+  final int discountPercent;
+  final double discountAmount;
+  final int gstPercent;
+  final double gstAmount;
+  final double grandTotal;
+  final bool isSubmitting;
+  final VoidCallback onShareQuote;
+  final VoidCallback onSaveDraft;
+  final VoidCallback onSaveQuote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final semantic = context.terraColors;
 
     return TerraCard(
       tone: TerraCardTone.container,
@@ -1054,7 +1597,9 @@ class _EstimateSummaryCard extends StatelessWidget {
                     Text(
                       '$totalBoxes ${totalBoxes == 1 ? 'Box' : 'Boxes'}',
                       style: TerraTypography.tabular(
-                        theme.textTheme.headlineMedium,
+                        theme.textTheme.headlineLarge?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
                       ),
                     ),
                   ],
@@ -1066,7 +1611,7 @@ class _EstimateSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      isDealer ? 'EST. DEALER TOTAL' : 'EST. PROJECT TOTAL',
+                      'GRAND TOTAL',
                       textAlign: TextAlign.right,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -1074,12 +1619,18 @@ class _EstimateSummaryCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      TerraFormat.inr(estimatedTotal),
-                      textAlign: TextAlign.right,
-                      style: TerraTypography.tabular(
-                        theme.textTheme.headlineMedium?.copyWith(
-                          color: colorScheme.primary,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        TerraFormat.inr(grandTotal, decimals: 0),
+                        textAlign: TextAlign.right,
+                        style: TerraTypography.tabular(
+                          theme.textTheme.headlineLarge?.copyWith(
+                            fontFamily: TerraTypography.bodyFont,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
                       ),
                     ),
@@ -1089,60 +1640,84 @@ class _EstimateSummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppConstants.gutterMd),
-          const Divider(height: 1),
+          Divider(height: 1, color: colorScheme.outlineVariant),
           const SizedBox(height: AppConstants.gutterMd),
           _SummaryMetricRow(
-            label: 'Combined Coverage',
+            label: 'Total Coverage',
             value:
-                '${TerraFormat.sqFt(totalSqFt)} ($skuCount ${skuCount == 1 ? 'SKU' : 'SKUs'})',
+                '${TerraFormat.sqFt(totalSqFt)} · ${totalSqM.toStringAsFixed(2)} m²',
           ),
           const SizedBox(height: AppConstants.gutterXs),
           _SummaryMetricRow(
-            label: 'Pricing Tier',
-            value: isDealer ? 'Authorized Dealer' : 'Retail MRP',
+            label: 'Tiles Subtotal',
+            value: TerraFormat.inr(subtotal),
+          ),
+          const SizedBox(height: AppConstants.gutterXs),
+          _SummaryMetricRow(
+            label: 'Discount ($discountPercent%)',
+            value: '-${TerraFormat.inr(discountAmount)}',
+            valueColor: semantic.success,
+          ),
+          const SizedBox(height: AppConstants.gutterXs),
+          _SummaryMetricRow(
+            label: 'GST ($gstPercent%)',
+            value: '+${TerraFormat.inr(gstAmount)}',
           ),
           const SizedBox(height: AppConstants.gutterLg),
           LayoutBuilder(
             builder: (context, constraints) {
-              final exportBtn = OutlinedButton.icon(
-                onPressed: onExport,
-                icon: const Icon(Icons.ios_share_rounded, size: 18),
-                label: const Text('Export Quote'),
+              final shareBtn = OutlinedButton.icon(
+                onPressed: onShareQuote,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: colorScheme.surfaceContainerLowest,
+                  side: BorderSide(color: colorScheme.outlineVariant),
+                ),
+                icon: const Icon(Icons.share_outlined, size: 18),
+                label: const Text('Share Quote'),
               );
-              final submitBtn = FilledButton.icon(
-                onPressed: isSubmitting ? null : onSubmit,
-                icon: isSubmitting
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colorScheme.onPrimary,
-                        ),
-                      )
-                    : const Icon(Icons.send_rounded, size: 18),
-                label: Text(isSubmitting ? 'Submitting...' : 'Submit Inquiry'),
+              final draftBtn = OutlinedButton.icon(
+                onPressed: onSaveDraft,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: colorScheme.surfaceContainerLowest,
+                  side: BorderSide(color: colorScheme.outlineVariant),
+                ),
+                icon: const Icon(Icons.edit_note_rounded, size: 18),
+                label: const Text('Save as Draft'),
               );
 
               if (constraints.maxWidth < 300) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    exportBtn,
+                    shareBtn,
                     const SizedBox(height: AppConstants.gutterSm),
-                    submitBtn,
+                    draftBtn,
                   ],
                 );
               }
-
               return Row(
                 children: [
-                  Expanded(child: exportBtn),
+                  Expanded(child: shareBtn),
                   const SizedBox(width: AppConstants.gutterSm),
-                  Expanded(child: submitBtn),
+                  Expanded(child: draftBtn),
                 ],
               );
             },
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          FilledButton.icon(
+            onPressed: isSubmitting ? null : onSaveQuote,
+            icon: isSubmitting
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colorScheme.onPrimary,
+                    ),
+                  )
+                : const Icon(Icons.bookmark_added_outlined, size: 18),
+            label: Text(isSubmitting ? 'Saving...' : 'Save Quote'),
           ),
         ],
       ),
@@ -1154,10 +1729,12 @@ class _SummaryMetricRow extends StatelessWidget {
   const _SummaryMetricRow({
     required this.label,
     required this.value,
+    this.valueColor,
   });
 
   final String label;
   final String value;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -1181,7 +1758,7 @@ class _SummaryMetricRow extends StatelessWidget {
           style: TerraTypography.tabular(
             theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
+              color: valueColor ?? colorScheme.onSurface,
             ),
           ),
         ),
@@ -1190,15 +1767,55 @@ class _SummaryMetricRow extends StatelessWidget {
   }
 }
 
-class _RecentInquiryCard extends StatelessWidget {
-  const _RecentInquiryCard({
-    required this.submission,
-    required this.formattedDate,
+class _SavedQuotesHeader extends StatelessWidget {
+  const _SavedQuotesHeader({
+    required this.count,
+    required this.filter,
+    required this.onFilterChanged,
+  });
+
+  final int count;
+  final _SavedQuoteFilter filter;
+  final ValueChanged<_SavedQuoteFilter> onFilterChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Saved Quotes ($count)',
+            style: theme.textTheme.headlineMedium,
+          ),
+        ),
+        const SizedBox(width: AppConstants.gutterSm),
+        _SavedFilterPill(
+          label: 'All',
+          selected: filter == _SavedQuoteFilter.all,
+          onTap: () => onFilterChanged(_SavedQuoteFilter.all),
+        ),
+        const SizedBox(width: AppConstants.gutterXs),
+        _SavedFilterPill(
+          label: 'Draft',
+          selected: filter == _SavedQuoteFilter.draft,
+          onTap: () => onFilterChanged(_SavedQuoteFilter.draft),
+        ),
+      ],
+    );
+  }
+}
+
+class _SavedFilterPill extends StatelessWidget {
+  const _SavedFilterPill({
+    required this.label,
+    required this.selected,
     required this.onTap,
   });
 
-  final InquirySubmission submission;
-  final String formattedDate;
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -1206,65 +1823,185 @@ class _RecentInquiryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    return Material(
+      color: selected
+          ? colorScheme.secondaryContainer
+          : colorScheme.surfaceContainerLowest,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected
+              ? colorScheme.secondaryContainer
+              : colorScheme.outlineVariant,
+        ),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 34),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.gutterMd,
+              vertical: 6,
+            ),
+            child: Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: selected
+                    ? colorScheme.onSecondaryContainer
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SavedQuoteCard extends StatelessWidget {
+  const _SavedQuoteCard({
+    required this.entry,
+    required this.isDealer,
+    required this.formattedDate,
+    required this.onLoad,
+    required this.onShare,
+    required this.onDelete,
+  });
+
+  final _SavedQuoteEntry entry;
+  final bool isDealer;
+  final String formattedDate;
+  final VoidCallback onLoad;
+  final VoidCallback onShare;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final total = entry.totalAmount(
+      isDealer: entry.role == UserRole.dealer || isDealer,
+    );
+
     return TerraCard(
       tone: TerraCardTone.lowest,
-      padding: const EdgeInsets.all(AppConstants.gutterMd),
-      onTap: onTap,
-      child: Row(
+      padding: const EdgeInsets.all(AppConstants.gutterLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-              border: Border.all(color: colorScheme.outlineVariant),
-            ),
-            child: Icon(
-              submission.role == UserRole.dealer
-                  ? Icons.storefront_rounded
-                  : Icons.person_outline_rounded,
-              size: 20,
-              color: colorScheme.primary,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: AppConstants.gutterSm,
+                  runSpacing: AppConstants.gutterXs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${entry.code} · ${entry.contactName}',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    TerraStatusPill(
+                      label: entry.statusLabel,
+                      tone: entry.isDraft
+                          ? TerraPillTone.warning
+                          : TerraPillTone.success,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppConstants.gutterSm),
+              Text(
+                TerraFormat.inr(total, decimals: 0),
+                style: TerraTypography.tabular(
+                  theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$formattedDate · ${entry.totalBoxes} ${entry.totalBoxes == 1 ? 'box' : 'boxes'} · '
+            '${entry.items.length} ${entry.items.length == 1 ? 'SKU' : 'SKUs'}',
+            style: TerraTypography.tabular(
+              theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-          const SizedBox(width: AppConstants.gutterMd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${submission.contactName} • ${submission.totalBoxes} boxes',
-                  style: theme.textTheme.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$formattedDate • ${submission.phone}',
-                  style: TerraTypography.tabular(
-                    theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+          const SizedBox(height: AppConstants.gutterMd),
+          Row(
+            children: [
+              _SmallActionPill(label: 'Load', onTap: onLoad),
+              const SizedBox(width: AppConstants.gutterSm),
+              _SmallActionPill(label: 'Share', onTap: onShare),
+              const Spacer(),
+              InkWell(
+                onTap: onDelete,
+                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.gutterSm,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    'Delete',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.error,
                     ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppConstants.gutterSm),
-          TerraStatusPill(
-            label: submission.status,
-            tone: TerraPillTone.success,
-          ),
-          const SizedBox(width: 4),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: colorScheme.onSurfaceVariant,
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SmallActionPill extends StatelessWidget {
+  const _SmallActionPill({
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      shape: StadiumBorder(
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppConstants.gutterLg,
+              vertical: 6,
+            ),
+            child: Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
