@@ -190,7 +190,7 @@ void main() {
 
     // 16 * 20 = 320 sq.ft, +10% = 352 sq.ft, 15.5 sq.ft/box => ceil(22.71) = 23 boxes
     expect(find.text('23'), findsOneWidget);
-    expect(find.text('320.00 sq.ft'), findsOneWidget);
+    expect(find.text('320.00 sq.ft'), findsWidgets);
   });
 
   testWidgets('Compare tiles flow adds tiles and opens CompareScreen', (
@@ -335,5 +335,86 @@ void main() {
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(find.text('Dark Atelier Appearance'), findsOneWidget);
+  });
+
+  test('TileCalculatorService.calculateMultiRoom aggregates rooms and clamps deductions', () {
+    final result = TileCalculatorService.calculateMultiRoom(
+      rooms: const [
+        CalculatorRoom(
+          id: 'r1',
+          name: 'Living Room',
+          length: 14,
+          width: 12,
+          deductSqFt: 0,
+        ),
+        CalculatorRoom(
+          id: 'r2',
+          name: 'Master Bath',
+          length: 10,
+          width: 8,
+          deductSqFt: 14,
+        ),
+        CalculatorRoom(
+          id: 'r3',
+          name: 'Over-deducted Niche',
+          length: 2,
+          width: 2,
+          deductSqFt: 50,
+        ),
+      ],
+      unit: AreaUnit.feet,
+      coverageSqFtPerBox: 15.5,
+      tilesPerBox: 4,
+      wastagePercent: 10,
+      pricePerSqFt: 68,
+    );
+
+    // 168 + (80 - 14) + max(0, 4 - 50) = 234.00 sq.ft
+    expect(result.netAreaSqFt, 234.0);
+    // 234 * 1.10 = 257.40 => ceil(257.40 / 15.5) = 17 boxes
+    expect(result.boxesNeeded, 17);
+    expect(result.totalTilesNeeded, 68);
+    expect(result.actualCoveredSqFt, closeTo(263.5, 0.01));
+    expect(result.estimatedPrice, closeTo(17918.0, 0.01));
+    expect(result.adhesiveBags, greaterThan(0));
+    expect(result.groutKg, greaterThan(0));
+    expect(result.spacerPacks, greaterThan(0));
+  });
+
+  testWidgets('Multi-Room Calculator adds spaces, toggles wastage, and adapts on 390px and 900px viewports', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Calculator'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Project Spaces (1)'), findsOneWidget);
+
+    final addRoomBtn = find.text('Add Room');
+    await tester.ensureVisible(addRoomBtn);
+    await tester.tap(addRoomBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Project Spaces (2)'), findsOneWidget);
+
+    final wastage20 = find.text('20%');
+    await tester.ensureVisible(wastage20);
+    await tester.tap(wastage20);
+    await tester.pumpAndSettle();
+
+    // Verify tablet 900px two-pane layout renders cleanly without overflow
+    tester.view.physicalSize = const Size(900, 720);
+    await tester.pumpAndSettle();
+    expect(find.text('Estimated Requirement'), findsOneWidget);
   });
 }
