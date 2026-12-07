@@ -32,6 +32,7 @@ class CalculatorRoomTypeCatalog {
 
   static const List<String> types = [
     'None',
+    'Other',
     'Bathroom Tiles',
     'Kitchen Tiles',
     'Living Room Tiles',

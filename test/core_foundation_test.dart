@@ -468,14 +468,25 @@ void main() {
     expect(find.text('Kitchen'), findsOneWidget);
     expect(find.text('Project Spaces (1)'), findsOneWidget);
 
-    // Second Add Room appends a 2nd room
+    // Second Add Room chooses "Other" -> opens empty Custom Room Name field -> appends 2nd room
     await tester.ensureVisible(addRoomBtn);
     await tester.tap(addRoomBtn);
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Room Type'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Custom Room Name'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Custom Room Name'),
+      'Home Office',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Add Room'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Home Office'), findsOneWidget);
     expect(find.text('Project Spaces (2)'), findsOneWidget);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
     expect(find.text('Share Spec'), findsOneWidget);

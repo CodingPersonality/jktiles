@@ -1448,6 +1448,8 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
   late final TextEditingController _widCtrl;
   late final TextEditingController _deductCtrl;
   late final TextEditingController _totalAreaCtrl;
+  late final TextEditingController _customNameCtrl;
+  String? _customNameError;
 
   @override
   void initState() {
@@ -1459,6 +1461,7 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
     _widCtrl = TextEditingController(text: isMetric ? '3.05' : '10');
     _deductCtrl = TextEditingController(text: '0');
     _totalAreaCtrl = TextEditingController(text: isMetric ? '11.15' : '120');
+    _customNameCtrl = TextEditingController();
   }
 
   @override
@@ -1467,6 +1470,7 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
     _widCtrl.dispose();
     _deductCtrl.dispose();
     _totalAreaCtrl.dispose();
+    _customNameCtrl.dispose();
     super.dispose();
   }
 
@@ -1517,7 +1521,12 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
       builder: (_) => _RoomTypePickerSheet(selectedType: _roomType),
     );
     if (chosen != null && mounted) {
-      setState(() => _roomType = chosen);
+      setState(() {
+        _roomType = chosen;
+        if (chosen != 'Other') {
+          _customNameError = null;
+        }
+      });
     }
   }
 
@@ -1591,6 +1600,23 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
                     ),
                   ),
                 ),
+                if (_roomType == 'Other') ...[
+                  const SizedBox(height: AppConstants.gutterSm),
+                  TextField(
+                    controller: _customNameCtrl,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: 'Custom Room Name',
+                      hintText: 'Enter room name (e.g., Study, Foyer)',
+                      errorText: _customNameError,
+                    ),
+                    onChanged: (_) {
+                      if (_customNameError != null) {
+                        setState(() => _customNameError = null);
+                      }
+                    },
+                  ),
+                ],
                 const SizedBox(height: AppConstants.gutterMd),
                 Text('Space Type', style: theme.textTheme.labelMedium),
                 const SizedBox(height: AppConstants.gutterXs),
@@ -1716,9 +1742,21 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
                     Expanded(
                       child: FilledButton(
                         onPressed: () {
-                          final resolvedName = _roomType == 'None'
-                              ? 'Room ${widget.nextIndex}'
-                              : _roomType.replaceAll(RegExp(r'\s*Tiles$'), '');
+                          final customName = _customNameCtrl.text.trim();
+                          if (_roomType == 'Other' && customName.isEmpty) {
+                            setState(() {
+                              _customNameError = 'Please enter a room name';
+                            });
+                            return;
+                          }
+                          final resolvedName = switch (_roomType) {
+                            'Other' => customName,
+                            'None' => 'Room ${widget.nextIndex}',
+                            _ => _roomType.replaceAll(
+                              RegExp(r'\s*Tiles$'),
+                              '',
+                            ),
+                          };
                           Navigator.of(context).pop(
                             _NewRoomInput(
                               name: resolvedName,
