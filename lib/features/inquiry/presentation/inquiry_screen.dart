@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
@@ -17,6 +18,7 @@ import '../../catalog/presentation/catalog_providers.dart';
 import '../../catalog/presentation/widgets/tile_swatch_preview.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_formatter.dart';
+import '../domain/quote_pdf_generator.dart';
 import 'inquiry_providers.dart';
 
 enum _SavedQuoteFilter { all, draft }
@@ -321,6 +323,17 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     );
     _showQuotePreview(
       context,
+      quoteCode: entry.code,
+      items: entry.items,
+      isDealer: isDealer,
+      contactName: entry.contactName,
+      phone: entry.phone,
+      site: entry.site,
+      notes: entry.notes,
+      discountPercent: entry.discountPercent,
+      gstPercent: entry.gstPercent,
+      statusLabel: entry.statusLabel,
+      createdAt: entry.createdAt,
       summaryText: summaryText,
       csvText: csvText,
     );
@@ -356,31 +369,65 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
 
   void _showQuotePreview(
     BuildContext context, {
+    required String quoteCode,
+    required List<InquiryItem> items,
+    required bool isDealer,
+    required String contactName,
+    required String phone,
+    required String site,
+    required String notes,
+    required int discountPercent,
+    required int gstPercent,
+    required String statusLabel,
+    required DateTime createdAt,
     required String summaryText,
     required String csvText,
   }) {
+    final fileName = QuotePdfGenerator.buildFileName(quoteCode);
+    final pdfFuture = QuotePdfGenerator.generate(
+      quoteCode: quoteCode,
+      items: items,
+      isDealer: isDealer,
+      contactName: contactName,
+      phone: phone,
+      site: site,
+      notes: notes,
+      discountPercent: discountPercent,
+      gstPercent: gstPercent,
+      statusLabel: statusLabel,
+      createdAt: createdAt,
+    );
+
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppConstants.gutterLg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Quote Export Preview',
-                style: Theme.of(sheetContext).textTheme.headlineMedium,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Quote Export Preview',
+                      style: Theme.of(sheetContext).textTheme.headlineMedium,
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.gutterSm),
+                  TerraMonoBadge(text: fileName),
+                ],
               ),
               const SizedBox(height: AppConstants.gutterMd),
               TerraCard(
                 tone: TerraCardTone.container,
                 padding: const EdgeInsets.all(AppConstants.gutterMd),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 260),
+                  constraints: const BoxConstraints(maxHeight: 200),
                   child: SingleChildScrollView(
                     child: SelectableText(
                       summaryText,
@@ -393,6 +440,62 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                 ),
               ),
               const SizedBox(height: AppConstants.gutterLg),
+              FutureBuilder<Uint8List>(
+                future: pdfFuture,
+                builder: (builderContext, snapshot) {
+                  final pdfBytes = snapshot.data;
+                  final ready = pdfBytes != null && !snapshot.hasError;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: !ready
+                            ? null
+                            : () => _sharePdfDocument(
+                                  sheetContext,
+                                  context,
+                                  pdfBytes: pdfBytes,
+                                  fileName: fileName,
+                                ),
+                        icon: !ready && snapshot.connectionState == ConnectionState.waiting
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Theme.of(sheetContext)
+                                      .colorScheme
+                                      .onPrimary,
+                                ),
+                              )
+                            : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                        label: Text(
+                          snapshot.hasError
+                              ? 'PDF Generation Failed'
+                              : ready
+                                  ? 'Share PDF'
+                                  : 'Preparing PDF...',
+                        ),
+                      ),
+                      const SizedBox(height: AppConstants.gutterSm),
+                      OutlinedButton.icon(
+                        onPressed: !ready
+                            ? null
+                            : () => _printPdfDocument(
+                                  sheetContext,
+                                  context,
+                                  pdfBytes: pdfBytes,
+                                  fileName: fileName,
+                                ),
+                        icon: const Icon(Icons.print_outlined, size: 18),
+                        label: const Text('Preview / Print PDF'),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: AppConstants.gutterSm),
               Row(
                 children: [
                   Expanded(
@@ -409,7 +512,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                   ),
                   const SizedBox(width: AppConstants.gutterSm),
                   Expanded(
-                    child: FilledButton.icon(
+                    child: OutlinedButton.icon(
                       onPressed: () => _copyQuoteAndClose(
                         sheetContext,
                         context,
@@ -427,6 +530,51 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _sharePdfDocument(
+    BuildContext sheetContext,
+    BuildContext hostContext, {
+    required Uint8List pdfBytes,
+    required String fileName,
+  }) async {
+    final messenger = ScaffoldMessenger.of(hostContext);
+    Navigator.of(sheetContext).pop();
+    try {
+      await Printing.sharePdf(bytes: pdfBytes, filename: fileName);
+    } catch (_) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not open PDF share sheet on this device.'),
+          ),
+        );
+    }
+  }
+
+  Future<void> _printPdfDocument(
+    BuildContext sheetContext,
+    BuildContext hostContext, {
+    required Uint8List pdfBytes,
+    required String fileName,
+  }) async {
+    final messenger = ScaffoldMessenger.of(hostContext);
+    Navigator.of(sheetContext).pop();
+    try {
+      await Printing.layoutPdf(
+        name: fileName,
+        onLayout: (_) async => pdfBytes,
+      );
+    } catch (_) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not open PDF print preview on this device.'),
+          ),
+        );
+    }
   }
 
   Future<void> _copyQuoteAndClose(
@@ -690,8 +838,20 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                           items: items,
                           isDealer: isDealer,
                         );
+                        final now = DateTime.now();
                         _showQuotePreview(
                           context,
+                          quoteCode: 'QT-${now.year}-EST',
+                          items: items,
+                          isDealer: isDealer,
+                          contactName: _nameController.text,
+                          phone: _phoneController.text,
+                          site: _siteController.text,
+                          notes: _notesController.text,
+                          discountPercent: taxState.discountPercent,
+                          gstPercent: taxState.gstPercent,
+                          statusLabel: 'Estimate',
+                          createdAt: now,
                           summaryText: text,
                           csvText: csv,
                         );

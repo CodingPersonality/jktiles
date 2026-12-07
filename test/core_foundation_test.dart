@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +20,7 @@ import 'package:jktiles/features/catalog/domain/tile_product.dart';
 import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
 import 'package:jktiles/features/inquiry/domain/inquiry_item.dart';
 import 'package:jktiles/features/inquiry/domain/quote_formatter.dart';
+import 'package:jktiles/features/inquiry/domain/quote_pdf_generator.dart';
 import 'package:jktiles/shared/widgets/error_view.dart';
 
 void main() {
@@ -573,12 +576,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('GST (18%)'), findsOneWidget);
 
-    // Open Share Quote modal and copy text
+    // Open Share Quote modal (verifies PDF creation + Copy actions)
     final shareBtn = find.text('Share Quote');
     await tester.ensureVisible(shareBtn);
     await tester.tap(shareBtn);
     await tester.pumpAndSettle();
     expect(find.text('Quote Export Preview'), findsOneWidget);
+    expect(find.text('Share PDF'), findsOneWidget);
+    expect(find.text('Preview / Print PDF'), findsOneWidget);
     await tester.tap(find.text('Copy Text'));
     await tester.pumpAndSettle();
 
@@ -601,5 +606,35 @@ void main() {
     expect(find.text('0 SKUs'), findsOneWidget);
     expect(find.text('Saved Quotes (2)'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
+  });
+
+  test('QuotePdfGenerator builds valid PDF document with discount and GST breakdown', () async {
+    final tiles = LocalSeedTileCatalogRepository.seedTiles;
+    final items = [
+      InquiryItem(tile: tiles[0], boxes: 4),
+      InquiryItem(tile: tiles[1], boxes: 2),
+    ];
+
+    expect(
+      QuotePdfGenerator.buildFileName('QT-2026-041'),
+      'JKtiles_QT-2026-041.pdf',
+    );
+
+    final bytes = await QuotePdfGenerator.generate(
+      quoteCode: 'QT-2026-041',
+      items: items,
+      isDealer: true,
+      contactName: 'Aarav Mehta',
+      phone: '9876543210',
+      site: 'Mercury Residency',
+      notes: 'Ground floor unloading',
+      discountPercent: 5,
+      gstPercent: 18,
+      statusLabel: 'Estimate',
+      loadBundledAssets: false,
+    );
+
+    expect(bytes.length, greaterThan(500));
+    expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
   });
 }
