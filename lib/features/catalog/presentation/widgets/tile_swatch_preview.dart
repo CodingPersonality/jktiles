@@ -14,11 +14,13 @@ class TileSwatchPreview extends StatelessWidget {
     required this.tile,
     this.height = 140,
     this.borderRadius = AppConstants.radiusDefault,
+    this.showBadges = true,
   });
 
   final TileProduct tile;
   final double height;
   final double borderRadius;
+  final bool showBadges;
 
   @override
   Widget build(BuildContext context) {
@@ -56,61 +58,63 @@ class TileSwatchPreview extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(
-              top: AppConstants.gutterSm,
-              left: AppConstants.gutterSm,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: AppConstants.gutterXs,
-                ),
-                decoration: ShapeDecoration(
-                  color: pillBg,
-                  shape: StadiumBorder(
-                    side: BorderSide(color: colorScheme.outlineVariant),
+            if (showBadges) ...[
+              Positioned(
+                top: AppConstants.gutterSm,
+                left: AppConstants.gutterSm,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: AppConstants.gutterXs,
                   ),
-                ),
-                child: Text(
-                  tile.finish.label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurface,
+                  decoration: ShapeDecoration(
+                    color: pillBg,
+                    shape: StadiumBorder(
+                      side: BorderSide(color: colorScheme.outlineVariant),
+                    ),
                   ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: AppConstants.gutterSm,
-              right: AppConstants.gutterSm,
-              child: TerraStatusPill(
-                label: tile.inStock ? 'In Stock' : 'Made to Order',
-                tone: tile.inStock
-                    ? TerraPillTone.success
-                    : TerraPillTone.warning,
-              ),
-            ),
-            Positioned(
-              bottom: AppConstants.gutterSm,
-              left: AppConstants.gutterSm,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.gutterSm,
-                  vertical: AppConstants.gutterXs,
-                ),
-                decoration: ShapeDecoration(
-                  color: pillBg,
-                  shape: StadiumBorder(
-                    side: BorderSide(color: colorScheme.outlineVariant),
-                  ),
-                ),
-                child: Text(
-                  TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm),
-                  style: TerraTypography.monoSm(
-                    context,
-                    color: colorScheme.onSurface,
+                  child: Text(
+                    tile.finish.label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ),
-            ),
+              Positioned(
+                top: AppConstants.gutterSm,
+                right: AppConstants.gutterSm,
+                child: TerraStatusPill(
+                  label: tile.inStock ? 'In Stock' : 'Made to Order',
+                  tone: tile.inStock
+                      ? TerraPillTone.success
+                      : TerraPillTone.warning,
+                ),
+              ),
+              Positioned(
+                bottom: AppConstants.gutterSm,
+                left: AppConstants.gutterSm,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.gutterSm,
+                    vertical: AppConstants.gutterXs,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: pillBg,
+                    shape: StadiumBorder(
+                      side: BorderSide(color: colorScheme.outlineVariant),
+                    ),
+                  ),
+                  child: Text(
+                    TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm),
+                    style: TerraTypography.monoSm(
+                      context,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

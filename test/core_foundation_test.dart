@@ -12,6 +12,7 @@ import 'package:jktiles/core/utils/terra_format.dart';
 import 'package:jktiles/features/auth/domain/app_user.dart';
 import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
+import 'package:jktiles/features/calculator/presentation/calculator_providers.dart';
 import 'package:jktiles/features/catalog/data/tile_catalog_repository.dart';
 import 'package:jktiles/features/catalog/domain/tile_product.dart';
 import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
@@ -190,7 +191,7 @@ void main() {
 
     // 16 * 20 = 320 sq.ft, +10% = 352 sq.ft, 15.5 sq.ft/box => ceil(22.71) = 23 boxes
     expect(find.text('23'), findsOneWidget);
-    expect(find.text('320.00 sq.ft'), findsWidgets);
+    expect(find.text('320.00 sq.ft'), findsOneWidget);
   });
 
   testWidgets('Compare tiles flow adds tiles and opens CompareScreen', (
@@ -337,51 +338,48 @@ void main() {
     expect(find.text('Dark Atelier Appearance'), findsOneWidget);
   });
 
-  test('TileCalculatorService.calculateMultiRoom aggregates rooms and clamps deductions', () {
-    final result = TileCalculatorService.calculateMultiRoom(
-      rooms: const [
-        CalculatorRoom(
-          id: 'r1',
-          name: 'Living Room',
-          length: 14,
-          width: 12,
-          deductSqFt: 0,
-        ),
-        CalculatorRoom(
-          id: 'r2',
-          name: 'Master Bath',
-          length: 10,
-          width: 8,
-          deductSqFt: 14,
-        ),
-        CalculatorRoom(
-          id: 'r3',
-          name: 'Over-deducted Niche',
-          length: 2,
-          width: 2,
-          deductSqFt: 50,
-        ),
-      ],
+  test('CalculatorController combines multiple rooms, deductions, and companion materials', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(calculatorControllerProvider.notifier);
+    // Default room is 12 x 10 = 120 sq.ft
+    expect(container.read(calculatorControllerProvider).totalNetAreaSqFt, 120.0);
+
+    // Add 2nd room: 10 x 10 = 100 - 20 deduction = 80 sq.ft -> total 200 sq.ft
+    notifier.addRoom(
+      name: 'Kitchen',
+      roomType: 'Kitchen Tiles',
+      spaceType: SpaceSurfaceType.wall,
+      useDimensions: true,
       unit: AreaUnit.feet,
-      coverageSqFtPerBox: 15.5,
-      tilesPerBox: 4,
-      wastagePercent: 10,
-      pricePerSqFt: 68,
+      length: 10,
+      width: 10,
+      directArea: 100,
+      deduction: 20,
     );
 
-    // 168 + (80 - 14) + max(0, 4 - 50) = 234.00 sq.ft
-    expect(result.netAreaSqFt, 234.0);
-    // 234 * 1.10 = 257.40 => ceil(257.40 / 15.5) = 17 boxes
-    expect(result.boxesNeeded, 17);
-    expect(result.totalTilesNeeded, 68);
-    expect(result.actualCoveredSqFt, closeTo(263.5, 0.01));
-    expect(result.estimatedPrice, closeTo(17918.0, 0.01));
-    expect(result.adhesiveBags, greaterThan(0));
-    expect(result.groutKg, greaterThan(0));
-    expect(result.spacerPacks, greaterThan(0));
+    final calc = container.read(calculatorControllerProvider);
+    expect(calc.rooms.length, 2);
+    expect(calc.totalNetAreaSqFt, closeTo(200.0, 0.01));
+
+    // +10% wastage = 220 sq.ft / 15.5 = ceil(14.19) = 15 boxes -> 232.5 sq.ft supplied
+    final result = container.read(calculatorResultProvider);
+    expect(result.boxesNeeded, 15);
+    expect(result.actualCoveredSqFt, closeTo(232.5, 0.01));
+
+    final companions = container.read(companionMaterialsProvider);
+    expect(companions.adhesiveBags, 6);
+    expect(companions.groutKg, 5);
+    expect(companions.spacerPacks, 3);
+
+    // Removing room returns cleanly to 120 sq.ft and never deletes the last room
+    notifier.removeRoom(calc.rooms.last.id);
+    notifier.removeRoom(calc.rooms.first.id);
+    expect(container.read(calculatorControllerProvider).rooms.length, 1);
   });
 
-  testWidgets('Multi-Room Calculator adds spaces, toggles wastage, and adapts on 390px and 900px viewports', (
+  testWidgets('Calculator Pro multi-room flow & Add Room dialog work at 390px mobile width', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -398,6 +396,7 @@ void main() {
     await tester.tap(find.text('Calculator'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Selected Material'), findsOneWidget);
     expect(find.text('Project Spaces (1)'), findsOneWidget);
 
     final addRoomBtn = find.text('Add Room');
@@ -405,16 +404,15 @@ void main() {
     await tester.tap(addRoomBtn);
     await tester.pumpAndSettle();
 
+    expect(find.text('Room Type'), findsOneWidget);
+    await tester.tap(find.text('Wall'));
+    await tester.pumpAndSettle();
+
+    // Confirm inside dialog
+    await tester.tap(find.widgetWithText(FilledButton, 'Add Room'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Project Spaces (2)'), findsOneWidget);
-
-    final wastage20 = find.text('20%');
-    await tester.ensureVisible(wastage20);
-    await tester.tap(wastage20);
-    await tester.pumpAndSettle();
-
-    // Verify tablet 900px two-pane layout renders cleanly without overflow
-    tester.view.physicalSize = const Size(900, 720);
-    await tester.pumpAndSettle();
-    expect(find.text('Estimated Requirement'), findsOneWidget);
+    expect(find.text('2 ROOMS'), findsOneWidget);
   });
 }

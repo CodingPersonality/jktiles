@@ -10,17 +10,21 @@ class CalculatorState {
   const CalculatorState({
     this.selectedTile,
     this.presetIndex = 0,
+    this.useDimensions = true,
     this.unit = AreaUnit.feet,
     this.wastagePercent = 10.0,
     this.rooms = const [
       CalculatorRoom(
         id: 'room-1',
         name: 'Living Room',
-        surfaceType: RoomSurfaceType.floor,
+        roomType: 'Living Room Tiles',
+        spaceType: SpaceSurfaceType.floor,
+        useDimensions: true,
+        unit: AreaUnit.feet,
         length: 12.0,
         width: 10.0,
         directArea: 120.0,
-        deductSqFt: 0.0,
+        deduction: 0.0,
       ),
     ],
     this.nextRoomSeq = 2,
@@ -28,24 +32,24 @@ class CalculatorState {
 
   final TileProduct? selectedTile;
   final int presetIndex;
+  final bool useDimensions;
   final AreaUnit unit;
   final double wastagePercent;
   final List<CalculatorRoom> rooms;
   final int nextRoomSeq;
 
-  CalculatorRoom get primaryRoom => rooms.isNotEmpty
-      ? rooms.first
-      : const CalculatorRoom(id: 'room-1', name: 'Living Room');
+  double get totalNetAreaSqFt =>
+      rooms.fold<double>(0.0, (sum, room) => sum + room.netAreaSqFt);
 
-  bool get useDimensions => primaryRoom.useDimensions;
-  double get length => primaryRoom.length;
-  double get width => primaryRoom.width;
-  double get directArea => primaryRoom.directArea;
+  double get totalNetAreaSqM =>
+      rooms.fold<double>(0.0, (sum, room) => sum + room.netAreaSqM);
 
-  double get effectiveRawArea => rooms.fold<double>(
-        0.0,
-        (sum, room) => sum + room.effectiveRawArea(),
-      );
+  double get length => rooms.isNotEmpty ? rooms.first.length : 0.0;
+  double get width => rooms.isNotEmpty ? rooms.first.width : 0.0;
+  double get directArea => rooms.isNotEmpty ? rooms.first.directArea : 0.0;
+
+  double get effectiveRawArea =>
+      rooms.fold<double>(0.0, (sum, room) => sum + room.netRawArea);
 
   TilePresetSize get activePreset =>
       TilePresetSize.defaults[presetIndex.clamp(
@@ -57,6 +61,7 @@ class CalculatorState {
     TileProduct? selectedTile,
     bool clearSelectedTile = false,
     int? presetIndex,
+    bool? useDimensions,
     AreaUnit? unit,
     double? wastagePercent,
     List<CalculatorRoom>? rooms,
@@ -66,6 +71,7 @@ class CalculatorState {
       selectedTile:
           clearSelectedTile ? null : (selectedTile ?? this.selectedTile),
       presetIndex: presetIndex ?? this.presetIndex,
+      useDimensions: useDimensions ?? this.useDimensions,
       unit: unit ?? this.unit,
       wastagePercent: wastagePercent ?? this.wastagePercent,
       rooms: rooms ?? this.rooms,
@@ -93,28 +99,105 @@ class CalculatorController extends Notifier<CalculatorState> {
     state = state.copyWith(presetIndex: index, clearSelectedTile: true);
   }
 
+  void setUseDimensions(bool useDimensions) {
+    if (state.useDimensions == useDimensions) return;
+    final updatedRooms = [
+      for (final room in state.rooms) room.withMode(useDimensions),
+    ];
+    state = state.copyWith(
+      useDimensions: useDimensions,
+      rooms: updatedRooms,
+    );
+  }
+
   void setUnit(AreaUnit unit) {
-    state = state.copyWith(unit: unit);
+    if (state.unit == unit) return;
+    final updatedRooms = [
+      for (final room in state.rooms) room.withUnit(unit),
+    ];
+    state = state.copyWith(
+      unit: unit,
+      rooms: updatedRooms,
+    );
+  }
+
+  void setLength(double value) {
+    if (state.rooms.isEmpty) return;
+    updateRoomValues(state.rooms.first.id, length: value);
+  }
+
+  void setWidth(double value) {
+    if (state.rooms.isEmpty) return;
+    updateRoomValues(state.rooms.first.id, width: value);
+  }
+
+  void setDirectArea(double value) {
+    if (state.rooms.isEmpty) return;
+    updateRoomValues(state.rooms.first.id, directArea: value);
   }
 
   void setWastage(double percent) {
     state = state.copyWith(wastagePercent: percent);
   }
 
-  void addRoom() {
-    final seq = state.nextRoomSeq;
-    final newRoom = CalculatorRoom(
-      id: 'room-$seq',
-      name: 'Space $seq',
-      surfaceType: RoomSurfaceType.floor,
-      useDimensions: true,
-      length: 10.0,
-      width: 10.0,
-      directArea: 100.0,
-      deductSqFt: 0.0,
-    );
+  void applyRoomPreset({
+    required double lengthFt,
+    required double widthFt,
+    String? name,
+  }) {
+    final targetId =
+        state.rooms.isNotEmpty ? state.rooms.first.id : 'room-1';
+    final updatedRooms = [
+      for (final room in state.rooms)
+        if (room.id == targetId)
+          room.copyWith(
+            name: name ?? room.name,
+            useDimensions: true,
+            unit: AreaUnit.feet,
+            length: lengthFt,
+            width: widthFt,
+            directArea: lengthFt * widthFt,
+            deduction: 0.0,
+          )
+        else
+          room.withUnit(AreaUnit.feet).withMode(true),
+    ];
     state = state.copyWith(
-      rooms: [...state.rooms, newRoom],
+      useDimensions: true,
+      unit: AreaUnit.feet,
+      rooms: updatedRooms,
+    );
+  }
+
+  void addRoom({
+    required String name,
+    required String roomType,
+    required SpaceSurfaceType spaceType,
+    required bool useDimensions,
+    required AreaUnit unit,
+    required double length,
+    required double width,
+    required double directArea,
+    required double deduction,
+  }) {
+    final seq = state.nextRoomSeq;
+    final nextRoom = CalculatorRoom(
+      id: 'room-$seq',
+      name: name.trim().isEmpty ? 'Room $seq' : name.trim(),
+      roomType: roomType,
+      spaceType: spaceType,
+      useDimensions: useDimensions,
+      unit: unit,
+      length: length,
+      width: width,
+      directArea: directArea,
+      deduction: deduction,
+    );
+
+    // Align newly added room into the active unit if user prefers consistent view,
+    // or keep the exact inputs in the room's unit (all calculations convert cleanly).
+    state = state.copyWith(
+      rooms: [...state.rooms, nextRoom],
       nextRoomSeq: seq + 1,
     );
   }
@@ -126,74 +209,30 @@ class CalculatorController extends Notifier<CalculatorState> {
     );
   }
 
-  void updateRoom(
+  void updateRoomValues(
     String roomId, {
     String? name,
-    RoomSurfaceType? surfaceType,
-    bool? useDimensions,
+    SpaceSurfaceType? spaceType,
     double? length,
     double? width,
     double? directArea,
-    double? deductSqFt,
+    double? deduction,
   }) {
-    state = state.copyWith(
-      rooms: [
-        for (final room in state.rooms)
-          if (room.id == roomId)
-            room.copyWith(
-              name: name,
-              surfaceType: surfaceType,
-              useDimensions: useDimensions,
-              length: length,
-              width: width,
-              directArea: directArea,
-              deductSqFt: deductSqFt,
-            )
-          else
-            room,
-      ],
-    );
-  }
-
-  void cycleRoomSurfaceType(String roomId) {
-    for (final room in state.rooms) {
-      if (room.id == roomId) {
-        updateRoom(roomId, surfaceType: room.surfaceType.next);
-        break;
-      }
-    }
-  }
-
-  // Backward-compatible helpers updating the first room cleanly
-  void setUseDimensions(bool useDimensions) {
-    updateRoom(state.primaryRoom.id, useDimensions: useDimensions);
-  }
-
-  void setLength(double value) {
-    updateRoom(state.primaryRoom.id, length: value);
-  }
-
-  void setWidth(double value) {
-    updateRoom(state.primaryRoom.id, width: value);
-  }
-
-  void setDirectArea(double value) {
-    updateRoom(state.primaryRoom.id, directArea: value);
-  }
-
-  void applyRoomPreset({
-    required double lengthFt,
-    required double widthFt,
-    String? targetRoomId,
-  }) {
-    final id = targetRoomId ?? state.primaryRoom.id;
-    state = state.copyWith(unit: AreaUnit.feet);
-    updateRoom(
-      id,
-      useDimensions: true,
-      length: lengthFt,
-      width: widthFt,
-    );
+    final updatedRooms = [
+      for (final room in state.rooms)
+        if (room.id == roomId)
+          room.copyWith(
+            name: name,
+            spaceType: spaceType,
+            length: length,
+            width: width,
+            directArea: directArea,
+            deduction: deduction,
+          )
+        else
+          room,
+    ];
+    state = state.copyWith(rooms: updatedRooms);
   }
 }
 
@@ -201,12 +240,12 @@ final calculatorResultProvider = Provider<TileCalculationResult>((ref) {
   final calc = ref.watch(calculatorControllerProvider);
   final user = ref.watch(authControllerProvider);
   final isDealer = user?.isDealer ?? false;
+  final netAreaSqFt = calc.totalNetAreaSqFt;
 
   final tile = calc.selectedTile;
   if (tile != null) {
-    return TileCalculatorService.calculateMultiRoom(
-      rooms: calc.rooms,
-      unit: calc.unit,
+    return TileCalculatorService.calculateForSqFtArea(
+      netAreaSqFt: netAreaSqFt,
       coverageSqFtPerBox: tile.coverageSqFtPerBox,
       tilesPerBox: tile.tilesPerBox,
       wastagePercent: calc.wastagePercent,
@@ -215,11 +254,17 @@ final calculatorResultProvider = Provider<TileCalculationResult>((ref) {
   }
 
   final preset = calc.activePreset;
-  return TileCalculatorService.calculateMultiRoom(
-    rooms: calc.rooms,
-    unit: calc.unit,
+  return TileCalculatorService.calculateForSqFtArea(
+    netAreaSqFt: netAreaSqFt,
     coverageSqFtPerBox: preset.coverageSqFtPerBox,
     tilesPerBox: preset.tilesPerBox,
     wastagePercent: calc.wastagePercent,
+  );
+});
+
+final companionMaterialsProvider = Provider<CompanionMaterialsEstimate>((ref) {
+  final result = ref.watch(calculatorResultProvider);
+  return TileCalculatorService.estimateCompanionMaterials(
+    result.actualCoveredSqFt,
   );
 });

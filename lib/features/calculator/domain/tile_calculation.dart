@@ -7,8 +7,8 @@ import '../../catalog/domain/tile_product.dart';
 
 /// Measurement unit used by the user when entering room dimensions.
 enum AreaUnit {
-  feet('Feet / sq.ft', 'ft', 'sq.ft'),
-  meters('Meters / sq.m', 'm', 'sq.m');
+  feet('ft / sq.ft', 'ft', 'sq.ft'),
+  meters('m / sq.m', 'm', 'sq.m');
 
   const AreaUnit(this.label, this.lengthSuffix, this.areaSuffix);
   final String label;
@@ -16,86 +16,159 @@ enum AreaUnit {
   final String areaSuffix;
 }
 
-/// Installation surface classification for a space in a multi-room project.
-enum RoomSurfaceType {
+/// Surface scope for an individual room space.
+enum SpaceSurfaceType {
   floor('Floor'),
-  wallAndFloor('Wall + Floor'),
-  wall('Wall');
+  wall('Wall'),
+  floorAndWall('Floor + Wall');
 
-  const RoomSurfaceType(this.label);
+  const SpaceSurfaceType(this.label);
   final String label;
-
-  RoomSurfaceType get next => switch (this) {
-        RoomSurfaceType.floor => RoomSurfaceType.wallAndFloor,
-        RoomSurfaceType.wallAndFloor => RoomSurfaceType.wall,
-        RoomSurfaceType.wall => RoomSurfaceType.floor,
-      };
 }
 
-/// Represents a single room or project space with optional area deductions
-/// (doors, windows, cabinets, pillars).
+/// Standard room types with display labels matching showroom estimation sheets.
+class CalculatorRoomTypeCatalog {
+  const CalculatorRoomTypeCatalog._();
+
+  static const List<String> types = [
+    'None',
+    'Bathroom Tiles',
+    'Kitchen Tiles',
+    'Living Room Tiles',
+    'Outdoor Tiles',
+    'Parking Tiles',
+    'Balcony Tiles',
+    'Bedroom Tiles',
+    'Stair Tiles',
+    'Elevation Tiles',
+    'Dining Room Tiles',
+    'Drawing Room Tiles',
+    'Garden Tiles',
+    'Hall Tiles',
+    'Pathway Tiles',
+    'Paving Tiles',
+    'Pooja Room Tiles',
+    'Terrace Tiles',
+    'Porch Tiles',
+    'Swimming Pool Tiles',
+  ];
+}
+
+/// Individual project space (with dimensions or total area and area deductions).
 @immutable
 class CalculatorRoom {
   const CalculatorRoom({
     required this.id,
     required this.name,
-    this.surfaceType = RoomSurfaceType.floor,
+    this.roomType = 'Living Room Tiles',
+    this.spaceType = SpaceSurfaceType.floor,
     this.useDimensions = true,
+    this.unit = AreaUnit.feet,
     this.length = 12.0,
     this.width = 10.0,
     this.directArea = 120.0,
-    this.deductSqFt = 0.0,
+    this.deduction = 0.0,
   });
 
   final String id;
   final String name;
-  final RoomSurfaceType surfaceType;
+  final String roomType;
+  final SpaceSurfaceType spaceType;
   final bool useDimensions;
+  final AreaUnit unit;
   final double length;
   final double width;
   final double directArea;
-  final double deductSqFt;
+  final double deduction;
 
-  double effectiveRawArea() {
-    final safeLen = length.isFinite && length > 0 ? length : 0.0;
-    final safeWid = width.isFinite && width > 0 ? width : 0.0;
-    final safeDirect = directArea.isFinite && directArea > 0 ? directArea : 0.0;
-    return useDimensions ? (safeLen * safeWid) : safeDirect;
-  }
+  double get grossRawArea =>
+      useDimensions ? math.max(0.0, length * width) : math.max(0.0, directArea);
 
-  /// Gross room area converted to square feet.
-  double grossAreaSqFt(AreaUnit unit) {
-    final raw = effectiveRawArea();
-    return unit == AreaUnit.feet ? raw : raw * AppConstants.sqMetersToSqFeet;
-  }
+  double get netRawArea =>
+      math.max(0.0, grossRawArea - math.max(0.0, deduction));
 
-  /// Net tileable area in square feet after subtracting clamped deductions.
-  double netAreaSqFt(AreaUnit unit) {
-    final gross = grossAreaSqFt(unit);
-    final safeDeduct = deductSqFt.isFinite && deductSqFt > 0 ? deductSqFt : 0.0;
-    return math.max(0.0, gross - safeDeduct);
-  }
+  double get netAreaSqFt => unit == AreaUnit.feet
+      ? netRawArea
+      : netRawArea * AppConstants.sqMetersToSqFeet;
+
+  double get netAreaSqM => netAreaSqFt / AppConstants.sqMetersToSqFeet;
 
   CalculatorRoom copyWith({
+    String? id,
     String? name,
-    RoomSurfaceType? surfaceType,
+    String? roomType,
+    SpaceSurfaceType? spaceType,
     bool? useDimensions,
+    AreaUnit? unit,
     double? length,
     double? width,
     double? directArea,
-    double? deductSqFt,
+    double? deduction,
   }) {
     return CalculatorRoom(
-      id: id,
+      id: id ?? this.id,
       name: name ?? this.name,
-      surfaceType: surfaceType ?? this.surfaceType,
+      roomType: roomType ?? this.roomType,
+      spaceType: spaceType ?? this.spaceType,
       useDimensions: useDimensions ?? this.useDimensions,
+      unit: unit ?? this.unit,
       length: length ?? this.length,
       width: width ?? this.width,
       directArea: directArea ?? this.directArea,
-      deductSqFt: deductSqFt ?? this.deductSqFt,
+      deduction: deduction ?? this.deduction,
     );
   }
+
+  /// Switches cleanly between L × W and direct area while preserving net totals.
+  CalculatorRoom withMode(bool nextUseDimensions) {
+    if (nextUseDimensions == useDimensions) return this;
+    if (!nextUseDimensions) {
+      final roundedGross = double.parse((length * width).toStringAsFixed(2));
+      return copyWith(useDimensions: false, directArea: roundedGross);
+    }
+    return copyWith(useDimensions: true);
+  }
+
+  /// Converts room dimensions and deductions cleanly when toggling ft ↔ m.
+  CalculatorRoom withUnit(AreaUnit nextUnit) {
+    if (nextUnit == unit) return this;
+    const ftToMeters = 0.3048;
+    final toMetric = nextUnit == AreaUnit.meters;
+    final lenFactor = toMetric ? ftToMeters : (1.0 / ftToMeters);
+    final areaFactor = toMetric
+        ? (1.0 / AppConstants.sqMetersToSqFeet)
+        : AppConstants.sqMetersToSqFeet;
+
+    double round2(double value) => double.parse(value.toStringAsFixed(2));
+
+    return copyWith(
+      unit: nextUnit,
+      length: round2(length * lenFactor),
+      width: round2(width * lenFactor),
+      directArea: round2(directArea * areaFactor),
+      deduction: round2(deduction * areaFactor),
+    );
+  }
+}
+
+/// Companion installation material quantities derived from supplied tile coverage.
+@immutable
+class CompanionMaterialsEstimate {
+  const CompanionMaterialsEstimate({
+    required this.adhesiveBags,
+    required this.groutKg,
+    required this.spacerPacks,
+  });
+
+  final int adhesiveBags;
+  final int groutKg;
+  final int spacerPacks;
+
+  static const empty = CompanionMaterialsEstimate(
+    adhesiveBags: 0,
+    groutKg: 0,
+    spacerPacks: 0,
+  );
 }
 
 /// Standard tile pack preset when calculating without picking a catalog item.
@@ -103,50 +176,32 @@ class CalculatorRoom {
 class TilePresetSize {
   const TilePresetSize({
     required this.label,
-    required this.shortLabel,
-    required this.widthMm,
-    required this.heightMm,
     required this.tilesPerBox,
     required this.coverageSqFtPerBox,
   });
 
   final String label;
-  final String shortLabel;
-  final int widthMm;
-  final int heightMm;
   final int tilesPerBox;
   final double coverageSqFtPerBox;
 
   static const List<TilePresetSize> defaults = [
     TilePresetSize(
       label: '600 × 1200 mm (2 pcs/box)',
-      shortLabel: '600 × 1200',
-      widthMm: 600,
-      heightMm: 1200,
       tilesPerBox: 2,
       coverageSqFtPerBox: 15.5,
     ),
     TilePresetSize(
       label: '600 × 600 mm (4 pcs/box)',
-      shortLabel: '600 × 600',
-      widthMm: 600,
-      heightMm: 600,
       tilesPerBox: 4,
       coverageSqFtPerBox: 15.5,
     ),
     TilePresetSize(
       label: '800 × 1600 mm (2 pcs/box)',
-      shortLabel: '800 × 1600',
-      widthMm: 800,
-      heightMm: 1600,
       tilesPerBox: 2,
       coverageSqFtPerBox: 27.55,
     ),
     TilePresetSize(
       label: '300 × 600 mm (6 pcs/box)',
-      shortLabel: '300 × 600',
-      widthMm: 300,
-      heightMm: 600,
       tilesPerBox: 6,
       coverageSqFtPerBox: 11.62,
     ),
@@ -162,9 +217,6 @@ class TileCalculationResult {
     required this.totalTilesNeeded,
     required this.actualCoveredSqFt,
     required this.estimatedPrice,
-    this.adhesiveBags = 0,
-    this.groutKg = 0,
-    this.spacerPacks = 0,
   });
 
   final double netAreaSqFt;
@@ -173,9 +225,10 @@ class TileCalculationResult {
   final int totalTilesNeeded;
   final double actualCoveredSqFt;
   final double? estimatedPrice;
-  final int adhesiveBags;
-  final int groutKg;
-  final int spacerPacks;
+
+  double get netAreaSqM => netAreaSqFt / AppConstants.sqMetersToSqFeet;
+  double get areaWithWastageSqM =>
+      areaWithWastageSqFt / AppConstants.sqMetersToSqFeet;
 
   static const empty = TileCalculationResult(
     netAreaSqFt: 0,
@@ -187,9 +240,38 @@ class TileCalculationResult {
   );
 }
 
-/// Pure Dart calculation engine for estimating tile boxes, cost, and setting materials.
+/// Pure Dart calculation engine for estimating tile boxes, costs, and companion materials.
 class TileCalculatorService {
   const TileCalculatorService._();
+
+  static TileCalculationResult calculateForSqFtArea({
+    required double netAreaSqFt,
+    required double coverageSqFtPerBox,
+    required int tilesPerBox,
+    required double wastagePercent,
+    double? pricePerSqFt,
+  }) {
+    if (netAreaSqFt <= 0 || coverageSqFtPerBox <= 0 || tilesPerBox <= 0) {
+      return TileCalculationResult.empty;
+    }
+
+    final safeWastage = math.max(0.0, wastagePercent);
+    final areaWithWastage = netAreaSqFt * (1.0 + safeWastage / 100.0);
+    final boxesNeeded = (areaWithWastage / coverageSqFtPerBox).ceil();
+    final totalTiles = boxesNeeded * tilesPerBox;
+    final actualCoveredSqFt = boxesNeeded * coverageSqFtPerBox;
+    final estimatedPrice =
+        pricePerSqFt != null ? actualCoveredSqFt * pricePerSqFt : null;
+
+    return TileCalculationResult(
+      netAreaSqFt: netAreaSqFt,
+      areaWithWastageSqFt: areaWithWastage,
+      boxesNeeded: boxesNeeded,
+      totalTilesNeeded: totalTiles,
+      actualCoveredSqFt: actualCoveredSqFt,
+      estimatedPrice: estimatedPrice,
+    );
+  }
 
   static TileCalculationResult calculate({
     required double rawArea,
@@ -203,32 +285,16 @@ class TileCalculatorService {
       return TileCalculationResult.empty;
     }
 
-    final safeWastage = math.max(0.0, wastagePercent);
     final netAreaSqFt = unit == AreaUnit.feet
         ? rawArea
         : rawArea * AppConstants.sqMetersToSqFeet;
 
-    final areaWithWastage = netAreaSqFt * (1.0 + safeWastage / 100.0);
-    final boxesNeeded = (areaWithWastage / coverageSqFtPerBox).ceil();
-    final totalTiles = boxesNeeded * tilesPerBox;
-    final actualCoveredSqFt = boxesNeeded * coverageSqFtPerBox;
-    final estimatedPrice =
-        pricePerSqFt != null ? actualCoveredSqFt * pricePerSqFt : null;
-
-    final adhesiveBags = boxesNeeded > 0 ? math.max(1, (actualCoveredSqFt / 45).ceil()) : 0;
-    final groutKg = boxesNeeded > 0 ? math.max(1, (actualCoveredSqFt / 55).ceil()) : 0;
-    final spacerPacks = boxesNeeded > 0 ? math.max(1, (actualCoveredSqFt / 90).ceil()) : 0;
-
-    return TileCalculationResult(
+    return calculateForSqFtArea(
       netAreaSqFt: netAreaSqFt,
-      areaWithWastageSqFt: areaWithWastage,
-      boxesNeeded: boxesNeeded,
-      totalTilesNeeded: totalTiles,
-      actualCoveredSqFt: actualCoveredSqFt,
-      estimatedPrice: estimatedPrice,
-      adhesiveBags: adhesiveBags,
-      groutKg: groutKg,
-      spacerPacks: spacerPacks,
+      coverageSqFtPerBox: coverageSqFtPerBox,
+      tilesPerBox: tilesPerBox,
+      wastagePercent: wastagePercent,
+      pricePerSqFt: pricePerSqFt,
     );
   }
 
@@ -249,26 +315,14 @@ class TileCalculatorService {
     );
   }
 
-  /// Calculates combined tile requirement across multiple rooms & deductions.
-  static TileCalculationResult calculateMultiRoom({
-    required List<CalculatorRoom> rooms,
-    required AreaUnit unit,
-    required double coverageSqFtPerBox,
-    required int tilesPerBox,
-    required double wastagePercent,
-    double? pricePerSqFt,
-  }) {
-    final totalNetSqFt = rooms.fold<double>(
-      0.0,
-      (sum, room) => sum + room.netAreaSqFt(unit),
-    );
-    return calculate(
-      rawArea: totalNetSqFt,
-      unit: AreaUnit.feet,
-      coverageSqFtPerBox: coverageSqFtPerBox,
-      tilesPerBox: tilesPerBox,
-      wastagePercent: wastagePercent,
-      pricePerSqFt: pricePerSqFt,
+  static CompanionMaterialsEstimate estimateCompanionMaterials(
+    double suppliedSqFt,
+  ) {
+    if (suppliedSqFt <= 0) return CompanionMaterialsEstimate.empty;
+    return CompanionMaterialsEstimate(
+      adhesiveBags: math.max(1, (suppliedSqFt / 45.0).ceil()),
+      groutKg: math.max(1, (suppliedSqFt / 55.0).ceil()),
+      spacerPacks: math.max(1, (suppliedSqFt / 90.0).ceil()),
     );
   }
 }
