@@ -30,14 +30,14 @@ void main() {
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Deep Charcoal & Warm Gold active'), findsOneWidget);
+    expect(find.text('Warm Ivory & Bronze active'), findsOneWidget);
 
     final themeSwitch = find.byType(Switch);
     await tester.ensureVisible(themeSwitch);
     await tester.tap(themeSwitch);
     await tester.pumpAndSettle();
 
-    expect(find.text('Warm Ivory & Bronze active'), findsOneWidget);
+    expect(find.text('Deep Charcoal & Warm Gold active'), findsOneWidget);
   });
 
   testWidgets('ErrorView displays message and invokes retry callback', (

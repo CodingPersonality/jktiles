@@ -21,7 +21,7 @@
 
 - **Current phase:** All Core Milestones Complete — Live Firebase (`jktiles-app-2026`), Physical Android Verified (`SM M526B`), and iOS Compilation Verified on macOS GitHub Actions CI
 - **Current blocking priority (P0):** _None — GitHub CI run `#47703913667` passed all 3 jobs (`Analyze & Test`, `Android Debug APK`, `iOS Build Check (No Codesign)`)._
-- **Last session summary:** Verified iOS deployment target (`15.0`) compatibility with Firebase plugins, linked GitHub remote `https://github.com/CodingPersonality/jktiles`, pushed `main`, and confirmed GitHub Actions run `#47703913667` succeeded across `Analyze & Test`, `Android Debug APK`, and macOS `iOS Build Check (No Codesign)`. Updated `PROJECT_MASTER.md` and pushed to GitHub.
+- **Last session summary:** Switched the app's default appearance to light mode (`ThemeMode.light` — Warm Ivory & Bronze) in `theme_provider.dart`, aligned `AppTheme.light()` (`navigationBarTheme`, `chipTheme`, `filledButtonTheme`, and `inputDecorationTheme` borders), updated the theme toggle test in `test/core_foundation_test.dart`, verified `flutter analyze` (0 issues) and `flutter test` (14/14 passing), built `app-release.apk` (52.4 MB), and pushed to GitHub.
 - **Safe to assume:** Live Firebase Auth (`3` test users), Cloud Firestore (`tiles`, `dealer_prices`, `users`, `favorites`, `inquiries`), Security Rules, and R8-verified Android release APK are all live and working.
 
 ---
@@ -205,6 +205,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 | Admin tests (`14/14`), release APK (`52.4 MB`) & phone launch verified | `flutter analyze` (0 issues), `flutter test` (`14/14` passed), `flutter build apk --release` (`78.2s`), launched on `SM M526B` (`PID 31888`, 0 errors) |
 | 2026-12-07 | Owner Admin account activated in Firestore | Ran `tool/grant_admin.cjs` for `coding3412@gmail.com` (`uid: qAm0IBYe8dbRqhnj514GXiTJNYU2`) |
 | 2026-12-07 | Pushed to GitHub & verified Android + macOS iOS Cloud CI | Remote `https://github.com/CodingPersonality/jktiles`; CI run `#47703913667` passed (`Analyze & Test`, `Android Debug APK`, `iOS Build Check (No Codesign)`) |
+| 2026-12-07 | Switched default appearance to Light Mode (`Warm Ivory & Bronze`) | Updated `theme_provider.dart`, aligned `AppTheme.light()`, updated widget test; 14/14 tests & release APK build passed |
 
 ## 2. In Progress 🔄
 
@@ -253,6 +254,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 | Set `kotlin.incremental=false` in `android/gradle.properties` | Prevents Windows NTFS file-locking failures (`Could not close incremental caches ... .tab`) during Flutter Android plugin compilation | Gemini (Phase 2B session) |
 | 2026-12-07 | Tune Gradle JVM memory in `android/gradle.properties` to `-Xmx2560m -XX:MaxMetaspaceSize=768m` and `org.gradle.workers.max=2` | Flutter's default `-Xmx8G` crashed with `OutOfMemoryError` during R8 `--release` shrinking on Owner's 8 GB RAM Windows laptop | Gemini (Compare & Release session) |
 | 2026-12-07 | Authorize Admin Catalog Editor via server-provisioned `admins/{uid}` collection rather than `users/{uid}.role` | Prevents any user from registering or escalating themselves to Admin from the client app; `admins/{uid}` is read-only to owner and non-writable by all clients | Gemini + `firestore-rules-author` |
+| 2026-12-07 | Set app default theme mode to `ThemeMode.light` (Warm Ivory & Bronze) while retaining the Dark Mode switch | Owner requested light mode as default; matched `AppTheme.light()` navigation bar, chip, input, and button styling without `TextStyle` overrides to keep light/dark transitions assertion-free | Owner + Gemini |
 
 ## 6. Detailed Change Log
 
@@ -273,6 +275,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-07 02:35 IST | Gemini (Admin Catalog Editor session) | Added `AppUser.isAdmin` (`admins/{uid}` lookup in `FirebaseAuthRepository`), `saveTile`/`deleteTile` in `TileCatalogRepository` & `FirestoreTileCatalogRepository`, `AdminCatalogScreen`, `AdminTileFormScreen`, `/admin-catalog` & `/admin-catalog/edit` routes, Admin entry buttons in `CatalogScreen` & `AccountScreen`, and `tool/grant_admin.cjs`. Delegated `firestore.rules` update (`isAdmin()`, `admins/{userId}`, validated admin writes on `tiles` & `dealer_prices`) to `firestore-rules-author` and deployed to `jktiles-app-2026`. Added Admin widget test (`14/14` tests passing, `0` analyze issues). Built release APK (`52.4 MB`, `78.2s`) and launched on `SM M526B` (`PID 31888`, 0 errors). Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 02:44 IST | Gemini (Admin grant session) | Ran `tool/grant_admin.cjs` for `coding3412@gmail.com` (`uid: qAm0IBYe8dbRqhnj514GXiTJNYU2`), creating `admins/qAm0IBYe8dbRqhnj514GXiTJNYU2` in Cloud Firestore `jktiles-app-2026`. Updated `PROJECT_MASTER.md` and committed to Git. |
 | 2026-12-07 03:07 IST | Gemini (GitHub & iOS CI session) | Verified `IPHONEOS_DEPLOYMENT_TARGET = 15.0` matches Firebase iOS podspecs (`firebase_core`, `firebase_auth`, `cloud_firestore`). Added `origin` remote (`https://github.com/CodingPersonality/jktiles.git`), pushed `main`, and verified GitHub Actions run `#47703913667` passed all jobs (`Analyze & Test`, `Android Debug APK`, and macOS `iOS Build Check (No Codesign)`). Updated `PROJECT_MASTER.md` and pushed to GitHub. |
+| 2026-12-07 17:45 IST | Gemini (Default Light Mode session) | Changed `ThemeModeNotifier.build()` in `lib/core/theme/theme_provider.dart` to `ThemeMode.light` (Warm Ivory & Bronze). Added matching `enabledBorder`/`focusedBorder`, `chipTheme`, `navigationBarTheme`, and `filledButtonTheme` to `AppTheme.light()` in `lib/core/theme/app_theme.dart` without partial `TextStyle` overrides. Updated `test/core_foundation_test.dart` so the theme toggle test asserts light mode on launch and dark mode after toggling. Verified `flutter analyze` (0 issues), `flutter test` (14/14 passing), and `flutter build apk --release` (`app-release.apk`, 52.4 MB). Updated `PROJECT_MASTER.md` and pushed to GitHub. |
 
 ## 7. Core Requirements Reminder (do not lose these)
 
