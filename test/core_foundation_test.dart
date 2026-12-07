@@ -491,4 +491,92 @@ void main() {
     expect(find.text('TOTAL BOXES'), findsOneWidget);
     expect(find.text('Share Spec'), findsOneWidget);
   });
+
+  testWidgets('Inquiry Quote Pro supports client toggle, Add Tile picker, stepper, and submission on 390px mobile', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Inquiry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Quote & Inquiry List'), findsOneWidget);
+    expect(find.text('0 SKUs'), findsOneWidget);
+    expect(find.text('Customer Details'), findsOneWidget);
+    expect(find.text('Line Items (0)'), findsOneWidget);
+    expect(find.text('Your inquiry list is empty'), findsOneWidget);
+
+    // Fill customer details and collapse to summary view
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Customer / Dealer Name'),
+      'Aarav Mehta',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Phone / WhatsApp'),
+      '9876543210',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Site / Project'),
+      'Mercury Residency',
+    );
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aarav Mehta'), findsOneWidget);
+    expect(find.text('9876543210'), findsOneWidget);
+    expect(find.text('Site: Mercury Residency'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
+
+    // Add a tile from catalog picker sheet directly on Inquiry page
+    await tester.tap(find.widgetWithText(FilledButton, 'Add Tile').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Add Tile to Quote'), findsOneWidget);
+
+    await tester.tap(find.text('Calacatta Aurelia Gold').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 SKU'), findsOneWidget);
+    expect(find.text('Line Items (1)'), findsOneWidget);
+    expect(find.text('Your inquiry list is empty'), findsNothing);
+    expect(find.text('TOTAL BOXES'), findsOneWidget);
+    expect(find.text('Export Quote'), findsOneWidget);
+    expect(find.text('Submit Inquiry'), findsOneWidget);
+
+    // Increment box quantity with stepper
+    await tester.tap(find.byTooltip('Increase boxes'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 boxes'), findsOneWidget);
+    expect(find.text('2 Boxes'), findsOneWidget);
+
+    // Open Export Quote modal
+    final exportBtn = find.text('Export Quote');
+    await tester.ensureVisible(exportBtn);
+    await tester.tap(exportBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Quote Export Preview'), findsOneWidget);
+    expect(find.text('Copy CSV'), findsOneWidget);
+    expect(find.text('Copy Text'), findsOneWidget);
+    await tester.tap(find.text('Copy Text'));
+    await tester.pumpAndSettle();
+
+    // Submit inquiry into preview history
+    final submitBtn = find.text('Submit Inquiry');
+    await tester.ensureVisible(submitBtn);
+    await tester.tap(submitBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 SKUs'), findsOneWidget);
+    expect(find.text('Recent Inquiries (Preview Session)'), findsOneWidget);
+    expect(find.text('Aarav Mehta • 2 boxes'), findsOneWidget);
+  });
 }
