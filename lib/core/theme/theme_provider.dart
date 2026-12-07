@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Controls the active [ThemeMode]; defaults to light Warm Ivory & Bronze.
+/// Controls the active [ThemeMode]; defaults to Terra Atelier light mode.
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
 );

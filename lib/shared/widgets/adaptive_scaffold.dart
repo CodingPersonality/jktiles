@@ -29,7 +29,7 @@ class AdaptiveScaffold extends StatelessWidget {
         child: SingleChildScrollView(
           child: ResponsiveContainer(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: AppConstants.spaceLg),
+              padding: const EdgeInsets.only(bottom: AppConstants.gutterXl),
               child: body,
             ),
           ),

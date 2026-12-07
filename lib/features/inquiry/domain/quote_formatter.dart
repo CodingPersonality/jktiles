@@ -1,6 +1,8 @@
+import '../../../core/utils/terra_format.dart';
 import 'inquiry_item.dart';
 
-/// Pure Dart formatters for sharing quotes as text or dealer CSV spreadsheets.
+/// Pure Dart formatters for sharing quotes as text or dealer CSV spreadsheets
+/// following the Terra Atelier precision numbering standard.
 class QuoteFormatter {
   const QuoteFormatter._();
 
@@ -25,13 +27,14 @@ class QuoteFormatter {
       final rate = item.tile.priceForRole(isDealer: isDealer);
       final subtotal = item.estimatedCost(isDealer: isDealer);
       buffer.writeln(
-        '- ${item.tile.name} (${item.tile.sku}, ${item.tile.sizeLabel}): '
-        '${item.boxes} boxes (${item.totalSqFt.toStringAsFixed(1)} sq.ft @ '
-        '₹${rate.toStringAsFixed(0)}/sq.ft) = ₹${subtotal.toStringAsFixed(0)}',
+        '- ${item.tile.name} (${item.tile.sku}, '
+        '${TerraFormat.dimensionsMm(item.tile.widthMm, item.tile.heightMm)}): '
+        '${item.boxes} boxes (${TerraFormat.sqFt(item.totalSqFt)} @ '
+        '${TerraFormat.inr(rate)}/sq.ft) = ${TerraFormat.inr(subtotal)}',
       );
     }
     buffer.writeln('---');
-    buffer.writeln('Estimated Total: ₹${total.toStringAsFixed(0)}');
+    buffer.writeln('Estimated Total: ${TerraFormat.inr(total)}');
     if (notes.trim().isNotEmpty) {
       buffer.writeln('Notes: ${notes.trim()}');
     }
@@ -53,7 +56,9 @@ class QuoteFormatter {
         [
           _csvEscape(item.tile.sku),
           _csvEscape(item.tile.name),
-          _csvEscape(item.tile.sizeLabel),
+          _csvEscape(
+            TerraFormat.dimensionsMm(item.tile.widthMm, item.tile.heightMm),
+          ),
           _csvEscape(item.tile.finish.label),
           item.boxes,
           item.tile.coverageSqFtPerBox.toStringAsFixed(2),

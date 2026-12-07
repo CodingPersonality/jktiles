@@ -4,13 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
+import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
 
-/// Admin screen to add, edit, toggle stock, or remove JKtiles SKUs.
+/// Admin screen to add, edit, toggle stock, or remove JK Tiles & Ceramics SKUs.
 class AdminCatalogScreen extends ConsumerStatefulWidget {
   const AdminCatalogScreen({super.key});
 
@@ -108,7 +111,7 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('Admin Catalog Editor')),
         body: ErrorView(
-          title: 'Admin access required',
+          title: 'Admin Access Required',
           message:
               'Sign in with an authorized JKtiles Admin account to add or edit catalog items.',
           onRetry: () => context.go(AppConstants.accountRoute),
@@ -150,14 +153,14 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                       : null,
                 ),
               ),
-              const SizedBox(height: AppConstants.spaceMd),
+              const SizedBox(height: AppConstants.gutterLg),
               Expanded(
                 child: tilesAsync.when(
                   loading: () => const Center(
                     child: CircularProgressIndicator.adaptive(),
                   ),
                   error: (err, _) => ErrorView(
-                    title: 'Failed to load catalog',
+                    title: 'Failed to Load Catalog',
                     message: err.toString(),
                     onRetry: () => ref.invalidate(catalogTilesProvider),
                     retryLabel: 'Retry',
@@ -186,50 +189,72 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                       padding: const EdgeInsets.only(bottom: 88),
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppConstants.spaceSm),
+                          const SizedBox(height: AppConstants.gutterSm),
                       itemBuilder: (context, index) {
                         final tile = filtered[index];
-                        return Card(
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: Color(tile.primaryColorHex),
-                              child: Icon(
-                                Icons.grid_on_rounded,
-                                size: 18,
-                                color: Color(tile.veinColorHex),
+                        return TerraCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppConstants.gutterLg,
+                            vertical: AppConstants.gutterMd,
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: Color(tile.primaryColorHex),
+                                child: Icon(
+                                  Icons.grid_on_rounded,
+                                  size: 18,
+                                  color: Color(tile.veinColorHex),
+                                ),
                               ),
-                            ),
-                            title: Text(
-                              tile.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              '${tile.sku} • MRP ₹${tile.customerPricePerSqFt.toStringAsFixed(0)} / '
-                              'Dealer ₹${tile.dealerPricePerSqFt.toStringAsFixed(0)}',
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Switch.adaptive(
-                                  value: tile.inStock,
-                                  onChanged: (v) => _toggleStock(tile, v),
+                              const SizedBox(width: AppConstants.gutterMd),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tile.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: AppConstants.gutterXs,
+                                      runSpacing: AppConstants.gutterXs,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        TerraMonoBadge(text: tile.sku),
+                                        Text(
+                                          'MRP ${TerraFormat.inr(tile.customerPricePerSqFt)} • Dealer ${TerraFormat.inr(tile.dealerPricePerSqFt)}',
+                                          style: TerraTypography.tabular(
+                                            theme.textTheme.bodySmall,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                                IconButton(
-                                  tooltip: 'Edit tile',
-                                  icon: const Icon(Icons.edit_outlined),
-                                  onPressed: () => context.push(
-                                    AppConstants.adminTileFormRoute,
-                                    extra: tile,
-                                  ),
+                              ),
+                              Switch.adaptive(
+                                value: tile.inStock,
+                                onChanged: (v) => _toggleStock(tile, v),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit tile',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => context.push(
+                                  AppConstants.adminTileFormRoute,
+                                  extra: tile,
                                 ),
-                                IconButton(
-                                  tooltip: 'Delete tile',
-                                  icon: const Icon(Icons.delete_outline_rounded),
-                                  onPressed: () => _confirmDelete(tile),
-                                ),
-                              ],
-                            ),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete tile',
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                onPressed: () => _confirmDelete(tile),
+                              ),
+                            ],
                           ),
                         );
                       },

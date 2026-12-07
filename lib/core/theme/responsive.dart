@@ -5,7 +5,8 @@ import '../constants/app_constants.dart';
 /// Screen size classifications derived from [MediaQuery] / [BoxConstraints].
 enum ScreenSizeClass { compact, medium, expanded }
 
-/// Responsive layout helpers to avoid hardcoded device pixel assumptions.
+/// Responsive layout helpers to avoid hardcoded device pixel assumptions
+/// on a 390px mobile-first fluid grid.
 class Responsive {
   const Responsive._();
 
@@ -27,18 +28,18 @@ class Responsive {
   static EdgeInsets pagePaddingForWidth(double width) {
     final sizeClass = sizeClassForWidth(width);
     return switch (sizeClass) {
-      ScreenSizeClass.compact => const EdgeInsets.all(AppConstants.spaceMd),
-      ScreenSizeClass.medium => const EdgeInsets.all(AppConstants.spaceLg),
+      ScreenSizeClass.compact => const EdgeInsets.all(AppConstants.pageMargin),
+      ScreenSizeClass.medium => const EdgeInsets.all(AppConstants.gutterXl),
       ScreenSizeClass.expanded => const EdgeInsets.symmetric(
         horizontal: AppConstants.spaceXl,
-        vertical: AppConstants.spaceLg,
+        vertical: AppConstants.gutterXl,
       ),
     };
   }
 }
 
 /// Centers content cleanly on wider screens (tablets/landscape) while keeping
-/// compact phones edge-to-edge within [SafeArea].
+/// compact phones edge-to-edge within [SafeArea] using 16px horizontal margins.
 class ResponsiveContainer extends StatelessWidget {
   const ResponsiveContainer({
     super.key,

@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
+import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
+import '../../../shared/widgets/terra_components.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
@@ -115,7 +117,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
       sku: sku,
       category: _category,
       rooms: _rooms.isEmpty ? const [TileRoom.livingRoom] : _rooms.toList(),
-      sizeLabel: '${widthMm}x$heightMm mm',
+      sizeLabel: TerraFormat.dimensionsMm(widthMm, heightMm),
       widthMm: widthMm,
       heightMm: heightMm,
       tilesPerBox: int.tryParse(_tilesPerBoxController.text.trim()) ?? 2,
@@ -178,29 +180,32 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TileSwatchPreview(tile: previewTile, height: 140),
-            const SizedBox(height: AppConstants.spaceMd),
-            Wrap(
-              spacing: AppConstants.spaceSm,
-              runSpacing: AppConstants.spaceSm,
-              children: [
-                for (final preset in _swatchPresets)
-                  ChoiceChip(
-                    avatar: CircleAvatar(
-                      backgroundColor: Color(preset.primaryHex),
+            const SizedBox(height: AppConstants.gutterLg),
+            TerraCard(
+              tone: TerraCardTone.container,
+              child: Wrap(
+                spacing: AppConstants.gutterSm,
+                runSpacing: AppConstants.gutterSm,
+                children: [
+                  for (final preset in _swatchPresets)
+                    ChoiceChip(
+                      avatar: CircleAvatar(
+                        backgroundColor: Color(preset.primaryHex),
+                      ),
+                      label: Text(preset.name),
+                      selected: _colorName == preset.name,
+                      onSelected: (_) {
+                        setState(() {
+                          _colorName = preset.name;
+                          _primaryHex = preset.primaryHex;
+                          _veinHex = preset.veinHex;
+                        });
+                      },
                     ),
-                    label: Text(preset.name),
-                    selected: _colorName == preset.name,
-                    onSelected: (_) {
-                      setState(() {
-                        _colorName = preset.name;
-                        _primaryHex = preset.primaryHex;
-                        _veinHex = preset.veinHex;
-                      });
-                    },
-                  ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: AppConstants.spaceMd),
+            const SizedBox(height: AppConstants.gutterLg),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Tile Name'),

@@ -6,6 +6,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
+import '../../../shared/widgets/terra_components.dart';
 import '../domain/app_user.dart';
 import 'auth_providers.dart';
 
@@ -97,6 +98,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final user = ref.watch(authControllerProvider);
     final isDark = theme.brightness == Brightness.dark;
     final firebaseConnected = isFirebaseAvailable;
@@ -113,13 +115,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
+          TerraCard(
+            tone: TerraCardTone.container,
+            padding: EdgeInsets.zero,
             child: ListTile(
               leading: Icon(
                 firebaseConnected
                     ? Icons.cloud_done_rounded
                     : Icons.cloud_off_rounded,
-                color: theme.colorScheme.primary,
+                color: colorScheme.primary,
               ),
               title: Text(
                 firebaseConnected
@@ -131,250 +135,252 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     ? 'Synced with jktiles-app-2026 (Auth & Cloud Firestore).'
                     : 'Running with local catalog & session auth.',
               ),
+              trailing: TerraStatusPill(
+                label: firebaseConnected ? 'Live' : 'Offline',
+                tone: firebaseConnected
+                    ? TerraPillTone.success
+                    : TerraPillTone.warning,
+              ),
             ),
           ),
-          const SizedBox(height: AppConstants.spaceMd),
+          const SizedBox(height: AppConstants.gutterLg),
           if (user != null) ...[
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: theme.colorScheme.primary),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spaceLg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 26,
-                          backgroundColor: theme.colorScheme.primary,
-                          foregroundColor: theme.colorScheme.onPrimary,
-                          child: Icon(
-                            user.isDealer
-                                ? Icons.storefront_rounded
-                                : Icons.person_rounded,
-                          ),
+            TerraCard(
+              tone: TerraCardTone.secondary,
+              padding: const EdgeInsets.all(AppConstants.gutterXl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: colorScheme.primary,
+                        foregroundColor: colorScheme.onPrimary,
+                        child: Icon(
+                          user.isDealer
+                              ? Icons.storefront_rounded
+                              : Icons.person_rounded,
                         ),
-                        const SizedBox(width: AppConstants.spaceMd),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                user.name,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                user.email.isEmpty
-                                    ? 'Guest Session'
-                                    : user.email,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    Wrap(
-                      spacing: AppConstants.spaceSm,
-                      runSpacing: AppConstants.spaceSm,
-                      children: [
-                        Chip(
-                          avatar: const Icon(
-                            Icons.verified_user_outlined,
-                            size: 16,
-                          ),
-                          label: Text(user.role.label),
-                        ),
-                        if (user.isAdmin)
-                          const Chip(
-                            avatar: Icon(Icons.admin_panel_settings_outlined, size: 16),
-                            label: Text('Admin'),
-                          ),
-                        if (user.companyName != null &&
-                            user.companyName!.isNotEmpty)
-                          Chip(label: Text(user.companyName!)),
-                      ],
-                    ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    Text(
-                      user.isDealer
-                          ? 'Dealer trade pricing is active across the Catalog, Calculator, and Inquiry screens.'
-                          : 'Customer MRP pricing is active across the Catalog, Calculator, and Inquiry screens.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    Row(
-                      children: [
-                        if (!firebaseConnected) ...[
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                ref
-                                    .read(authControllerProvider.notifier)
-                                    .enterPreviewRole(
-                                      user.isDealer
-                                          ? UserRole.customer
-                                          : UserRole.dealer,
-                                    );
-                              },
-                              child: Text(
-                                user.isDealer
-                                    ? 'Switch to Customer'
-                                    : 'Switch to Dealer',
+                      ),
+                      const SizedBox(width: AppConstants.gutterLg),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user.name,
+                              style: theme.textTheme.headlineMedium,
+                            ),
+                            Text(
+                              user.email.isEmpty
+                                  ? 'Guest Session'
+                                  : user.email,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: AppConstants.spaceSm),
-                        ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  Wrap(
+                    spacing: AppConstants.gutterSm,
+                    runSpacing: AppConstants.gutterSm,
+                    children: [
+                      TerraStatusPill(
+                        label: user.role.label,
+                        tone: user.isDealer
+                            ? TerraPillTone.tertiary
+                            : TerraPillTone.neutral,
+                        icon: Icons.verified_user_outlined,
+                      ),
+                      if (user.isAdmin)
+                        const TerraStatusPill(
+                          label: 'Admin',
+                          tone: TerraPillTone.success,
+                          icon: Icons.admin_panel_settings_outlined,
+                        ),
+                      if (user.companyName != null &&
+                          user.companyName!.isNotEmpty)
+                        TerraStatusPill(
+                          label: user.companyName!,
+                          tone: TerraPillTone.neutral,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  Text(
+                    user.isDealer
+                        ? 'Dealer trade pricing is active across the Catalog, Calculator, and Inquiry screens.'
+                        : 'Customer MRP pricing is active across the Catalog, Calculator, and Inquiry screens.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  Row(
+                    children: [
+                      if (!firebaseConnected) ...[
                         Expanded(
-                          child: FilledButton(
-                            onPressed: _isSubmitting
-                                ? null
-                                : () => _runAuthAction(
-                                      () => ref
-                                          .read(authControllerProvider.notifier)
-                                          .signOut(),
-                                    ),
-                            child: const Text('Sign Out'),
+                          child: OutlinedButton(
+                            onPressed: () {
+                              ref
+                                  .read(authControllerProvider.notifier)
+                                  .enterPreviewRole(
+                                    user.isDealer
+                                        ? UserRole.customer
+                                        : UserRole.dealer,
+                                  );
+                            },
+                            child: Text(
+                              user.isDealer
+                                  ? 'Switch to Customer'
+                                  : 'Switch to Dealer',
+                            ),
                           ),
                         ),
+                        const SizedBox(width: AppConstants.gutterSm),
                       ],
-                    ),
-                  ],
-                ),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => _runAuthAction(
+                                    () => ref
+                                        .read(authControllerProvider.notifier)
+                                        .signOut(),
+                                  ),
+                          child: const Text('Sign Out'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ] else ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spaceLg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(value: false, label: Text('Sign In')),
-                        ButtonSegment(value: true, label: Text('Register')),
-                      ],
-                      selected: {_isRegister},
-                      onSelectionChanged: (sel) =>
-                          setState(() => _isRegister = sel.first),
-                    ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    Text(
-                      'Account Type',
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: AppConstants.spaceSm),
-                    SegmentedButton<UserRole>(
-                      segments: [
-                        for (final role in UserRole.values)
-                          ButtonSegment(value: role, label: Text(role.label)),
-                      ],
-                      selected: {_selectedRole},
-                      onSelectionChanged: (sel) =>
-                          setState(() => _selectedRole = sel.first),
-                    ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    if (_isRegister) ...[
-                      TextField(
-                        controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Full Name',
-                        ),
-                      ),
-                      const SizedBox(height: AppConstants.spaceSm),
+            TerraCard(
+              padding: const EdgeInsets.all(AppConstants.gutterXl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Sign In')),
+                      ButtonSegment(value: true, label: Text('Register')),
                     ],
-                    if (_selectedRole == UserRole.dealer) ...[
-                      TextField(
-                        controller: _companyController,
-                        decoration: const InputDecoration(
-                          labelText: 'Firm / Showroom Name',
-                        ),
-                      ),
-                      const SizedBox(height: AppConstants.spaceSm),
+                    selected: {_isRegister},
+                    onSelectionChanged: (sel) =>
+                        setState(() => _isRegister = sel.first),
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  Text(
+                    'Account Type',
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: AppConstants.gutterSm),
+                  SegmentedButton<UserRole>(
+                    segments: [
+                      for (final role in UserRole.values)
+                        ButtonSegment(value: role, label: Text(role.label)),
                     ],
+                    selected: {_selectedRole},
+                    onSelectionChanged: (sel) =>
+                        setState(() => _selectedRole = sel.first),
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  if (_isRegister) ...[
                     TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                    ),
-                    const SizedBox(height: AppConstants.spaceSm),
-                    TextField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Password'),
-                    ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    FilledButton(
-                      onPressed: _isSubmitting ? null : _submitAuth,
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator.adaptive(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Text(_isRegister ? 'Create Account' : 'Sign In'),
-                    ),
-                    const SizedBox(height: AppConstants.spaceSm),
-                    const Divider(),
-                    const SizedBox(height: AppConstants.spaceSm),
-                    if (firebaseConnected)
-                      OutlinedButton.icon(
-                        onPressed: _isSubmitting
-                            ? null
-                            : () => _runAuthAction(
-                                  () => ref
-                                      .read(authControllerProvider.notifier)
-                                      .signInAsGuest(),
-                                ),
-                        icon: const Icon(Icons.person_outline_rounded),
-                        label: const Text('Continue as Guest Customer'),
-                      )
-                    else
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => ref
-                                  .read(authControllerProvider.notifier)
-                                  .enterPreviewRole(UserRole.customer),
-                              child: const Text('Guest Customer'),
-                            ),
-                          ),
-                          const SizedBox(width: AppConstants.spaceSm),
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => ref
-                                  .read(authControllerProvider.notifier)
-                                  .enterPreviewRole(UserRole.dealer),
-                              child: const Text('Dealer Preview'),
-                            ),
-                          ),
-                        ],
+                      controller: _nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Full Name',
                       ),
+                    ),
+                    const SizedBox(height: AppConstants.gutterSm),
                   ],
-                ),
+                  if (_selectedRole == UserRole.dealer) ...[
+                    TextField(
+                      controller: _companyController,
+                      decoration: const InputDecoration(
+                        labelText: 'Firm / Showroom Name',
+                      ),
+                    ),
+                    const SizedBox(height: AppConstants.gutterSm),
+                  ],
+                  TextField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                  ),
+                  const SizedBox(height: AppConstants.gutterSm),
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Password'),
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  FilledButton(
+                    onPressed: _isSubmitting ? null : _submitAuth,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator.adaptive(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(_isRegister ? 'Create Account' : 'Sign In'),
+                  ),
+                  const SizedBox(height: AppConstants.gutterMd),
+                  const Divider(),
+                  const SizedBox(height: AppConstants.gutterMd),
+                  if (firebaseConnected)
+                    OutlinedButton.icon(
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => _runAuthAction(
+                                () => ref
+                                    .read(authControllerProvider.notifier)
+                                    .signInAsGuest(),
+                              ),
+                      icon: const Icon(Icons.person_outline_rounded),
+                      label: const Text('Continue as Guest Customer'),
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => ref
+                                .read(authControllerProvider.notifier)
+                                .enterPreviewRole(UserRole.customer),
+                            child: const Text('Guest Customer'),
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.gutterSm),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => ref
+                                .read(authControllerProvider.notifier)
+                                .enterPreviewRole(UserRole.dealer),
+                            child: const Text('Dealer Preview'),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
               ),
             ),
           ],
-          const SizedBox(height: AppConstants.spaceMd),
+          const SizedBox(height: AppConstants.gutterLg),
           if (user?.isAdmin ?? false) ...[
-            Card(
+            TerraCard(
+              padding: EdgeInsets.zero,
               child: ListTile(
                 leading: Icon(
                   Icons.edit_note_rounded,
-                  color: theme.colorScheme.primary,
+                  color: colorScheme.primary,
                 ),
                 title: const Text('Admin Catalog Editor'),
                 subtitle: const Text('Add, edit, or toggle stock on live tiles'),
@@ -382,17 +388,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 onTap: () => context.push(AppConstants.adminCatalogRoute),
               ),
             ),
-            const SizedBox(height: AppConstants.spaceMd),
+            const SizedBox(height: AppConstants.gutterLg),
           ],
-          Card(
+          TerraCard(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 SwitchListTile.adaptive(
-                  title: const Text('Luxury Dark Appearance'),
+                  title: const Text('Dark Atelier Appearance'),
                   subtitle: Text(
                     isDark
-                        ? 'Deep Charcoal & Warm Gold active'
-                        : 'Warm Ivory & Bronze active',
+                        ? 'Deep Espresso & Almond active'
+                        : 'Warm Stone & Umber active',
                   ),
                   value: isDark,
                   onChanged: (enabled) {

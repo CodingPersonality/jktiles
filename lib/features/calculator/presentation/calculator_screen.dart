@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
+import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../catalog/domain/tile_product.dart';
 import '../../catalog/presentation/catalog_providers.dart';
@@ -12,7 +15,8 @@ import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_calculation.dart';
 import 'calculator_providers.dart';
 
-/// Tile Area & Box Calculator screen supporting feet/meters and wastage %.
+/// Tile Area & Box Calculator screen supporting feet/meters, wastage %,
+/// and Terra Atelier tonal result panels with `tabular-nums` figures.
 class CalculatorScreen extends ConsumerStatefulWidget {
   const CalculatorScreen({super.key});
 
@@ -56,7 +60,7 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: ListView.separated(
-          padding: const EdgeInsets.all(AppConstants.spaceMd),
+          padding: const EdgeInsets.all(AppConstants.gutterLg),
           itemCount: tiles.length,
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, index) {
@@ -72,7 +76,8 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
               ),
               title: Text(tile.name),
               subtitle: Text(
-                '${tile.sizeLabel} • ${tile.coverageSqFtPerBox} sq.ft/box',
+                '${TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm)} • '
+                '${TerraFormat.sqFt(tile.coverageSqFtPerBox)}/box',
               ),
               onTap: () => Navigator.of(context).pop(tile),
             );
@@ -89,6 +94,7 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final calc = ref.watch(calculatorControllerProvider);
     final result = ref.watch(calculatorResultProvider);
     final isDealer = ref.watch(authControllerProvider)?.isDealer ?? false;
@@ -99,347 +105,353 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spaceMd),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          calc.selectedTile != null
-                              ? 'Selected Catalog Tile'
-                              : 'Standard Tile Size',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _pickCatalogTile(context),
-                        icon: const Icon(Icons.grid_view_rounded, size: 18),
-                        label: const Text('Pick Tile'),
-                      ),
-                    ],
-                  ),
-                  if (calc.selectedTile != null) ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        backgroundColor: Color(calc.selectedTile!.primaryColorHex),
-                        child: Icon(
-                          Icons.layers_rounded,
-                          color: Color(calc.selectedTile!.veinColorHex),
-                        ),
-                      ),
-                      title: Text(calc.selectedTile!.name),
-                      subtitle: Text(
-                        '${calc.selectedTile!.sizeLabel} • '
-                        '${calc.selectedTile!.tilesPerBox} tiles/box '
-                        '(${calc.selectedTile!.coverageSqFtPerBox} sq.ft)',
-                      ),
-                      trailing: IconButton(
-                        tooltip: 'Clear tile selection',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => notifier.selectTile(null),
+          TerraCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        calc.selectedTile != null
+                            ? 'Selected Catalog Tile'
+                            : 'Standard Tile Size',
+                        style: theme.textTheme.titleMedium,
                       ),
                     ),
-                  ] else ...[
-                    const SizedBox(height: AppConstants.spaceSm),
-                    DropdownButtonFormField<int>(
-                      initialValue: calc.presetIndex,
-                      decoration: const InputDecoration(
-                        labelText: 'Tile Packing Size',
-                      ),
-                      items: [
-                        for (var i = 0; i < TilePresetSize.defaults.length; i++)
-                          DropdownMenuItem(
-                            value: i,
-                            child: Text(TilePresetSize.defaults[i].label),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) notifier.setPresetIndex(value);
-                      },
+                    TextButton.icon(
+                      onPressed: () => _pickCatalogTile(context),
+                      icon: const Icon(Icons.grid_view_rounded, size: 18),
+                      label: const Text('Pick Tile'),
                     ),
                   ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppConstants.spaceMd),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spaceMd),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Room Area',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                ),
+                if (calc.selectedTile != null) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: Color(calc.selectedTile!.primaryColorHex),
+                      child: Icon(
+                        Icons.layers_rounded,
+                        color: Color(calc.selectedTile!.veinColorHex),
+                      ),
+                    ),
+                    title: Text(calc.selectedTile!.name),
+                    subtitle: Text(
+                      '${TerraFormat.dimensionsMm(calc.selectedTile!.widthMm, calc.selectedTile!.heightMm)} • '
+                      '${calc.selectedTile!.tilesPerBox} tiles/box '
+                      '(${TerraFormat.sqFt(calc.selectedTile!.coverageSqFtPerBox)})',
+                      style: TerraTypography.tabular(theme.textTheme.bodySmall),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Clear tile selection',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => notifier.selectTile(null),
                     ),
                   ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final preset in const [
-                          ('Bathroom 6×8 ft', 6.0, 8.0),
-                          ('Kitchen 10×10 ft', 10.0, 10.0),
-                          ('Bedroom 12×12 ft', 12.0, 12.0),
-                          ('Living 16×20 ft', 16.0, 20.0),
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              right: AppConstants.spaceSm,
-                            ),
-                            child: ActionChip(
-                              label: Text(preset.$1),
-                              onPressed: () =>
-                                  _applyRoomPreset(preset.$2, preset.$3),
-                            ),
-                          ),
-                      ],
+                ] else ...[
+                  const SizedBox(height: AppConstants.gutterSm),
+                  DropdownButtonFormField<int>(
+                    initialValue: calc.presetIndex,
+                    decoration: const InputDecoration(
+                      labelText: 'Tile Packing Size',
                     ),
-                  ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: true,
-                        label: Text('Length × Width'),
-                        icon: Icon(Icons.straighten_rounded),
-                      ),
-                      ButtonSegment(
-                        value: false,
-                        label: Text('Total Area'),
-                        icon: Icon(Icons.square_foot_rounded),
-                      ),
-                    ],
-                    selected: {calc.useDimensions},
-                    onSelectionChanged: (sel) =>
-                        notifier.setUseDimensions(sel.first),
-                  ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                  SegmentedButton<AreaUnit>(
-                    segments: [
-                      for (final u in AreaUnit.values)
-                        ButtonSegment(value: u, label: Text(u.label)),
-                    ],
-                    selected: {calc.unit},
-                    onSelectionChanged: (sel) => notifier.setUnit(sel.first),
-                  ),
-                  const SizedBox(height: AppConstants.spaceMd),
-                  if (calc.useDimensions)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _lengthController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
+                    items: [
+                      for (var i = 0; i < TilePresetSize.defaults.length; i++)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text(
+                            TerraFormat.formatSizeLabel(
+                              TilePresetSize.defaults[i].label,
                             ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*\.?\d*'),
-                              ),
-                            ],
-                            decoration: InputDecoration(
-                              labelText: 'Length (${calc.unit.lengthSuffix})',
-                            ),
-                            onChanged: (v) =>
-                                notifier.setLength(_parsePositive(v)),
                           ),
                         ),
-                        const SizedBox(width: AppConstants.spaceMd),
-                        Expanded(
-                          child: TextField(
-                            controller: _widthController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*\.?\d*'),
-                              ),
-                            ],
-                            decoration: InputDecoration(
-                              labelText: 'Width (${calc.unit.lengthSuffix})',
-                            ),
-                            onChanged: (v) =>
-                                notifier.setWidth(_parsePositive(v)),
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    TextField(
-                      controller: _areaController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.allow(
-                          RegExp(r'^\d*\.?\d*'),
-                        ),
-                      ],
-                      decoration: InputDecoration(
-                        labelText: 'Total Area (${calc.unit.areaSuffix})',
-                      ),
-                      onChanged: (v) =>
-                          notifier.setDirectArea(_parsePositive(v)),
-                    ),
-                  const SizedBox(height: AppConstants.spaceMd),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Wastage Allowance (cutting & spares)',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                      Text(
-                        '${calc.wastagePercent.toStringAsFixed(0)}%',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ],
-                  ),
-                  const SizedBox(height: AppConstants.spaceSm),
-                  Wrap(
-                    spacing: AppConstants.spaceSm,
-                    children: [
-                      for (final pct in [5.0, 10.0, 15.0])
-                        ChoiceChip(
-                          label: Text(
-                            pct == 10.0
-                                ? '10% (Recommended)'
-                                : '${pct.toStringAsFixed(0)}%',
-                          ),
-                          selected: calc.wastagePercent == pct,
-                          onSelected: (_) => notifier.setWastage(pct),
-                        ),
-                    ],
-                  ),
-                  Slider(
-                    min: 0,
-                    max: 25,
-                    divisions: 25,
-                    value: calc.wastagePercent.clamp(0, 25),
-                    onChanged: (v) => notifier.setWastage(v.roundToDouble()),
+                    onChanged: (value) {
+                      if (value != null) notifier.setPresetIndex(value);
+                    },
                   ),
                 ],
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: AppConstants.spaceMd),
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: theme.colorScheme.primary,
-                width: 1.5,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spaceLg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Estimated Requirement',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
+          const SizedBox(height: AppConstants.gutterLg),
+          TerraCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Room Dimensions',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppConstants.gutterSm),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final preset in const [
+                        ('Bathroom 6×8 ft', 6.0, 8.0),
+                        ('Kitchen 10×10 ft', 10.0, 10.0),
+                        ('Bedroom 12×12 ft', 12.0, 12.0),
+                        ('Living 16×20 ft', 16.0, 20.0),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            right: AppConstants.gutterSm,
+                          ),
+                          child: ActionChip(
+                            label: Text(preset.$1),
+                            onPressed: () =>
+                                _applyRoomPreset(preset.$2, preset.$3),
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: AppConstants.spaceMd),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                      value: true,
+                      label: Text('Length × Width'),
+                      icon: Icon(Icons.straighten_rounded),
+                    ),
+                    ButtonSegment(
+                      value: false,
+                      label: Text('Total Area'),
+                      icon: Icon(Icons.square_foot_rounded),
+                    ),
+                  ],
+                  selected: {calc.useDimensions},
+                  onSelectionChanged: (sel) =>
+                      notifier.setUseDimensions(sel.first),
+                ),
+                const SizedBox(height: AppConstants.gutterSm),
+                SegmentedButton<AreaUnit>(
+                  segments: [
+                    for (final u in AreaUnit.values)
+                      ButtonSegment(value: u, label: Text(u.label)),
+                  ],
+                  selected: {calc.unit},
+                  onSelectionChanged: (sel) => notifier.setUnit(sel.first),
+                ),
+                const SizedBox(height: AppConstants.gutterLg),
+                if (calc.useDimensions)
                   Row(
                     children: [
                       Expanded(
+                        child: TextField(
+                          controller: _lengthController,
+                          style: TerraTypography.tabular(
+                            theme.textTheme.bodyLarge,
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*'),
+                            ),
+                          ],
+                          decoration: InputDecoration(
+                            labelText: 'Length (${calc.unit.lengthSuffix})',
+                          ),
+                          onChanged: (v) =>
+                              notifier.setLength(_parsePositive(v)),
+                        ),
+                      ),
+                      const SizedBox(width: AppConstants.gutterMd),
+                      Expanded(
+                        child: TextField(
+                          controller: _widthController,
+                          style: TerraTypography.tabular(
+                            theme.textTheme.bodyLarge,
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*'),
+                            ),
+                          ],
+                          decoration: InputDecoration(
+                            labelText: 'Width (${calc.unit.lengthSuffix})',
+                          ),
+                          onChanged: (v) =>
+                              notifier.setWidth(_parsePositive(v)),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  TextField(
+                    controller: _areaController,
+                    style: TerraTypography.tabular(theme.textTheme.bodyLarge),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'^\d*\.?\d*'),
+                      ),
+                    ],
+                    decoration: InputDecoration(
+                      labelText: 'Total Area (${calc.unit.areaSuffix})',
+                    ),
+                    onChanged: (v) =>
+                        notifier.setDirectArea(_parsePositive(v)),
+                  ),
+                const SizedBox(height: AppConstants.gutterLg),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Wastage allowance (cutting & spares)',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    const SizedBox(width: AppConstants.gutterSm),
+                    TerraMonoBadge(
+                      text: '${calc.wastagePercent.toStringAsFixed(0)}%',
+                      backgroundColor: colorScheme.secondaryContainer,
+                      foregroundColor: colorScheme.onSecondaryContainer,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppConstants.gutterSm),
+                Wrap(
+                  spacing: AppConstants.gutterSm,
+                  runSpacing: AppConstants.gutterSm,
+                  children: [
+                    for (final pct in [5.0, 10.0, 15.0])
+                      ChoiceChip(
+                        label: Text(
+                          pct == 10.0
+                              ? '10% (Recommended)'
+                              : '${pct.toStringAsFixed(0)}%',
+                        ),
+                        selected: calc.wastagePercent == pct,
+                        onSelected: (_) => notifier.setWastage(pct),
+                      ),
+                  ],
+                ),
+                Slider(
+                  min: 0,
+                  max: 25,
+                  divisions: 25,
+                  value: calc.wastagePercent.clamp(0, 25),
+                  onChanged: (v) => notifier.setWastage(v.roundToDouble()),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppConstants.gutterLg),
+          TerraCard(
+            tone: TerraCardTone.container,
+            padding: const EdgeInsets.all(AppConstants.gutterLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Estimated Requirement',
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TerraCard(
+                        tone: TerraCardTone.secondary,
+                        borderColor: colorScheme.primary.withValues(alpha: 0.25),
+                        padding: const EdgeInsets.all(AppConstants.gutterMd),
                         child: _ResultStat(
                           label: 'Boxes Needed',
                           value: '${result.boxesNeeded}',
                           highlight: true,
                         ),
                       ),
-                      Expanded(
+                    ),
+                    const SizedBox(width: AppConstants.gutterMd),
+                    Expanded(
+                      child: TerraCard(
+                        tone: TerraCardTone.lowest,
+                        padding: const EdgeInsets.all(AppConstants.gutterMd),
                         child: _ResultStat(
                           label: 'Total Tiles',
                           value: '${result.totalTilesNeeded}',
                         ),
                       ),
-                    ],
-                  ),
-                  const Divider(height: 24),
-                  _BreakdownRow(
-                    label: 'Net Room Area',
-                    value: '${result.netAreaSqFt.toStringAsFixed(1)} sq.ft',
-                  ),
-                  const SizedBox(height: 6),
-                  _BreakdownRow(
-                    label: 'With ${calc.wastagePercent.toStringAsFixed(0)}% Wastage',
-                    value:
-                        '${result.areaWithWastageSqFt.toStringAsFixed(1)} sq.ft',
-                  ),
-                  const SizedBox(height: 6),
-                  _BreakdownRow(
-                    label: 'Box Coverage Total',
-                    value:
-                        '${result.actualCoveredSqFt.toStringAsFixed(1)} sq.ft',
-                  ),
-                  if (result.estimatedPrice != null) ...[
-                    const SizedBox(height: 6),
-                    _BreakdownRow(
-                      label: isDealer
-                          ? 'Est. Dealer Trade Total'
-                          : 'Est. Material Cost (MRP)',
-                      value: '₹${result.estimatedPrice!.toStringAsFixed(0)}',
-                      emphasize: true,
                     ),
                   ],
-                  const SizedBox(height: AppConstants.spaceMd),
-                  if (calc.selectedTile != null && result.boxesNeeded > 0)
-                    FilledButton.icon(
-                      onPressed: () {
-                        ref.read(inquiryItemsProvider.notifier).addTile(
-                              calc.selectedTile!,
-                              boxes: result.boxesNeeded,
-                            );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Added ${result.boxesNeeded} boxes of '
-                              '${calc.selectedTile!.name} to Inquiry',
-                            ),
-                            action: SnackBarAction(
-                              label: 'View',
-                              onPressed: () =>
-                                  context.go(AppConstants.inquiryRoute),
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.add_shopping_cart_rounded),
-                      label: Text(
-                        'Add ${result.boxesNeeded} Boxes to Inquiry',
-                      ),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      onPressed: () => _pickCatalogTile(context),
-                      icon: const Icon(Icons.grid_view_rounded),
-                      label: const Text(
-                        'Select a Catalog Tile for Cost & Inquiry',
-                      ),
-                    ),
+                ),
+                const SizedBox(height: AppConstants.gutterLg),
+                const Divider(height: 1),
+                const SizedBox(height: AppConstants.gutterMd),
+                _BreakdownRow(
+                  label: 'Net Room Area',
+                  value: TerraFormat.sqFt(result.netAreaSqFt),
+                ),
+                const SizedBox(height: AppConstants.gutterSm),
+                _BreakdownRow(
+                  label:
+                      'With ${calc.wastagePercent.toStringAsFixed(0)}% Wastage',
+                  value: TerraFormat.sqFt(result.areaWithWastageSqFt),
+                ),
+                const SizedBox(height: AppConstants.gutterSm),
+                _BreakdownRow(
+                  label: 'Box Coverage Total',
+                  value: TerraFormat.sqFt(result.actualCoveredSqFt),
+                ),
+                if (result.estimatedPrice != null) ...[
+                  const SizedBox(height: AppConstants.gutterSm),
+                  _BreakdownRow(
+                    label: isDealer
+                        ? 'Est. Dealer Trade Total'
+                        : 'Est. Material Cost (MRP)',
+                    value: TerraFormat.inr(result.estimatedPrice!),
+                    emphasize: true,
+                  ),
                 ],
-              ),
+                const SizedBox(height: AppConstants.gutterLg),
+                if (calc.selectedTile != null && result.boxesNeeded > 0)
+                  FilledButton.icon(
+                    onPressed: () {
+                      ref.read(inquiryItemsProvider.notifier).addTile(
+                            calc.selectedTile!,
+                            boxes: result.boxesNeeded,
+                          );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Added ${result.boxesNeeded} boxes of '
+                            '${calc.selectedTile!.name} to Inquiry',
+                          ),
+                          action: SnackBarAction(
+                            label: 'View',
+                            onPressed: () =>
+                                context.go(AppConstants.inquiryRoute),
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.add_shopping_cart_rounded),
+                    label: Text(
+                      'Add ${result.boxesNeeded} Boxes to Inquiry',
+                    ),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: () => _pickCatalogTile(context),
+                    icon: const Icon(Icons.grid_view_rounded),
+                    label: const Text(
+                      'Select a Catalog Tile for Cost & Inquiry',
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -462,21 +474,27 @@ class _ResultStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: highlight
+                ? colorScheme.onSecondaryContainer
+                : colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppConstants.gutterXs),
         Text(
           value,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: highlight ? theme.colorScheme.primary : null,
+          style: TerraTypography.tabular(
+            theme.textTheme.displayMedium?.copyWith(
+              color: highlight
+                  ? colorScheme.primary
+                  : colorScheme.onSurface,
+            ),
           ),
         ),
       ],
@@ -501,17 +519,24 @@ class _BreakdownRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
+        const SizedBox(width: AppConstants.gutterSm),
         Text(
           value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600,
-            color: emphasize ? theme.colorScheme.primary : null,
+          textAlign: TextAlign.end,
+          style: TerraTypography.tabular(
+            theme.textTheme.titleSmall?.copyWith(
+              color: emphasize
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurface,
+            ),
           ),
         ),
       ],

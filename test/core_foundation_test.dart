@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:jktiles/app.dart';
 import 'package:jktiles/core/errors/app_exception.dart';
 import 'package:jktiles/core/network/network_client.dart';
+import 'package:jktiles/core/theme/app_colors.dart';
+import 'package:jktiles/core/theme/app_theme.dart';
 import 'package:jktiles/core/utils/platform_utils.dart';
+import 'package:jktiles/core/utils/terra_format.dart';
 import 'package:jktiles/features/auth/domain/app_user.dart';
 import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
@@ -17,7 +20,7 @@ import 'package:jktiles/features/inquiry/domain/quote_formatter.dart';
 import 'package:jktiles/shared/widgets/error_view.dart';
 
 void main() {
-  testWidgets('Luxury Dark Appearance toggle switches between dark and light', (
+  testWidgets('Dark Atelier Appearance toggle switches cleanly between light and dark', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -30,14 +33,19 @@ void main() {
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Warm Ivory & Bronze active'), findsOneWidget);
+    expect(find.text('Warm Stone & Umber active'), findsOneWidget);
 
     final themeSwitch = find.byType(Switch);
     await tester.ensureVisible(themeSwitch);
     await tester.tap(themeSwitch);
     await tester.pumpAndSettle();
 
-    expect(find.text('Deep Charcoal & Warm Gold active'), findsOneWidget);
+    expect(find.text('Deep Espresso & Almond active'), findsOneWidget);
+
+    await tester.tap(themeSwitch);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Warm Stone & Umber active'), findsOneWidget);
   });
 
   testWidgets('ErrorView displays message and invokes retry callback', (
@@ -182,7 +190,7 @@ void main() {
 
     // 16 * 20 = 320 sq.ft, +10% = 352 sq.ft, 15.5 sq.ft/box => ceil(22.71) = 23 boxes
     expect(find.text('23'), findsOneWidget);
-    expect(find.text('320.0 sq.ft'), findsOneWidget);
+    expect(find.text('320.00 sq.ft'), findsOneWidget);
   });
 
   testWidgets('Compare tiles flow adds tiles and opens CompareScreen', (
@@ -274,5 +282,58 @@ void main() {
   test('PlatformUtils returns human-readable platform names', () {
     expect(PlatformUtils.platformDisplayName(TargetPlatform.android), 'Android');
     expect(PlatformUtils.platformDisplayName(TargetPlatform.iOS), 'iOS');
+  });
+
+  test('TerraFormat formats Indian INR, 2-decimal sq.ft, and mm dimensions', () {
+    expect(TerraFormat.inr(18295.2), '₹18,295.20');
+    expect(TerraFormat.inr(1234567.89), '₹12,34,567.89');
+    expect(TerraFormat.sqFt(15.5), '15.50 sq.ft');
+    expect(TerraFormat.dimensionsMm(600, 600), '600 × 600 mm');
+    expect(TerraFormat.formatSizeLabel('600x1200 mm'), '600 × 1200 mm');
+  });
+
+  test('Terra Atelier themes provide light/dark tokens and semantic extensions', () {
+    final light = AppTheme.light();
+    final dark = AppTheme.dark();
+
+    expect(light.colorScheme.primary, const Color(0xFF604630));
+    expect(light.scaffoldBackgroundColor, const Color(0xFFF7F3EE));
+    expect(light.extension<TerraSemanticColors>()?.success, const Color(0xFF2E6A44));
+
+    expect(dark.colorScheme.primary, const Color(0xFFE4C0A3));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF161311));
+    expect(dark.extension<TerraSemanticColors>(), isNotNull);
+  });
+
+  testWidgets('390px mobile-first viewport renders Catalog, Detail, Calculator, and Account without overflow', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Showroom Collection'), findsOneWidget);
+
+    await tester.tap(find.text('Calacatta Aurelia Gold'));
+    await tester.pumpAndSettle();
+    expect(find.text('Calculate Boxes'), findsOneWidget);
+
+    final calcBtn = find.text('Calculate Boxes');
+    await tester.ensureVisible(calcBtn);
+    await tester.tap(calcBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Estimated Requirement'), findsOneWidget);
+
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dark Atelier Appearance'), findsOneWidget);
   });
 }

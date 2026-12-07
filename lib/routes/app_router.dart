@@ -16,6 +16,40 @@ import '../features/inquiry/presentation/inquiry_screen.dart';
 import '../shared/widgets/app_shell.dart';
 import '../shared/widgets/error_view.dart';
 
+CustomTransitionPage<void> _terraPage({
+  required BuildContext context,
+  required GoRouterState state,
+  required Widget child,
+}) {
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration:
+        reduceMotion ? Duration.zero : AppMotion.surfaceEnterDuration,
+    reverseTransitionDuration:
+        reduceMotion ? Duration.zero : AppMotion.surfaceExitDuration,
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (reduceMotion) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: AppMotion.surfaceEnterCurve,
+        reverseCurve: AppMotion.surfaceExitCurve,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.025),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 /// Provides the application's [GoRouter] instance via Riverpod.
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -66,35 +100,55 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '${AppConstants.tileDetailRoute}/:id',
         name: 'tileDetail',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final tileId = state.pathParameters['id'] ?? '';
-          return TileDetailScreen(tileId: tileId);
+          return _terraPage(
+            context: context,
+            state: state,
+            child: TileDetailScreen(tileId: tileId),
+          );
         },
       ),
       GoRoute(
         path: AppConstants.compareRoute,
         name: 'compare',
-        builder: (context, state) => const CompareScreen(),
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: const CompareScreen(),
+        ),
       ),
       GoRoute(
         path: AppConstants.adminCatalogRoute,
         name: 'adminCatalog',
-        builder: (context, state) => const AdminCatalogScreen(),
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: const AdminCatalogScreen(),
+        ),
       ),
       GoRoute(
         path: AppConstants.adminTileFormRoute,
         name: 'adminTileForm',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final existingTile = state.extra is TileProduct
               ? state.extra as TileProduct
               : null;
-          return AdminTileFormScreen(existingTile: existingTile);
+          return _terraPage(
+            context: context,
+            state: state,
+            child: AdminTileFormScreen(existingTile: existingTile),
+          );
         },
       ),
       GoRoute(
         path: AppConstants.statusRoute,
         name: 'diagnostics',
-        builder: (context, state) => const StatusScreen(),
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: const StatusScreen(),
+        ),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

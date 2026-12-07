@@ -3,7 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
+import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../calculator/presentation/calculator_providers.dart';
 import '../../inquiry/presentation/inquiry_providers.dart';
@@ -31,38 +34,35 @@ class CompareScreen extends ConsumerWidget {
           ),
       ],
       body: tiles.isEmpty
-          ? Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spaceLg),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.compare_arrows_rounded,
-                      size: 48,
-                      color: theme.colorScheme.primary,
+          ? TerraCard(
+              tone: TerraCardTone.container,
+              padding: const EdgeInsets.all(AppConstants.gutterXl),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.compare_arrows_rounded,
+                    size: 44,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(height: AppConstants.gutterMd),
+                  Text(
+                    'No Tiles Selected to Compare',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppConstants.gutterSm),
+                  Text(
+                    'Tap the compare icon on up to 3 tiles in the Catalog to compare size, finish, coverage, and pricing side by side.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    Text(
-                      'No tiles selected to compare',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spaceSm),
-                    Text(
-                      'Tap the compare icon on up to 3 tiles in the Catalog to compare size, finish, coverage, and pricing side by side.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spaceMd),
-                    FilledButton(
-                      onPressed: () => context.go(AppConstants.catalogRoute),
-                      child: const Text('Browse Catalog'),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: AppConstants.gutterLg),
+                  FilledButton(
+                    onPressed: () => context.go(AppConstants.catalogRoute),
+                    child: const Text('Browse Catalog'),
+                  ),
+                ],
               ),
             )
           : SingleChildScrollView(
@@ -72,8 +72,8 @@ class CompareScreen extends ConsumerWidget {
                 children: [
                   for (final tile in tiles)
                     Container(
-                      width: 240,
-                      margin: const EdgeInsets.only(right: AppConstants.spaceMd),
+                      width: 276,
+                      margin: const EdgeInsets.only(right: AppConstants.gutterLg),
                       child: _CompareTileColumn(
                         tile: tile,
                         isDealer: isDealer,
@@ -101,79 +101,96 @@ class _CompareTileColumn extends ConsumerWidget {
     final rate = tile.priceForRole(isDealer: isDealer);
     final boxPrice = rate * tile.coverageSqFtPerBox;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppConstants.spaceMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    tile.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+    return TerraCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tile.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
                 ),
-                IconButton(
-                  tooltip: 'Remove from compare',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close_rounded, size: 18),
-                  onPressed: () =>
-                      ref.read(compareTilesProvider.notifier).remove(tile.id),
+              ),
+              IconButton(
+                tooltip: 'Remove from compare',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: () =>
+                    ref.read(compareTilesProvider.notifier).remove(tile.id),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          TileSwatchPreview(tile: tile, height: 112),
+          const SizedBox(height: AppConstants.gutterMd),
+          _CompareFact(label: 'SKU', value: tile.sku, isMono: true),
+          _CompareFact(
+            label: 'Dimensions',
+            value: TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm),
+            isMono: true,
+          ),
+          _CompareFact(label: 'Finish', value: tile.finish.label),
+          _CompareFact(label: 'Color', value: tile.colorName),
+          _CompareFact(
+            label: 'Packing',
+            value:
+                '${tile.tilesPerBox} pcs (${TerraFormat.sqFt(tile.coverageSqFtPerBox)})',
+          ),
+          _CompareFact(
+            label: isDealer ? 'Dealer Rate' : 'Customer MRP',
+            value: '${TerraFormat.inr(rate)} /sq.ft',
+            highlight: true,
+          ),
+          _CompareFact(
+            label: 'Box Price',
+            value: '${TerraFormat.inr(boxPrice)} /box',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppConstants.gutterSm,
+              runSpacing: AppConstants.gutterXs,
+              children: [
+                Text(
+                  'Availability',
+                  style: theme.textTheme.bodySmall,
+                ),
+                TerraStatusPill(
+                  label: tile.inStock ? 'In Stock' : 'Made to Order',
+                  tone: tile.inStock
+                      ? TerraPillTone.success
+                      : TerraPillTone.warning,
                 ),
               ],
             ),
-            const SizedBox(height: AppConstants.spaceSm),
-            TileSwatchPreview(tile: tile, height: 110),
-            const SizedBox(height: AppConstants.spaceMd),
-            _CompareFact(label: 'SKU', value: tile.sku),
-            _CompareFact(label: 'Size', value: tile.sizeLabel),
-            _CompareFact(label: 'Finish', value: tile.finish.label),
-            _CompareFact(label: 'Color', value: tile.colorName),
-            _CompareFact(
-              label: 'Packing',
-              value: '${tile.tilesPerBox} pcs (${tile.coverageSqFtPerBox} sq.ft)',
-            ),
-            _CompareFact(
-              label: isDealer ? 'Dealer Rate' : 'Customer MRP',
-              value: '₹${rate.toStringAsFixed(0)} /sq.ft',
-              highlight: true,
-            ),
-            _CompareFact(
-              label: 'Box Price',
-              value: '₹${boxPrice.toStringAsFixed(0)} /box',
-            ),
-            _CompareFact(
-              label: 'Availability',
-              value: tile.inStock ? 'In Stock' : 'Made to Order',
-            ),
-            const SizedBox(height: AppConstants.spaceMd),
-            OutlinedButton(
-              onPressed: () {
-                ref.read(calculatorControllerProvider.notifier).selectTile(tile);
-                context.go(AppConstants.calculatorRoute);
-              },
-              child: const Text('Calculate'),
-            ),
-            const SizedBox(height: AppConstants.spaceSm),
-            FilledButton(
-              onPressed: () {
-                ref.read(inquiryItemsProvider.notifier).addTile(tile);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Added 1 box of ${tile.name} to Inquiry'),
-                  ),
-                );
-              },
-              child: const Text('+ Inquire'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          OutlinedButton(
+            onPressed: () {
+              ref.read(calculatorControllerProvider.notifier).selectTile(tile);
+              context.go(AppConstants.calculatorRoute);
+            },
+            child: const Text('Calculate'),
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          FilledButton(
+            onPressed: () {
+              ref.read(inquiryItemsProvider.notifier).addTile(tile);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Added 1 box of ${tile.name} to Inquiry'),
+                ),
+              );
+            },
+            child: const Text('+ Inquire'),
+          ),
+        ],
       ),
     );
   }
@@ -184,35 +201,40 @@ class _CompareFact extends StatelessWidget {
     required this.label,
     required this.value,
     this.highlight = false,
+    this.isMono = false,
   });
 
   final String label;
   final String value;
   final bool highlight;
+  final bool isMono;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final style = isMono
+        ? TerraTypography.monoSm(context, color: theme.colorScheme.onSurface)
+        : TerraTypography.tabular(
+            theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: highlight
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.onSurface,
+            ),
+          );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: theme.textTheme.bodySmall)),
+          const SizedBox(width: AppConstants.gutterSm),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: highlight ? FontWeight.w700 : FontWeight.w600,
-                color: highlight ? theme.colorScheme.primary : null,
-              ),
+              style: style,
             ),
           ),
         ],

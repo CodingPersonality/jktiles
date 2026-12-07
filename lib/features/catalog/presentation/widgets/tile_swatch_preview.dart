@@ -1,14 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/terra_format.dart';
+import '../../../../shared/widgets/terra_components.dart';
 import '../../domain/tile_product.dart';
 
-/// Pure-Flutter procedural stone/marble visual swatch for a [TileProduct].
+/// Pure-Flutter procedural stone/marble visual swatch for a [TileProduct]
+/// styled with Terra Atelier chamfered corners and semantic capsule badges.
 class TileSwatchPreview extends StatelessWidget {
   const TileSwatchPreview({
     super.key,
     required this.tile,
     this.height = 140,
-    this.borderRadius = 12,
+    this.borderRadius = AppConstants.radiusDefault,
   });
 
   final TileProduct tile;
@@ -17,12 +22,11 @@ class TileSwatchPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final baseColor = Color(tile.primaryColorHex);
     final veinColor = Color(tile.veinColorHex);
-    final isLightSwatch = baseColor.computeLuminance() > 0.55;
-    final badgeBg = isLightSwatch
-        ? Colors.black.withValues(alpha: 0.68)
-        : Colors.black.withValues(alpha: 0.58);
+    final pillBg = colorScheme.surfaceContainerLowest.withValues(alpha: 0.92);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
@@ -40,9 +44,7 @@ class TileSwatchPreview extends StatelessWidget {
             ],
             stops: const [0.0, 0.35, 0.65, 1.0],
           ),
-          border: Border.all(
-            color: veinColor.withValues(alpha: 0.35),
-          ),
+          border: Border.all(color: colorScheme.outlineVariant),
         ),
         child: Stack(
           children: [
@@ -55,60 +57,56 @@ class TileSwatchPreview extends StatelessWidget {
               ),
             ),
             Positioned(
-              top: 10,
-              left: 10,
+              top: AppConstants.gutterSm,
+              left: AppConstants.gutterSm,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: AppConstants.gutterXs,
+                ),
+                decoration: ShapeDecoration(
+                  color: pillBg,
+                  shape: StadiumBorder(
+                    side: BorderSide(color: colorScheme.outlineVariant),
+                  ),
                 ),
                 child: Text(
                   tile.finish.label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurface,
                   ),
                 ),
               ),
             ),
             Positioned(
-              top: 10,
-              right: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: tile.inStock
-                      ? const Color(0xFF1E5A3E).withValues(alpha: 0.9)
-                      : const Color(0xFF7A3528).withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  tile.inStock ? 'In Stock' : 'Made to Order',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              top: AppConstants.gutterSm,
+              right: AppConstants.gutterSm,
+              child: TerraStatusPill(
+                label: tile.inStock ? 'In Stock' : 'Made to Order',
+                tone: tile.inStock
+                    ? TerraPillTone.success
+                    : TerraPillTone.warning,
               ),
             ),
             Positioned(
-              bottom: 10,
-              left: 10,
+              bottom: AppConstants.gutterSm,
+              left: AppConstants.gutterSm,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.gutterSm,
+                  vertical: AppConstants.gutterXs,
+                ),
+                decoration: ShapeDecoration(
+                  color: pillBg,
+                  shape: StadiumBorder(
+                    side: BorderSide(color: colorScheme.outlineVariant),
+                  ),
                 ),
                 child: Text(
-                  tile.sizeLabel,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                  TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm),
+                  style: TerraTypography.monoSm(
+                    context,
+                    color: colorScheme.onSurface,
                   ),
                 ),
               ),
