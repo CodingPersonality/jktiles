@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   analyze_and_test:
@@ -40,7 +41,7 @@ jobs:
       - run: flutter build apk --debug
 
   build_ios:
-    name: iOS Build Check (No Codesign)
+    name: iOS Build & Simulator Check
     needs: analyze_and_test
     runs-on: macos-latest
     steps:
@@ -51,4 +52,42 @@ jobs:
           channel: 'stable'
           cache: true
       - run: flutter pub get
-      - run: flutter build ios --no-codesign
+      - name: Verify iOS release compilation (No Codesign)
+        run: flutter build ios --no-codesign
+      - name: Boot available iPhone Simulator & run E2E smoke test
+        run: |
+          SIM_UDID=$(python3 -c '
+          import json, subprocess
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"]))
+          best = None
+          for runtime, devices in sorted(data.get("devices", {}).items(), reverse=True):
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      best = (d["udid"], d["name"], runtime)
+                      break
+              if best:
+                  break
+          if not best:
+              raise SystemExit("No available iPhone simulator found")
+          print(best[0])
+          ')
+          echo "Using iOS Simulator UDID: $SIM_UDID"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          mkdir -p build/ios_screenshots
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/ios_smoke_test.dart \
+            -d "$SIM_UDID" \
+            --no-pub
+          xcrun simctl io "$SIM_UDID" screenshot build/ios_screenshots/99_final_simulator.png || true
+      - name: Upload iOS Simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-screenshots
+          path: build/ios_screenshots
+          if-no-files-found: warn
+          retention-days: 14
