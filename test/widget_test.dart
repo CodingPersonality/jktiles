@@ -23,7 +23,7 @@ void main() {
     await tester.tap(find.text('Calculator'));
     await tester.pumpAndSettle();
     expect(find.text('Tile & Box Calculator'), findsOneWidget);
-    expect(find.text('Boxes Needed'), findsOneWidget);
+    expect(find.text('TOTAL BOXES'), findsOneWidget);
 
     // Navigate to Inquiry tab
     await tester.tap(find.text('Inquiry'));

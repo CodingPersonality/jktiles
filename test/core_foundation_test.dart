@@ -171,7 +171,7 @@ void main() {
     expect(find.text('Nero Marquina Royale'), findsNothing);
   });
 
-  testWidgets('Calculator room preset updates room area and box count', (
+  testWidgets('Calculator dimensions update room area and box count live', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -184,14 +184,16 @@ void main() {
     await tester.tap(find.text('Calculator'));
     await tester.pumpAndSettle();
 
-    final livingPreset = find.text('Living 16×20 ft');
-    await tester.ensureVisible(livingPreset);
-    await tester.tap(livingPreset);
+    // Update Length (12 -> 16) and Breadth (10 -> 20) on Random Room
+    final lenField = find.widgetWithText(TextField, '12');
+    final widField = find.widgetWithText(TextField, '10');
+    await tester.enterText(lenField, '16');
+    await tester.enterText(widField, '20');
     await tester.pumpAndSettle();
 
     // 16 * 20 = 320 sq.ft, +10% = 352 sq.ft, 15.5 sq.ft/box => ceil(22.71) = 23 boxes
     expect(find.text('23'), findsOneWidget);
-    expect(find.text('320.00 sq.ft'), findsOneWidget);
+    expect(find.text('320.00 sq.ft · 29.73 m²'), findsOneWidget);
   });
 
   testWidgets('Compare tiles flow adds tiles and opens CompareScreen', (
@@ -331,7 +333,8 @@ void main() {
     await tester.ensureVisible(calcBtn);
     await tester.tap(calcBtn);
     await tester.pumpAndSettle();
-    expect(find.text('Estimated Requirement'), findsOneWidget);
+    expect(find.text('TOTAL BOXES'), findsOneWidget);
+    expect(find.text('Combined Net Area'), findsOneWidget);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
@@ -427,7 +430,7 @@ void main() {
     await tester.ensureVisible(wastage15);
     await tester.tap(wastage15);
     await tester.pumpAndSettle();
-    expect(find.text('With 15% Wastage'), findsOneWidget);
+    expect(find.text('Cutting & Breakage Wastage: 15%'), findsOneWidget);
 
     // First Add Room replaces Random Room
     final addRoomBtn = find.text('Add Room');
@@ -454,6 +457,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Project Spaces (2)'), findsOneWidget);
-    expect(find.text('2 ROOMS'), findsOneWidget);
+    expect(find.text('TOTAL BOXES'), findsOneWidget);
+    expect(find.text('Share Spec'), findsOneWidget);
   });
 }

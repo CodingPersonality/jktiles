@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
@@ -16,8 +17,8 @@ import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_calculation.dart';
 import 'calculator_providers.dart';
 
-/// Multi-Room Tile & Box Calculator (Calculator Pro) following the Terra Atelier
-/// design system across Android & iOS phones and tablets.
+/// Multi-Room Tile & Box Calculator matching the Terra Atelier Calculator Pro
+/// layout cleanly and responsively across Android & iOS screens.
 class CalculatorScreen extends ConsumerStatefulWidget {
   const CalculatorScreen({super.key});
 
@@ -50,9 +51,25 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
                 horizontal: AppConstants.gutterLg,
                 vertical: AppConstants.gutterXs,
               ),
-              child: Text(
-                'Select Catalog Material',
-                style: Theme.of(sheetContext).textTheme.headlineMedium,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Select Catalog Material',
+                      style: Theme.of(sheetContext).textTheme.headlineMedium,
+                    ),
+                  ),
+                  if (ref.read(calculatorControllerProvider).selectedTile != null)
+                    TextButton(
+                      onPressed: () {
+                        ref
+                            .read(calculatorControllerProvider.notifier)
+                            .selectTile(null);
+                        Navigator.of(sheetContext).pop();
+                      },
+                      child: const Text('Use Standard'),
+                    ),
+                ],
               ),
             ),
             Flexible(
@@ -242,13 +259,39 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
     return buffer.toString();
   }
 
+  void _handleAddToQuote(
+    BuildContext context,
+    CalculatorState calc,
+    TileCalculationResult result,
+  ) {
+    if (calc.selectedTile != null && result.boxesNeeded > 0) {
+      ref.read(inquiryItemsProvider.notifier).addTile(
+            calc.selectedTile!,
+            boxes: result.boxesNeeded,
+          );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Added ${result.boxesNeeded} boxes of '
+            '${calc.selectedTile!.name} to Inquiry',
+          ),
+          action: SnackBarAction(
+            label: 'View',
+            onPressed: () => context.go(AppConstants.inquiryRoute),
+          ),
+        ),
+      );
+      return;
+    }
+    _pickCatalogTile(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final calc = ref.watch(calculatorControllerProvider);
     final result = ref.watch(calculatorResultProvider);
-    final companions = ref.watch(companionMaterialsProvider);
     final catalogTiles =
         ref.watch(catalogTilesProvider).value ?? const <TileProduct>[];
     final isDealer = ref.watch(authControllerProvider)?.isDealer ?? false;
@@ -259,16 +302,36 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: AppConstants.gutterSm),
-          child: TerraStatusPill(
-            label: '${calc.rooms.length} ${calc.rooms.length == 1 ? 'Space' : 'Spaces'}',
-            tone: TerraPillTone.tertiary,
-            icon: Icons.layers_outlined,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: ShapeDecoration(
+              color: colorScheme.secondaryContainer,
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.qr_code_scanner_rounded,
+                  size: 14,
+                  color: colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Multi-Room',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // 1. Tile & Stock — Selected Material
           _MaterialSectionCard(
             calc: calc,
             catalogTiles: catalogTiles,
@@ -277,34 +340,12 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
             onSelectCatalogTile: notifier.selectTile,
             onSelectPreset: notifier.setPresetIndex,
           ),
-          const SizedBox(height: AppConstants.sectionGap),
+          const SizedBox(height: AppConstants.gutterLg),
+
+          // 2. Rooms & Deductions — Project Spaces
           _RoomsSectionHeader(
             roomCount: calc.rooms.length,
             onAddRoom: () => _openAddRoomDialog(context),
-          ),
-          const SizedBox(height: AppConstants.gutterMd),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final preset in const [
-                  ('Bathroom 6×8 ft', 6.0, 8.0),
-                  ('Kitchen 10×10 ft', 10.0, 10.0),
-                  ('Bedroom 12×12 ft', 12.0, 12.0),
-                  ('Living 16×20 ft', 16.0, 20.0),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppConstants.gutterSm),
-                    child: ActionChip(
-                      label: Text(preset.$1),
-                      onPressed: () => notifier.applyRoomPreset(
-                        lengthFt: preset.$2,
-                        widthFt: preset.$3,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
           ),
           const SizedBox(height: AppConstants.gutterMd),
           _ModeAndUnitBar(
@@ -334,170 +375,22 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
             if (i < calc.rooms.length - 1)
               const SizedBox(height: AppConstants.gutterMd),
           ],
-          const SizedBox(height: AppConstants.sectionGap),
+          const SizedBox(height: AppConstants.gutterLg),
+
+          // 3. Cutting & Breakage Wastage
           _WastageSectionCard(
             wastagePercent: calc.wastagePercent,
             onChanged: notifier.setWastage,
           ),
-          if (result.boxesNeeded > 0) ...[
-            const SizedBox(height: AppConstants.gutterLg),
-            _CompanionMaterialsCard(companions: companions),
-          ],
-          const SizedBox(height: AppConstants.sectionGap),
-          TerraCard(
-            tone: TerraCardTone.container,
-            padding: const EdgeInsets.all(AppConstants.gutterLg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Estimated Requirement',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    if (calc.rooms.length > 1) ...[
-                      const SizedBox(width: AppConstants.gutterSm),
-                      TerraMonoBadge(text: '${calc.rooms.length} ROOMS'),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: AppConstants.gutterMd),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TerraCard(
-                        tone: TerraCardTone.secondary,
-                        borderColor: colorScheme.primary.withValues(alpha: 0.28),
-                        padding: const EdgeInsets.all(AppConstants.gutterMd),
-                        child: _ResultStat(
-                          label: 'Boxes Needed',
-                          value: '${result.boxesNeeded}',
-                          highlight: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.gutterMd),
-                    Expanded(
-                      child: TerraCard(
-                        tone: TerraCardTone.lowest,
-                        padding: const EdgeInsets.all(AppConstants.gutterMd),
-                        child: _ResultStat(
-                          label: result.estimatedPrice != null
-                              ? (isDealer ? 'Dealer Total' : 'Project Total')
-                              : 'Total Tiles',
-                          value: result.estimatedPrice != null
-                              ? TerraFormat.inr(
-                                  result.estimatedPrice!,
-                                  decimals: 0,
-                                )
-                              : '${result.totalTilesNeeded}',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppConstants.gutterLg),
-                const Divider(height: 1),
-                const SizedBox(height: AppConstants.gutterMd),
-                _BreakdownRow(
-                  label: 'Net Room Area',
-                  value: TerraFormat.sqFt(result.netAreaSqFt),
-                  secondaryValue: '${result.netAreaSqM.toStringAsFixed(2)} m²',
-                ),
-                const SizedBox(height: AppConstants.gutterSm),
-                _BreakdownRow(
-                  label:
-                      'With ${calc.wastagePercent.toStringAsFixed(0)}% Wastage',
-                  value: TerraFormat.sqFt(result.areaWithWastageSqFt),
-                  secondaryValue:
-                      '${result.areaWithWastageSqM.toStringAsFixed(2)} m²',
-                ),
-                const SizedBox(height: AppConstants.gutterSm),
-                _BreakdownRow(
-                  label: 'Supplied Box Coverage',
-                  value:
-                      '${TerraFormat.sqFt(result.actualCoveredSqFt)} (${result.totalTilesNeeded} tiles)',
-                ),
-                if (result.estimatedPrice != null) ...[
-                  const SizedBox(height: AppConstants.gutterSm),
-                  _BreakdownRow(
-                    label: isDealer
-                        ? 'Est. Dealer Trade Total'
-                        : 'Est. Material Cost (MRP)',
-                    value: TerraFormat.inr(result.estimatedPrice!),
-                    emphasize: true,
-                  ),
-                ],
-                const SizedBox(height: AppConstants.gutterLg),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: (calc.selectedTile != null && result.boxesNeeded > 0)
-                          ? FilledButton.icon(
-                              onPressed: () {
-                                ref
-                                    .read(inquiryItemsProvider.notifier)
-                                    .addTile(
-                                      calc.selectedTile!,
-                                      boxes: result.boxesNeeded,
-                                    );
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Added ${result.boxesNeeded} boxes of '
-                                      '${calc.selectedTile!.name} to Inquiry',
-                                    ),
-                                    action: SnackBarAction(
-                                      label: 'View',
-                                      onPressed: () =>
-                                          context.go(AppConstants.inquiryRoute),
-                                    ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.add_shopping_cart_rounded,
-                                size: 18,
-                              ),
-                              label: Text(
-                                'Add ${result.boxesNeeded} Boxes',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            )
-                          : FilledButton.icon(
-                              onPressed: () => _pickCatalogTile(context),
-                              icon: const Icon(Icons.grid_view_rounded, size: 18),
-                              label: const Text(
-                                'Pick Tile for Quote',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                    ),
-                    const SizedBox(width: AppConstants.gutterSm),
-                    Expanded(
-                      flex: 2,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _shareSpec(context),
-                        icon: const Icon(Icons.ios_share_rounded, size: 18),
-                        label: const Text(
-                          'Share Spec',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          const SizedBox(height: AppConstants.gutterLg),
+
+          // 4. Project Summary & Actions
+          _SummaryCard(
+            result: result,
+            isDealer: isDealer,
+            hasSelectedTile: calc.selectedTile != null,
+            onAddToQuote: () => _handleAddToQuote(context, calc, result),
+            onShareSpec: () => _shareSpec(context),
           ),
         ],
       ),
@@ -526,10 +419,14 @@ class _MaterialSectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final semantic = context.terraColors;
     final tile = calc.selectedTile;
+    final preset = calc.activePreset;
     final quickSkus = catalogTiles.take(5).toList();
 
     return TerraCard(
+      tone: TerraCardTone.lowest,
+      padding: const EdgeInsets.all(AppConstants.gutterLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -558,7 +455,7 @@ class _MaterialSectionCard extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onPickTile,
                 icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                label: Text(tile == null ? 'Pick Tile' : 'Change'),
+                label: const Text('Add'),
               ),
             ],
           ),
@@ -569,32 +466,25 @@ class _MaterialSectionCard extends StatelessWidget {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppConstants.gutterSm),
-                    child: ChoiceChip(
-                      label: const Text('Standard Size'),
-                      selected: tile == null,
-                      onSelected: (_) => onSelectCatalogTile(null),
-                    ),
-                  ),
-                  for (final candidate in quickSkus)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        right: AppConstants.gutterSm,
-                      ),
-                      child: ChoiceChip(
-                        label: Text(candidate.name),
-                        selected: tile?.id == candidate.id,
-                        onSelected: (_) => onSelectCatalogTile(candidate),
+                  for (final candidate in quickSkus) ...[
+                    _SolidSelectPill(
+                      label: candidate.name,
+                      selected: tile?.id == candidate.id,
+                      onTap: () => onSelectCatalogTile(
+                        tile?.id == candidate.id ? null : candidate,
                       ),
                     ),
+                    const SizedBox(width: AppConstants.gutterXs),
+                  ],
                 ],
               ),
             ),
           ],
           const SizedBox(height: AppConstants.gutterMd),
-          if (tile != null)
-            Container(
+          InkWell(
+            onTap: onPickTile,
+            borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+            child: Container(
               padding: const EdgeInsets.all(AppConstants.gutterMd),
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerLow,
@@ -603,16 +493,35 @@ class _MaterialSectionCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: TileSwatchPreview(
-                      tile: tile,
+                  if (tile != null)
+                    SizedBox(
+                      width: 64,
                       height: 64,
-                      borderRadius: AppConstants.radiusSm,
-                      showBadges: false,
+                      child: TileSwatchPreview(
+                        tile: tile,
+                        height: 64,
+                        borderRadius: AppConstants.radiusDefault,
+                        showBadges: false,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusDefault,
+                        ),
+                        border: Border.all(color: colorScheme.outlineVariant),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.grid_view_rounded,
+                        size: 28,
+                        color: colorScheme.primary,
+                      ),
                     ),
-                  ),
                   const SizedBox(width: AppConstants.gutterMd),
                   Expanded(
                     child: Column(
@@ -622,7 +531,7 @@ class _MaterialSectionCard extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                tile.sku,
+                                tile?.sku ?? 'STANDARD SIZE',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TerraTypography.monoSm(
@@ -632,26 +541,54 @@ class _MaterialSectionCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: AppConstants.gutterXs),
-                            TerraStatusPill(
-                              label: tile.inStock ? 'In Stock' : 'Made to Order',
-                              tone: tile.inStock
-                                  ? TerraPillTone.success
-                                  : TerraPillTone.warning,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: ShapeDecoration(
+                                color: tile == null
+                                    ? colorScheme.secondaryContainer
+                                    : (tile.inStock
+                                        ? semantic.successContainer
+                                        : semantic.warningContainer),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(
+                                tile == null
+                                    ? 'Preset'
+                                    : (tile.inStock
+                                        ? 'In Stock'
+                                        : 'Made to Order'),
+                                style: TerraTypography.tabular(
+                                  theme.textTheme.labelSmall?.copyWith(
+                                    color: tile == null
+                                        ? colorScheme.onSecondaryContainer
+                                        : (tile.inStock
+                                            ? semantic.onSuccessContainer
+                                            : semantic.onWarningContainer),
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          tile.name,
+                          tile?.name ??
+                              TerraFormat.formatSizeLabel(preset.label),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${TerraFormat.sqFt(tile.coverageSqFtPerBox)}/box · '
-                          '${tile.tilesPerBox} pcs · '
-                          '${TerraFormat.inr(tile.priceForRole(isDealer: isDealer))}/sq.ft',
+                          tile != null
+                              ? '${TerraFormat.sqFt(tile.coverageSqFtPerBox)}/box · '
+                                  '${tile.tilesPerBox} pcs · '
+                                  '${TerraFormat.inr(tile.priceForRole(isDealer: isDealer))}/sq.ft'
+                              : '${TerraFormat.sqFt(preset.coverageSqFtPerBox)}/box · '
+                                  '${preset.tilesPerBox} pcs · Tap to pick tile',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TerraTypography.tabular(
@@ -663,8 +600,10 @@ class _MaterialSectionCard extends StatelessWidget {
                   ),
                 ],
               ),
-            )
-          else
+            ),
+          ),
+          if (tile == null) ...[
+            const SizedBox(height: AppConstants.gutterSm),
             DropdownButtonFormField<int>(
               initialValue: calc.presetIndex,
               isExpanded: true,
@@ -701,7 +640,59 @@ class _MaterialSectionCard extends StatelessWidget {
                 if (value != null) onSelectPreset(value);
               },
             ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _SolidSelectPill extends StatelessWidget {
+  const _SolidSelectPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return Material(
+      color: selected
+          ? colorScheme.primary
+          : colorScheme.surfaceContainerLowest,
+      shape: StadiumBorder(
+        side: selected
+            ? BorderSide.none
+            : BorderSide(color: colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: reduceMotion ? Duration.zero : AppMotion.stateChangeDuration,
+          curve: AppMotion.stateChangeCurve,
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: selected
+                  ? colorScheme.onPrimary
+                  : colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -742,21 +733,33 @@ class _RoomsSectionHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppConstants.gutterSm),
-        ActionChip(
-          backgroundColor: colorScheme.secondaryContainer,
-          side: BorderSide(color: colorScheme.outlineVariant),
-          avatar: Icon(
-            Icons.add_rounded,
-            size: 16,
-            color: colorScheme.onSecondaryContainer,
-          ),
-          label: Text(
-            'Add Room',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colorScheme.onSecondaryContainer,
+        Material(
+          color: colorScheme.secondaryContainer,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onAddRoom,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.add_rounded,
+                    size: 16,
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Add Room',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          onPressed: onAddRoom,
         ),
       ],
     );
@@ -778,48 +781,121 @@ class _ModeAndUnitBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return TerraCard(
+      tone: TerraCardTone.lowest,
       padding: const EdgeInsets.all(AppConstants.gutterSm),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 460;
-          final modeSeg = SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: true, label: Text('L × W')),
-              ButtonSegment(value: false, label: Text('Total Area')),
+          final isWide = constraints.maxWidth >= 320;
+          final modePills = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ControlPill(
+                label: 'L × W',
+                selected: useDimensions,
+                selectedBg: colorScheme.primary,
+                selectedFg: colorScheme.onPrimary,
+                onTap: () => onModeChanged(true),
+              ),
+              const SizedBox(width: AppConstants.gutterXs),
+              _ControlPill(
+                label: 'Total Area',
+                selected: !useDimensions,
+                selectedBg: colorScheme.primary,
+                selectedFg: colorScheme.onPrimary,
+                onTap: () => onModeChanged(false),
+              ),
             ],
-            selected: {useDimensions},
-            onSelectionChanged: (sel) => onModeChanged(sel.first),
           );
-          final unitSeg = SegmentedButton<AreaUnit>(
-            showSelectedIcon: false,
-            segments: [
-              for (final u in AreaUnit.values)
-                ButtonSegment(value: u, label: Text(u.label)),
+
+          final unitPills = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < AreaUnit.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppConstants.gutterXs),
+                _ControlPill(
+                  label: AreaUnit.values[i].label,
+                  selected: unit == AreaUnit.values[i],
+                  selectedBg: colorScheme.secondaryContainer,
+                  selectedFg: colorScheme.onSecondaryContainer,
+                  onTap: () => onUnitChanged(AreaUnit.values[i]),
+                ),
+              ],
             ],
-            selected: {unit},
-            onSelectionChanged: (sel) => onUnitChanged(sel.first),
           );
 
           if (isWide) {
-            return Row(
-              children: [
-                Expanded(child: modeSeg),
-                const SizedBox(width: AppConstants.gutterSm),
-                Expanded(child: unitSeg),
-              ],
+            return FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    modePills,
+                    const SizedBox(width: AppConstants.gutterMd),
+                    unitPills,
+                  ],
+                ),
+              ),
             );
           }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              modeSeg,
-              const SizedBox(height: AppConstants.gutterSm),
-              unitSeg,
-            ],
+
+          return Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: AppConstants.gutterSm,
+            runSpacing: AppConstants.gutterSm,
+            children: [modePills, unitPills],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ControlPill extends StatelessWidget {
+  const _ControlPill({
+    required this.label,
+    required this.selected,
+    required this.selectedBg,
+    required this.selectedFg,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color selectedBg;
+  final Color selectedFg;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    return Material(
+      color: selected ? selectedBg : colorScheme.surfaceContainerLow,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: reduceMotion ? Duration.zero : AppMotion.stateChangeDuration,
+          curve: AppMotion.stateChangeCurve,
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: selected ? selectedFg : colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -874,7 +950,7 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
     if (oldWidget.room.unit != widget.room.unit ||
         oldWidget.room.useDimensions != widget.room.useDimensions ||
         oldWidget.room.length != widget.room.length &&
-            _parse( _lenController.text) != widget.room.length) {
+            _parse(_lenController.text) != widget.room.length) {
       _syncController(_lenController, widget.room.length);
     }
     if (oldWidget.room.unit != widget.room.unit ||
@@ -949,22 +1025,10 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final room = widget.room;
-    final numStyle = TerraTypography.tabular(
-      theme.textTheme.titleSmall,
-    );
-
-    InputDecoration compactField(String label) => InputDecoration(
-          labelText: label,
-          filled: true,
-          fillColor: colorScheme.surfaceContainerLow,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 12,
-          ),
-        );
 
     return TerraCard(
+      tone: TerraCardTone.lowest,
+      padding: const EdgeInsets.all(AppConstants.gutterLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -986,15 +1050,27 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 4),
+                    contentPadding: EdgeInsets.symmetric(vertical: 2),
                   ),
                   onChanged: (v) => widget.onChanged(name: v),
                 ),
               ),
               const SizedBox(width: AppConstants.gutterSm),
-              TerraStatusPill(
-                label: room.spaceType.label,
-                tone: TerraPillTone.neutral,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
+                decoration: ShapeDecoration(
+                  color: colorScheme.secondaryContainer,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  room.spaceType.label,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                ),
               ),
               if (widget.canRemove)
                 IconButton(
@@ -1012,51 +1088,28 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
           const SizedBox(height: AppConstants.gutterMd),
           if (room.useDimensions)
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: TextField(
+                  child: _LabeledNumberInput(
+                    label: 'Length (${room.unit.lengthSuffix})',
                     controller: _lenController,
-                    style: numStyle,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                    ],
-                    decoration: compactField(
-                      'Length (${room.unit.lengthSuffix})',
-                    ),
                     onChanged: (v) => widget.onChanged(length: _parse(v)),
                   ),
                 ),
                 const SizedBox(width: AppConstants.gutterSm),
                 Expanded(
-                  child: TextField(
+                  child: _LabeledNumberInput(
+                    label: 'Breadth (${room.unit.lengthSuffix})',
                     controller: _widController,
-                    style: numStyle,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                    ],
-                    decoration: compactField(
-                      'Breadth (${room.unit.lengthSuffix})',
-                    ),
                     onChanged: (v) => widget.onChanged(width: _parse(v)),
                   ),
                 ),
                 const SizedBox(width: AppConstants.gutterSm),
                 Expanded(
-                  child: TextField(
+                  child: _LabeledNumberInput(
+                    label: 'Deduct (${room.unit.areaSuffix})',
                     controller: _deductController,
-                    style: numStyle,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                    ],
-                    decoration: compactField(
-                      'Deduct (${room.unit.areaSuffix})',
-                    ),
                     onChanged: (v) => widget.onChanged(deduction: _parse(v)),
                   ),
                 ),
@@ -1064,35 +1117,20 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
             )
           else
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: TextField(
+                  child: _LabeledNumberInput(
+                    label: 'Total Area (${room.unit.areaSuffix})',
                     controller: _areaController,
-                    style: numStyle,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                    ],
-                    decoration: compactField(
-                      'Total Area (${room.unit.areaSuffix})',
-                    ),
                     onChanged: (v) => widget.onChanged(directArea: _parse(v)),
                   ),
                 ),
                 const SizedBox(width: AppConstants.gutterSm),
                 Expanded(
-                  child: TextField(
+                  child: _LabeledNumberInput(
+                    label: 'Deduct (${room.unit.areaSuffix})',
                     controller: _deductController,
-                    style: numStyle,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                    ],
-                    decoration: compactField(
-                      'Deduct (${room.unit.areaSuffix})',
-                    ),
                     onChanged: (v) => widget.onChanged(deduction: _parse(v)),
                   ),
                 ),
@@ -1113,7 +1151,7 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
               const SizedBox(width: AppConstants.gutterSm),
               Flexible(
                 child: Text(
-                  '${TerraFormat.sqFt(room.netAreaSqFt)} · ${room.netAreaSqM.toStringAsFixed(2)} m²',
+                  '${TerraFormat.sqFt(room.netAreaSqFt)} · ${room.netAreaSqM.toStringAsFixed(2)} sq.m',
                   textAlign: TextAlign.end,
                   style: TerraTypography.tabular(theme.textTheme.titleSmall),
                 ),
@@ -1122,6 +1160,58 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LabeledNumberInput extends StatelessWidget {
+  const _LabeledNumberInput({
+    required this.label,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppConstants.gutterXs),
+        TextField(
+          controller: controller,
+          style: TerraTypography.tabular(
+            theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+          ],
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: colorScheme.surfaceContainerLow,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 12,
+            ),
+          ),
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }
@@ -1139,27 +1229,25 @@ class _WastageSectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return TerraCard(
+      tone: TerraCardTone.lowest,
+      padding: const EdgeInsets.all(AppConstants.gutterLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Cutting & Breakage Wastage',
-                  style: theme.textTheme.titleSmall,
+          Text.rich(
+            TextSpan(
+              text: 'Cutting & Breakage Wastage: ',
+              style: theme.textTheme.bodyMedium,
+              children: [
+                TextSpan(
+                  text: '${wastagePercent.toStringAsFixed(0)}%',
+                  style: TerraTypography.tabular(theme.textTheme.titleSmall),
                 ),
-              ),
-              const SizedBox(width: AppConstants.gutterSm),
-              TerraMonoBadge(
-                text: '${wastagePercent.toStringAsFixed(0)}%',
-                backgroundColor: colorScheme.secondaryContainer,
-                foregroundColor: colorScheme.onSecondaryContainer,
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppConstants.gutterMd),
           Row(
@@ -1167,25 +1255,37 @@ class _WastageSectionCard extends StatelessWidget {
               for (var i = 0; i < 5; i++) ...[
                 if (i > 0) const SizedBox(width: AppConstants.gutterXs),
                 Expanded(
-                  child: ChoiceChip(
-                    showCheckmark: false,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
+                  child: Material(
+                    color: wastagePercent == i * 5.0
+                        ? colorScheme.primary
+                        : colorScheme.surfaceContainerLowest,
+                    shape: StadiumBorder(
+                      side: wastagePercent == i * 5.0
+                          ? BorderSide.none
+                          : BorderSide(color: colorScheme.outlineVariant),
                     ),
-                    label: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onChanged(i * 5.0),
+                      child: AnimatedContainer(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : AppMotion.stateChangeDuration,
+                        curve: AppMotion.stateChangeCurve,
+                        constraints: const BoxConstraints(minHeight: 40),
+                        alignment: Alignment.center,
                         child: Text(
                           '${i * 5}%',
-                          style: const TextStyle(
-                            fontFeatures: [FontFeature.tabularFigures()],
+                          style: TerraTypography.tabular(
+                            theme.textTheme.labelMedium?.copyWith(
+                              color: wastagePercent == i * 5.0
+                                  ? colorScheme.onPrimary
+                                  : colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    selected: wastagePercent == i * 5.0,
-                    onSelected: (_) => onChanged(i * 5.0),
                   ),
                 ),
               ],
@@ -1197,48 +1297,156 @@ class _WastageSectionCard extends StatelessWidget {
   }
 }
 
-class _CompanionMaterialsCard extends StatelessWidget {
-  const _CompanionMaterialsCard({required this.companions});
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.result,
+    required this.isDealer,
+    required this.hasSelectedTile,
+    required this.onAddToQuote,
+    required this.onShareSpec,
+  });
 
-  final CompanionMaterialsEstimate companions;
+  final TileCalculationResult result;
+  final bool isDealer;
+  final bool hasSelectedTile;
+  final VoidCallback onAddToQuote;
+  final VoidCallback onShareSpec;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final totalDisplay = result.estimatedPrice != null
+        ? TerraFormat.inr(result.estimatedPrice!, decimals: 0)
+        : '—';
+
     return TerraCard(
-      tone: TerraCardTone.lowest,
+      tone: TerraCardTone.container,
+      padding: const EdgeInsets.all(AppConstants.gutterLg),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'COMPANION MATERIALS',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.primary,
-              letterSpacing: 0.8,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'TOTAL BOXES',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '${result.boxesNeeded}',
+                            style: TerraTypography.tabular(
+                              theme.textTheme.displayMedium?.copyWith(
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            ' Boxes',
+                            style: theme.textTheme.displayMedium?.copyWith(
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppConstants.gutterMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      isDealer ? 'DEALER TOTAL' : 'PROJECT TOTAL',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        totalDisplay,
+                        style: TerraTypography.tabular(
+                          theme.textTheme.displayMedium?.copyWith(
+                            fontFamily: TerraTypography.bodyFont,
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          const Divider(height: 1),
+          const SizedBox(height: AppConstants.gutterMd),
+          _SummaryRow(
+            label: 'Combined Net Area',
+            value:
+                '${TerraFormat.sqFt(result.netAreaSqFt)} · ${result.netAreaSqM.toStringAsFixed(2)} m²',
           ),
           const SizedBox(height: AppConstants.gutterSm),
+          _SummaryRow(
+            label: 'With Pattern Wastage',
+            value:
+                '${TerraFormat.sqFt(result.areaWithWastageSqFt)} · ${result.areaWithWastageSqM.toStringAsFixed(2)} m²',
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          _SummaryRow(
+            label: 'Supplied Box Coverage',
+            value:
+                '${TerraFormat.sqFt(result.actualCoveredSqFt)} (${result.totalTilesNeeded} tiles)',
+          ),
+          const SizedBox(height: AppConstants.gutterLg),
           Row(
             children: [
               Expanded(
-                child: _CompanionStat(
-                  label: 'Tile Adhesive',
-                  value: '${companions.adhesiveBags} Bags',
+                child: FilledButton(
+                  onPressed: onAddToQuote,
+                  child: Text(
+                    hasSelectedTile ? 'Add to Quote' : 'Pick Tile',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               const SizedBox(width: AppConstants.gutterSm),
               Expanded(
-                child: _CompanionStat(
-                  label: 'Tile Grout',
-                  value: '${companions.groutKg} kg',
-                ),
-              ),
-              const SizedBox(width: AppConstants.gutterSm),
-              Expanded(
-                child: _CompanionStat(
-                  label: 'Spacers',
-                  value: '${companions.spacerPacks} Packs',
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: colorScheme.surfaceContainerLowest,
+                    foregroundColor: colorScheme.onSurface,
+                  ),
+                  onPressed: onShareSpec,
+                  icon: const Icon(Icons.share_outlined, size: 18),
+                  label: const Text(
+                    'Share Spec',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],
@@ -1249,8 +1457,8 @@ class _CompanionMaterialsCard extends StatelessWidget {
   }
 }
 
-class _CompanionStat extends StatelessWidget {
-  const _CompanionStat({
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
     required this.label,
     required this.value,
   });
@@ -1261,31 +1469,26 @@ class _CompanionStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.gutterSm),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Text(
             label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(
+        ),
+        const SizedBox(width: AppConstants.gutterSm),
+        Flexible(
+          child: Text(
             value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
             style: TerraTypography.tabular(theme.textTheme.titleSmall),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1361,9 +1564,10 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
     super.dispose();
   }
 
-  double _parse(String v) => mathMax0(double.tryParse(v.trim()) ?? 0.0);
-
-  double mathMax0(double v) => (v.isNaN || v < 0) ? 0.0 : v;
+  double _parse(String v) {
+    final parsed = double.tryParse(v.trim()) ?? 0.0;
+    return (parsed.isNaN || parsed < 0) ? 0.0 : parsed;
+  }
 
   void _switchUnit(AreaUnit nextUnit) {
     if (nextUnit == _unit) return;
@@ -1500,164 +1704,118 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
                     ),
                   ),
                 ),
-              const SizedBox(height: AppConstants.gutterMd),
-              Text('Space Type', style: theme.textTheme.labelMedium),
-              const SizedBox(height: AppConstants.gutterXs),
-              Wrap(
-                spacing: AppConstants.gutterXs,
-                runSpacing: AppConstants.gutterXs,
-                children: [
-                  for (final st in SpaceSurfaceType.values)
-                    ChoiceChip(
-                      label: Text(st.label),
-                      selected: _spaceType == st,
-                      onSelected: (_) => setState(() => _spaceType = st),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.gutterMd),
-              Text('Measurement', style: theme.textTheme.labelMedium),
-              const SizedBox(height: AppConstants.gutterXs),
-              Row(
-                children: [
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('L × W')),
-                      selected: _useDimensions,
-                      onSelected: (_) => _switchMode(true),
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.gutterSm),
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('Total Area')),
-                      selected: !_useDimensions,
-                      onSelected: (_) => _switchMode(false),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppConstants.gutterMd),
-              Text('Unit', style: theme.textTheme.labelMedium),
-              const SizedBox(height: AppConstants.gutterXs),
-              Row(
-                children: [
-                  for (var i = 0; i < AreaUnit.values.length; i++) ...[
-                    if (i > 0) const SizedBox(width: AppConstants.gutterSm),
+                const SizedBox(height: AppConstants.gutterMd),
+                Text('Space Type', style: theme.textTheme.labelMedium),
+                const SizedBox(height: AppConstants.gutterXs),
+                Wrap(
+                  spacing: AppConstants.gutterXs,
+                  runSpacing: AppConstants.gutterXs,
+                  children: [
+                    for (final st in SpaceSurfaceType.values)
+                      ChoiceChip(
+                        showCheckmark: false,
+                        label: Text(st.label),
+                        selected: _spaceType == st,
+                        onSelected: (_) => setState(() => _spaceType = st),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                Text('Measurement', style: theme.textTheme.labelMedium),
+                const SizedBox(height: AppConstants.gutterXs),
+                Row(
+                  children: [
                     Expanded(
                       child: ChoiceChip(
-                        label: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(AreaUnit.values[i].label),
-                          ),
-                        ),
-                        selected: _unit == AreaUnit.values[i],
-                        onSelected: (_) => _switchUnit(AreaUnit.values[i]),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: AppConstants.gutterMd),
-              if (_useDimensions)
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _lenCtrl,
-                        style: TerraTypography.tabular(theme.textTheme.bodyMedium),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d*'),
-                          ),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'Len (${_unit.lengthSuffix})',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.gutterXs),
-                    Expanded(
-                      child: TextField(
-                        controller: _widCtrl,
-                        style: TerraTypography.tabular(theme.textTheme.bodyMedium),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d*'),
-                          ),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'Wid (${_unit.lengthSuffix})',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.gutterXs),
-                    Expanded(
-                      child: TextField(
-                        controller: _deductCtrl,
-                        style: TerraTypography.tabular(theme.textTheme.bodyMedium),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d*'),
-                          ),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'Deduct',
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _totalAreaCtrl,
-                        style: TerraTypography.tabular(theme.textTheme.bodyMedium),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d*'),
-                          ),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'Area (${_unit.areaSuffix})',
-                        ),
+                        showCheckmark: false,
+                        label: const Center(child: Text('L × W')),
+                        selected: _useDimensions,
+                        onSelected: (_) => _switchMode(true),
                       ),
                     ),
                     const SizedBox(width: AppConstants.gutterSm),
                     Expanded(
-                      child: TextField(
-                        controller: _deductCtrl,
-                        style: TerraTypography.tabular(theme.textTheme.bodyMedium),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d*'),
-                          ),
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'Deduct (${_unit.areaSuffix})',
-                        ),
+                      child: ChoiceChip(
+                        showCheckmark: false,
+                        label: const Center(child: Text('Total Area')),
+                        selected: !_useDimensions,
+                        onSelected: (_) => _switchMode(false),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: AppConstants.gutterMd),
+                Text('Unit', style: theme.textTheme.labelMedium),
+                const SizedBox(height: AppConstants.gutterXs),
+                Row(
+                  children: [
+                    for (var i = 0; i < AreaUnit.values.length; i++) ...[
+                      if (i > 0) const SizedBox(width: AppConstants.gutterSm),
+                      Expanded(
+                        child: ChoiceChip(
+                          showCheckmark: false,
+                          label: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(AreaUnit.values[i].label),
+                            ),
+                          ),
+                          selected: _unit == AreaUnit.values[i],
+                          onSelected: (_) => _switchUnit(AreaUnit.values[i]),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                if (_useDimensions)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _LabeledNumberInput(
+                          label: 'Length (${_unit.lengthSuffix})',
+                          controller: _lenCtrl,
+                          onChanged: (_) {},
+                        ),
+                      ),
+                      const SizedBox(width: AppConstants.gutterXs),
+                      Expanded(
+                        child: _LabeledNumberInput(
+                          label: 'Breadth (${_unit.lengthSuffix})',
+                          controller: _widCtrl,
+                          onChanged: (_) {},
+                        ),
+                      ),
+                      const SizedBox(width: AppConstants.gutterXs),
+                      Expanded(
+                        child: _LabeledNumberInput(
+                          label: 'Deduct',
+                          controller: _deductCtrl,
+                          onChanged: (_) {},
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _LabeledNumberInput(
+                          label: 'Total Area (${_unit.areaSuffix})',
+                          controller: _totalAreaCtrl,
+                          onChanged: (_) {},
+                        ),
+                      ),
+                      const SizedBox(width: AppConstants.gutterSm),
+                      Expanded(
+                        child: _LabeledNumberInput(
+                          label: 'Deduct (${_unit.areaSuffix})',
+                          controller: _deductCtrl,
+                          onChanged: (_) {},
+                        ),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: AppConstants.gutterLg),
                 Row(
                   children: [
@@ -1698,111 +1856,6 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ResultStat extends StatelessWidget {
-  const _ResultStat({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-  });
-
-  final String label;
-  final String value;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: highlight
-                ? colorScheme.onSecondaryContainer
-                : colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppConstants.gutterXs),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: TerraTypography.tabular(
-              theme.textTheme.displayMedium?.copyWith(
-                color: highlight
-                    ? colorScheme.primary
-                    : colorScheme.onSurface,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _BreakdownRow extends StatelessWidget {
-  const _BreakdownRow({
-    required this.label,
-    required this.value,
-    this.secondaryValue,
-    this.emphasize = false,
-  });
-
-  final String label;
-  final String value;
-  final String? secondaryValue;
-  final bool emphasize;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppConstants.gutterSm),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                value,
-                textAlign: TextAlign.end,
-                style: TerraTypography.tabular(
-                  theme.textTheme.titleSmall?.copyWith(
-                    color: emphasize
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              if (secondaryValue != null)
-                Text(
-                  secondaryValue!,
-                  textAlign: TextAlign.end,
-                  style: TerraTypography.tabular(theme.textTheme.bodySmall),
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
