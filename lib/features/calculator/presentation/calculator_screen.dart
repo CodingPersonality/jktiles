@@ -292,8 +292,6 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
     final colorScheme = theme.colorScheme;
     final calc = ref.watch(calculatorControllerProvider);
     final result = ref.watch(calculatorResultProvider);
-    final catalogTiles =
-        ref.watch(catalogTilesProvider).value ?? const <TileProduct>[];
     final isDealer = ref.watch(authControllerProvider)?.isDealer ?? false;
     final notifier = ref.read(calculatorControllerProvider.notifier);
 
@@ -333,12 +331,10 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
         children: [
           // 1. Tile & Stock — Selected Material
           _MaterialSectionCard(
-            calc: calc,
-            catalogTiles: catalogTiles,
+            selectedTile: calc.selectedTile,
             isDealer: isDealer,
             onPickTile: () => _pickCatalogTile(context),
-            onSelectCatalogTile: notifier.selectTile,
-            onSelectPreset: notifier.setPresetIndex,
+            onClearTile: () => notifier.selectTile(null),
           ),
           const SizedBox(height: AppConstants.gutterLg),
 
@@ -400,29 +396,23 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
 
 class _MaterialSectionCard extends StatelessWidget {
   const _MaterialSectionCard({
-    required this.calc,
-    required this.catalogTiles,
+    required this.selectedTile,
     required this.isDealer,
     required this.onPickTile,
-    required this.onSelectCatalogTile,
-    required this.onSelectPreset,
+    required this.onClearTile,
   });
 
-  final CalculatorState calc;
-  final List<TileProduct> catalogTiles;
+  final TileProduct? selectedTile;
   final bool isDealer;
   final VoidCallback onPickTile;
-  final void Function(TileProduct?) onSelectCatalogTile;
-  final void Function(int) onSelectPreset;
+  final VoidCallback onClearTile;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final semantic = context.terraColors;
-    final tile = calc.selectedTile;
-    final preset = calc.activePreset;
-    final quickSkus = catalogTiles.take(5).toList();
+    final tile = selectedTile;
 
     return TerraCard(
       tone: TerraCardTone.lowest,
@@ -455,31 +445,10 @@ class _MaterialSectionCard extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onPickTile,
                 icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                label: const Text('Add'),
+                label: Text(tile == null ? 'Add' : 'Change'),
               ),
             ],
           ),
-          if (quickSkus.isNotEmpty) ...[
-            const SizedBox(height: AppConstants.gutterMd),
-            SizedBox(
-              height: 40,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final candidate in quickSkus) ...[
-                    _SolidSelectPill(
-                      label: candidate.name,
-                      selected: tile?.id == candidate.id,
-                      onTap: () => onSelectCatalogTile(
-                        tile?.id == candidate.id ? null : candidate,
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.gutterXs),
-                  ],
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: AppConstants.gutterMd),
           InkWell(
             onTap: onPickTile,
@@ -491,208 +460,145 @@ class _MaterialSectionCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
                 border: Border.all(color: colorScheme.outlineVariant),
               ),
-              child: Row(
-                children: [
-                  if (tile != null)
-                    SizedBox(
-                      width: 64,
-                      height: 64,
-                      child: TileSwatchPreview(
-                        tile: tile,
-                        height: 64,
-                        borderRadius: AppConstants.radiusDefault,
-                        showBadges: false,
-                      ),
-                    )
-                  else
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.radiusDefault,
-                        ),
-                        border: Border.all(color: colorScheme.outlineVariant),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.grid_view_rounded,
-                        size: 28,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                  const SizedBox(width: AppConstants.gutterMd),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              child: tile == null
+                  ? Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                tile?.sku ?? 'STANDARD SIZE',
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusDefault,
+                            ),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.add_box_outlined,
+                            size: 22,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.gutterMd),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'No tiles selected',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Tap "+ Add" to select a tile and see exact box pricing.',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: TileSwatchPreview(
+                            tile: tile,
+                            height: 64,
+                            borderRadius: AppConstants.radiusDefault,
+                            showBadges: false,
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.gutterMd),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      tile.sku,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TerraTypography.monoSm(
+                                        context,
+                                        color: colorScheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppConstants.gutterXs),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: ShapeDecoration(
+                                      color: tile.inStock
+                                          ? semantic.successContainer
+                                          : semantic.warningContainer,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: Text(
+                                      tile.inStock
+                                          ? 'In Stock'
+                                          : 'Made to Order',
+                                      style: TerraTypography.tabular(
+                                        theme.textTheme.labelSmall?.copyWith(
+                                          color: tile.inStock
+                                              ? semantic.onSuccessContainer
+                                              : semantic.onWarningContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Clear tile selection',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 28,
+                                      minHeight: 28,
+                                    ),
+                                    icon: Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                    onPressed: onClearTile,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                tile.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TerraTypography.monoSm(
-                                  context,
-                                  color: colorScheme.primary,
-                                ),
+                                style: theme.textTheme.titleSmall,
                               ),
-                            ),
-                            const SizedBox(width: AppConstants.gutterXs),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: ShapeDecoration(
-                                color: tile == null
-                                    ? colorScheme.secondaryContainer
-                                    : (tile.inStock
-                                        ? semantic.successContainer
-                                        : semantic.warningContainer),
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Text(
-                                tile == null
-                                    ? 'Preset'
-                                    : (tile.inStock
-                                        ? 'In Stock'
-                                        : 'Made to Order'),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${TerraFormat.sqFt(tile.coverageSqFtPerBox)}/box · '
+                                '${tile.tilesPerBox} pcs · '
+                                '${TerraFormat.inr(tile.priceForRole(isDealer: isDealer))}/sq.ft',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TerraTypography.tabular(
-                                  theme.textTheme.labelSmall?.copyWith(
-                                    color: tile == null
-                                        ? colorScheme.onSecondaryContainer
-                                        : (tile.inStock
-                                            ? semantic.onSuccessContainer
-                                            : semantic.onWarningContainer),
-                                  ),
+                                  theme.textTheme.bodySmall,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          tile?.name ??
-                              TerraFormat.formatSizeLabel(preset.label),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          tile != null
-                              ? '${TerraFormat.sqFt(tile.coverageSqFtPerBox)}/box · '
-                                  '${tile.tilesPerBox} pcs · '
-                                  '${TerraFormat.inr(tile.priceForRole(isDealer: isDealer))}/sq.ft'
-                              : '${TerraFormat.sqFt(preset.coverageSqFtPerBox)}/box · '
-                                  '${preset.tilesPerBox} pcs · Tap to pick tile',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TerraTypography.tabular(
-                            theme.textTheme.bodySmall,
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
-          if (tile == null) ...[
-            const SizedBox(height: AppConstants.gutterSm),
-            DropdownButtonFormField<int>(
-              initialValue: calc.presetIndex,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Standard Tile Packing Size',
-              ),
-              selectedItemBuilder: (context) => [
-                for (var i = 0; i < TilePresetSize.defaults.length; i++)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      TerraFormat.formatSizeLabel(
-                        TilePresetSize.defaults[i].label,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              items: [
-                for (var i = 0; i < TilePresetSize.defaults.length; i++)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(
-                      TerraFormat.formatSizeLabel(
-                        TilePresetSize.defaults[i].label,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != null) onSelectPreset(value);
-              },
-            ),
-          ],
         ],
-      ),
-    );
-  }
-}
-
-class _SolidSelectPill extends StatelessWidget {
-  const _SolidSelectPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-
-    return Material(
-      color: selected
-          ? colorScheme.primary
-          : colorScheme.surfaceContainerLowest,
-      shape: StadiumBorder(
-        side: selected
-            ? BorderSide.none
-            : BorderSide(color: colorScheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: reduceMotion ? Duration.zero : AppMotion.stateChangeDuration,
-          curve: AppMotion.stateChangeCurve,
-          constraints: const BoxConstraints(minHeight: 36),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: selected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
       ),
     );
   }

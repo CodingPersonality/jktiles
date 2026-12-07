@@ -422,9 +422,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Selected Material'), findsOneWidget);
+    expect(find.text('No tiles selected'), findsOneWidget);
     expect(find.text('Random Room'), findsOneWidget);
     expect(find.text('Project Spaces (1)'), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
+
+    // User adds a tile from the material picker
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calacatta Aurelia Gold'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No tiles selected'), findsNothing);
+    expect(find.text('JK-CAL-1200'), findsOneWidget);
+    expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
 
     final wastage15 = find.text('15%');
     await tester.ensureVisible(wastage15);
