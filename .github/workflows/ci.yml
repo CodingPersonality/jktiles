@@ -54,6 +54,18 @@ jobs:
       - run: flutter pub get
       - name: Verify iOS release compilation (No Codesign)
         run: flutter build ios --no-codesign
+      - name: Package unsigned iOS IPA (for Sideloadly / AltStore)
+        run: |
+          mkdir -p build/ios_artifacts/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios_artifacts/Payload/Runner.app
+          (cd build/ios_artifacts && zip -r -q jktiles-ios-unsigned.ipa Payload)
+          rm -rf build/ios_artifacts/Payload
+      - name: Upload unsigned iOS IPA
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/ios_artifacts/jktiles-ios-unsigned.ipa
+          archive: false
+          retention-days: 14
       - name: Boot available iPhone Simulator & run E2E smoke test
         run: |
           SIM_UDID=$(python3 -c '
@@ -83,6 +95,22 @@ jobs:
             -d "$SIM_UDID" \
             --no-pub
           xcrun simctl io "$SIM_UDID" screenshot build/ios_screenshots/99_final_simulator.png || true
+      - name: Package iOS Simulator app zip (for Appetize.io)
+        if: always()
+        run: |
+          if [ ! -d "build/ios/iphonesimulator/Runner.app" ]; then
+            flutter build ios --simulator --no-pub
+          fi
+          mkdir -p build/ios_artifacts
+          (cd build/ios/iphonesimulator && zip -r -q ../../ios_artifacts/jktiles-ios-simulator-app.zip Runner.app)
+      - name: Upload iOS Simulator app zip
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/ios_artifacts/jktiles-ios-simulator-app.zip
+          archive: false
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload iOS Simulator screenshots
         if: always()
         uses: actions/upload-artifact@v7
