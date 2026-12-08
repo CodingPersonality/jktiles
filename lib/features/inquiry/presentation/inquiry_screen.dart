@@ -1082,7 +1082,6 @@ class _CustomerDetailsCard extends StatelessWidget {
                           final phoneField = _LabeledInputField(
                             label: 'Phone / WhatsApp',
                             controller: phoneController,
-                            hintText: '9876543210',
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
                             isBoldNumeric: true,
@@ -1134,7 +1133,7 @@ class _LabeledInputField extends StatelessWidget {
   const _LabeledInputField({
     required this.label,
     required this.controller,
-    required this.hintText,
+    this.hintText,
     this.keyboardType,
     this.textInputAction,
     this.isBoldNumeric = false,
@@ -1142,7 +1141,7 @@ class _LabeledInputField extends StatelessWidget {
 
   final String label;
   final TextEditingController controller;
-  final String hintText;
+  final String? hintText;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final bool isBoldNumeric;

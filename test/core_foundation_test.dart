@@ -519,6 +519,7 @@ void main() {
     expect(find.text('Customer Details'), findsOneWidget);
     expect(find.text('Line Items (0)'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsOneWidget);
+    expect(find.text('9876543210'), findsNothing);
 
     // Fill customer details and toggle to compact summary view via Edit -> Done
     await tester.enterText(
@@ -526,7 +527,9 @@ void main() {
       'Aarav Mehta',
     );
     await tester.enterText(
-      find.widgetWithText(TextField, '9876543210'),
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.keyboardType == TextInputType.phone,
+      ),
       '9876543210',
     );
     await tester.enterText(
