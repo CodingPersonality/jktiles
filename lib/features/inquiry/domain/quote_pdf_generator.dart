@@ -37,6 +37,9 @@ class QuotePdfGenerator {
   static const _border = PdfColor.fromInt(0xFFDDD3C8);
   static const _tableBorder = PdfColor.fromInt(0xFFB7ADA3);
   static const _success = PdfColor.fromInt(0xFF2E6A44);
+  static const _warningContainer = PdfColor.fromInt(0xFFFAEBCD);
+  static const _warningBorder = PdfColor.fromInt(0xFF8C5A1E);
+  static const _warningInk = PdfColor.fromInt(0xFF59360B);
 
   static const _weekdays = [
     'Monday',
@@ -77,6 +80,8 @@ class QuotePdfGenerator {
     String statusLabel = 'Estimate',
     DateTime? createdAt,
     bool loadBundledAssets = true,
+    bool isSampleQuotation = false,
+    String? disclaimerText,
   }) async {
     pw.Font? displayFont;
     pw.Font? regularFont;
@@ -149,8 +154,18 @@ class QuotePdfGenerator {
     final displayAddress = _resolveCustomerAddress(site: site, notes: notes);
     final extraNotes = _extractExtraNotes(site: site, notes: notes);
 
+    final effectiveStatus =
+        isSampleQuotation && statusLabel == 'Estimate'
+            ? 'Sample Quotation'
+            : statusLabel;
+    final effectiveDisclaimer = (disclaimerText?.trim().isNotEmpty == true)
+        ? disclaimerText!.trim()
+        : 'Disclaimer: This is a sample quotation, not a final quotation. Quantities and pricing are indicative estimates only.';
+
     final doc = pw.Document(
-      title: 'Quotation - $_companyName ($quoteCode)',
+      title: isSampleQuotation
+          ? 'Sample Quotation - $_companyName ($quoteCode)'
+          : 'Quotation - $_companyName ($quoteCode)',
       author: _companyName,
     );
 
@@ -208,7 +223,7 @@ class QuotePdfGenerator {
         ),
         footer: (context) => _buildFooterBand(
           quoteCode: quoteCode,
-          statusLabel: statusLabel,
+          statusLabel: effectiveStatus,
           pageNumber: context.pageNumber,
           pagesCount: context.pagesCount,
           baseRegular: baseRegular,
@@ -220,6 +235,54 @@ class QuotePdfGenerator {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
+                if (isSampleQuotation) ...[
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: pw.BoxDecoration(
+                      color: _warningContainer,
+                      borderRadius: pw.BorderRadius.circular(6),
+                      border: pw.Border.all(color: _warningBorder, width: 0.8),
+                    ),
+                    child: pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
+                      children: [
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: pw.BoxDecoration(
+                            color: _warningBorder,
+                            borderRadius: pw.BorderRadius.circular(4),
+                          ),
+                          child: pw.Text(
+                            'SAMPLE QUOTATION',
+                            style: pw.TextStyle(
+                              font: baseBold,
+                              fontSize: 7.5,
+                              color: _whiteBg,
+                            ),
+                          ),
+                        ),
+                        pw.SizedBox(width: 8),
+                        pw.Expanded(
+                          child: pw.Text(
+                            cleanText(effectiveDisclaimer),
+                            style: pw.TextStyle(
+                              font: baseBold,
+                              fontSize: 8.5,
+                              color: _warningInk,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(height: 10),
+                ],
                 // Customer Name & Customer Address Strip
                 pw.Row(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,

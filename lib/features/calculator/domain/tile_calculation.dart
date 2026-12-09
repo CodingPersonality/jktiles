@@ -2,19 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/constants/app_constants.dart';
 import '../../catalog/domain/tile_product.dart';
-
-/// Measurement unit used by the user when entering room dimensions.
-enum AreaUnit {
-  feet('ft / sq.ft', 'ft', 'sq.ft'),
-  meters('m / sq.m', 'm', 'sq.m');
-
-  const AreaUnit(this.label, this.lengthSuffix, this.areaSuffix);
-  final String label;
-  final String lengthSuffix;
-  final String areaSuffix;
-}
 
 /// Surface scope for an individual room space.
 enum SpaceSurfaceType {
@@ -55,7 +43,7 @@ class CalculatorRoomTypeCatalog {
   ];
 }
 
-/// Individual project space (with dimensions or total area and area deductions).
+/// Individual project space measured directly in sq.ft.
 @immutable
 class CalculatorRoom {
   const CalculatorRoom({
@@ -63,12 +51,7 @@ class CalculatorRoom {
     required this.name,
     this.roomType = 'None',
     this.spaceType = SpaceSurfaceType.floor,
-    this.useDimensions = true,
-    this.unit = AreaUnit.feet,
-    this.length = 12.0,
-    this.width = 10.0,
-    this.directArea = 120.0,
-    this.deduction = 0.0,
+    this.areaSqFt = 120.0,
     this.isDefault = false,
   });
 
@@ -76,37 +59,17 @@ class CalculatorRoom {
   final String name;
   final String roomType;
   final SpaceSurfaceType spaceType;
-  final bool useDimensions;
-  final AreaUnit unit;
-  final double length;
-  final double width;
-  final double directArea;
-  final double deduction;
+  final double areaSqFt;
   final bool isDefault;
 
-  double get grossRawArea =>
-      useDimensions ? math.max(0.0, length * width) : math.max(0.0, directArea);
-
-  double get netRawArea =>
-      math.max(0.0, grossRawArea - math.max(0.0, deduction));
-
-  double get netAreaSqFt => unit == AreaUnit.feet
-      ? netRawArea
-      : netRawArea * AppConstants.sqMetersToSqFeet;
-
-  double get netAreaSqM => netAreaSqFt / AppConstants.sqMetersToSqFeet;
+  double get netAreaSqFt => math.max(0.0, areaSqFt);
 
   CalculatorRoom copyWith({
     String? id,
     String? name,
     String? roomType,
     SpaceSurfaceType? spaceType,
-    bool? useDimensions,
-    AreaUnit? unit,
-    double? length,
-    double? width,
-    double? directArea,
-    double? deduction,
+    double? areaSqFt,
     bool? isDefault,
   }) {
     return CalculatorRoom(
@@ -114,44 +77,8 @@ class CalculatorRoom {
       name: name ?? this.name,
       roomType: roomType ?? this.roomType,
       spaceType: spaceType ?? this.spaceType,
-      useDimensions: useDimensions ?? this.useDimensions,
-      unit: unit ?? this.unit,
-      length: length ?? this.length,
-      width: width ?? this.width,
-      directArea: directArea ?? this.directArea,
-      deduction: deduction ?? this.deduction,
+      areaSqFt: areaSqFt ?? this.areaSqFt,
       isDefault: isDefault ?? this.isDefault,
-    );
-  }
-
-  /// Switches cleanly between L × W and direct area while preserving net totals.
-  CalculatorRoom withMode(bool nextUseDimensions) {
-    if (nextUseDimensions == useDimensions) return this;
-    if (!nextUseDimensions) {
-      final roundedGross = double.parse((length * width).toStringAsFixed(2));
-      return copyWith(useDimensions: false, directArea: roundedGross);
-    }
-    return copyWith(useDimensions: true);
-  }
-
-  /// Converts room dimensions and deductions cleanly when toggling ft ↔ m.
-  CalculatorRoom withUnit(AreaUnit nextUnit) {
-    if (nextUnit == unit) return this;
-    const ftToMeters = 0.3048;
-    final toMetric = nextUnit == AreaUnit.meters;
-    final lenFactor = toMetric ? ftToMeters : (1.0 / ftToMeters);
-    final areaFactor = toMetric
-        ? (1.0 / AppConstants.sqMetersToSqFeet)
-        : AppConstants.sqMetersToSqFeet;
-
-    double round2(double value) => double.parse(value.toStringAsFixed(2));
-
-    return copyWith(
-      unit: nextUnit,
-      length: round2(length * lenFactor),
-      width: round2(width * lenFactor),
-      directArea: round2(directArea * areaFactor),
-      deduction: round2(deduction * areaFactor),
     );
   }
 }
@@ -217,7 +144,6 @@ class TilePresetSize {
 class TileCalculationResult {
   const TileCalculationResult({
     required this.netAreaSqFt,
-    required this.areaWithWastageSqFt,
     required this.boxesNeeded,
     required this.totalTilesNeeded,
     required this.actualCoveredSqFt,
@@ -225,19 +151,13 @@ class TileCalculationResult {
   });
 
   final double netAreaSqFt;
-  final double areaWithWastageSqFt;
   final int boxesNeeded;
   final int totalTilesNeeded;
   final double actualCoveredSqFt;
   final double? estimatedPrice;
 
-  double get netAreaSqM => netAreaSqFt / AppConstants.sqMetersToSqFeet;
-  double get areaWithWastageSqM =>
-      areaWithWastageSqFt / AppConstants.sqMetersToSqFeet;
-
   static const empty = TileCalculationResult(
     netAreaSqFt: 0,
-    areaWithWastageSqFt: 0,
     boxesNeeded: 0,
     totalTilesNeeded: 0,
     actualCoveredSqFt: 0,
@@ -253,16 +173,13 @@ class TileCalculatorService {
     required double netAreaSqFt,
     required double coverageSqFtPerBox,
     required int tilesPerBox,
-    required double wastagePercent,
     double? pricePerSqFt,
   }) {
     if (netAreaSqFt <= 0 || coverageSqFtPerBox <= 0 || tilesPerBox <= 0) {
       return TileCalculationResult.empty;
     }
 
-    final safeWastage = math.max(0.0, wastagePercent);
-    final areaWithWastage = netAreaSqFt * (1.0 + safeWastage / 100.0);
-    final boxesNeeded = (areaWithWastage / coverageSqFtPerBox).ceil();
+    final boxesNeeded = (netAreaSqFt / coverageSqFtPerBox).ceil();
     final totalTiles = boxesNeeded * tilesPerBox;
     final actualCoveredSqFt = boxesNeeded * coverageSqFtPerBox;
     final estimatedPrice =
@@ -270,7 +187,6 @@ class TileCalculatorService {
 
     return TileCalculationResult(
       netAreaSqFt: netAreaSqFt,
-      areaWithWastageSqFt: areaWithWastage,
       boxesNeeded: boxesNeeded,
       totalTilesNeeded: totalTiles,
       actualCoveredSqFt: actualCoveredSqFt,
@@ -278,44 +194,15 @@ class TileCalculatorService {
     );
   }
 
-  static TileCalculationResult calculate({
-    required double rawArea,
-    required AreaUnit unit,
-    required double coverageSqFtPerBox,
-    required int tilesPerBox,
-    required double wastagePercent,
-    double? pricePerSqFt,
-  }) {
-    if (rawArea <= 0 || coverageSqFtPerBox <= 0 || tilesPerBox <= 0) {
-      return TileCalculationResult.empty;
-    }
-
-    final netAreaSqFt = unit == AreaUnit.feet
-        ? rawArea
-        : rawArea * AppConstants.sqMetersToSqFeet;
-
-    return calculateForSqFtArea(
-      netAreaSqFt: netAreaSqFt,
-      coverageSqFtPerBox: coverageSqFtPerBox,
-      tilesPerBox: tilesPerBox,
-      wastagePercent: wastagePercent,
-      pricePerSqFt: pricePerSqFt,
-    );
-  }
-
   static TileCalculationResult calculateForTile({
-    required double rawArea,
-    required AreaUnit unit,
+    required double areaSqFt,
     required TileProduct tile,
-    required double wastagePercent,
     required bool isDealer,
   }) {
-    return calculate(
-      rawArea: rawArea,
-      unit: unit,
+    return calculateForSqFtArea(
+      netAreaSqFt: areaSqFt,
       coverageSqFtPerBox: tile.coverageSqFtPerBox,
       tilesPerBox: tile.tilesPerBox,
-      wastagePercent: wastagePercent,
       pricePerSqFt: tile.priceForRole(isDealer: isDealer),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
@@ -13,12 +14,15 @@ import '../../auth/presentation/auth_providers.dart';
 import '../../catalog/domain/tile_product.dart';
 import '../../catalog/presentation/catalog_providers.dart';
 import '../../catalog/presentation/widgets/tile_swatch_preview.dart';
+import '../../inquiry/domain/inquiry_item.dart';
+import '../../inquiry/domain/quote_formatter.dart';
+import '../../inquiry/domain/quote_pdf_generator.dart';
 import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_calculation.dart';
 import 'calculator_providers.dart';
 
-/// Multi-Room Tile & Box Calculator matching the Terra Atelier Calculator Pro
-/// layout cleanly and responsively across Android & iOS screens.
+/// Multi-Room Tile & Box Calculator with clean total-area entry and
+/// Share Sample Quotation (PDF, Preview, CSV).
 class CalculatorScreen extends ConsumerStatefulWidget {
   const CalculatorScreen({super.key});
 
@@ -126,8 +130,6 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
     final result = await showDialog<_NewRoomInput>(
       context: context,
       builder: (_) => _AddRoomDialog(
-        initialMode: calc.useDimensions,
-        initialUnit: calc.unit,
         nextIndex: calc.nextRoomSeq,
       ),
     );
@@ -137,91 +139,71 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
           name: result.name,
           roomType: result.roomType,
           spaceType: result.spaceType,
-          useDimensions: result.useDimensions,
-          unit: result.unit,
-          length: result.length,
-          width: result.width,
-          directArea: result.directArea,
-          deduction: result.deduction,
+          areaSqFt: result.areaSqFt,
         );
   }
 
-  void _shareSpec(BuildContext context) {
-    final calc = ref.read(calculatorControllerProvider);
-    final result = ref.read(calculatorResultProvider);
-    final companions = ref.read(companionMaterialsProvider);
-    final isDealer = ref.read(authControllerProvider)?.isDealer ?? false;
-
-    final spec = _buildShareSpecText(
-      calc: calc,
-      result: result,
-      companions: companions,
-      isDealer: isDealer,
-    );
-
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.gutterLg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Project Estimate Spec',
-                style: Theme.of(sheetContext).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: AppConstants.gutterMd),
-              TerraCard(
-                tone: TerraCardTone.container,
-                padding: const EdgeInsets.all(AppConstants.gutterMd),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
-                  child: SingleChildScrollView(
-                    child: SelectableText(
-                      spec,
-                      style: TerraTypography.monoSm(
-                        sheetContext,
-                        color: Theme.of(sheetContext).colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppConstants.gutterLg),
-              FilledButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: spec));
-                  if (sheetContext.mounted) {
-                    Navigator.of(sheetContext).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Project specification copied'),
-                      ),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.copy_rounded, size: 18),
-                label: const Text('Copy Specification'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  InquiryItem _buildSampleInquiryItem(
+    CalculatorState calc,
+    TileCalculationResult result,
+  ) {
+    final boxes = result.boxesNeeded > 0 ? result.boxesNeeded : 1;
+    final tile =
+        calc.selectedTile ??
+        TileProduct(
+          id: 'sample-estimate',
+          name: 'Standard Estimate Tile',
+          sku: 'SAMPLE-EST',
+          category: TileCategory.floor,
+          rooms: const [TileRoom.livingRoom],
+          sizeLabel: calc.activePreset.label,
+          widthMm: 600,
+          heightMm: 1200,
+          tilesPerBox: calc.activePreset.tilesPerBox,
+          coverageSqFtPerBox: calc.activePreset.coverageSqFtPerBox,
+          finish: TileFinish.matte,
+          colorName: 'Standard',
+          customerPricePerSqFt: 0,
+          dealerPricePerSqFt: 0,
+          inStock: true,
+          primaryColorHex: 0xFFEAE3DA,
+          veinColorHex: 0xFF604630,
+          description: 'Calculator sample estimate item.',
+        );
+    return InquiryItem(tile: tile, boxes: boxes);
   }
 
-  String _buildShareSpecText({
+  String _buildSampleCsv({
+    required CalculatorState calc,
+    required InquiryItem item,
+    required bool isDealer,
+  }) {
+    final baseCsv = QuoteFormatter.formatCsv(
+      items: [item],
+      isDealer: isDealer,
+    );
+    final buf = StringBuffer()
+      ..writeln('# DISCLAIMER: This is a sample quotation, not a final quotation.')
+      ..write(baseCsv)
+      ..writeln()
+      ..writeln('Space,Scope,Area (sq.ft)');
+    for (final room in calc.rooms) {
+      buf.writeln(
+        '"${room.name.replaceAll('"', '""')}","${room.spaceType.label}",${room.netAreaSqFt.toStringAsFixed(2)}',
+      );
+    }
+    return buf.toString();
+  }
+
+  String _buildSampleSummaryText({
     required CalculatorState calc,
     required TileCalculationResult result,
     required CompanionMaterialsEstimate companions,
     required bool isDealer,
   }) {
     final buffer = StringBuffer()
-      ..writeln('JK Tiles & Ceramics — Project Estimate')
+      ..writeln('JK Tiles Co. — Sample Quotation')
+      ..writeln('DISCLAIMER: This is a sample quotation, not a final quotation.')
       ..writeln(
         calc.selectedTile != null
             ? 'Material: ${calc.selectedTile!.name} (${calc.selectedTile!.sku})'
@@ -230,18 +212,12 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
       ..writeln('Spaces (${calc.rooms.length}):');
     for (final room in calc.rooms) {
       buffer.writeln(
-        '- ${room.name} [${room.spaceType.label}]: '
-        '${TerraFormat.sqFt(room.netAreaSqFt)} '
-        '(${room.netAreaSqM.toStringAsFixed(2)} m²)',
+        '- ${room.name} [${room.spaceType.label}]: ${TerraFormat.sqFt(room.netAreaSqFt)}',
       );
     }
     buffer
       ..writeln('---')
-      ..writeln('Combined Net Area: ${TerraFormat.sqFt(result.netAreaSqFt)}')
-      ..writeln(
-        'With ${calc.wastagePercent.toStringAsFixed(0)}% Wastage: '
-        '${TerraFormat.sqFt(result.areaWithWastageSqFt)}',
-      )
+      ..writeln('Combined Area: ${TerraFormat.sqFt(result.netAreaSqFt)}')
       ..writeln(
         'Supplied Coverage: ${TerraFormat.sqFt(result.actualCoveredSqFt)} '
         '(${result.totalTilesNeeded} tiles / ${result.boxesNeeded} boxes)',
@@ -257,6 +233,251 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
       );
     }
     return buffer.toString();
+  }
+
+  void _shareSampleQuotation(BuildContext context) {
+    final calc = ref.read(calculatorControllerProvider);
+    final result = ref.read(calculatorResultProvider);
+    final companions = ref.read(companionMaterialsProvider);
+    final user = ref.read(authControllerProvider);
+    final isDealer = user?.isDealer ?? false;
+
+    final item = _buildSampleInquiryItem(calc, result);
+    final sampleCode =
+        'SMP-${DateTime.now().year}-${(DateTime.now().millisecondsSinceEpoch % 1000).toString().padLeft(3, '0')}';
+    final fileName = QuotePdfGenerator.buildFileName(sampleCode);
+    final spacesSummary = calc.rooms
+        .map((r) => '${r.name} (${TerraFormat.sqFt(r.netAreaSqFt)})')
+        .join(', ');
+
+    final pdfFuture = QuotePdfGenerator.generate(
+      quoteCode: sampleCode,
+      items: [item],
+      isDealer: isDealer,
+      contactName: user?.name.isNotEmpty == true ? user!.name : 'Sample Client',
+      phone: user?.phone ?? '',
+      site: spacesSummary,
+      notes:
+          'Calculated via Calculator (${TerraFormat.sqFt(result.netAreaSqFt)} total area)',
+      statusLabel: 'Sample Quotation',
+      isSampleQuotation: true,
+    );
+
+    final csvText = _buildSampleCsv(
+      calc: calc,
+      item: item,
+      isDealer: isDealer,
+    );
+    final summaryText = _buildSampleSummaryText(
+      calc: calc,
+      result: result,
+      companions: companions,
+      isDealer: isDealer,
+    );
+
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final colorScheme = theme.colorScheme;
+        final semantic = sheetContext.terraColors;
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppConstants.gutterLg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Share Sample Quotation',
+                  style: theme.textTheme.headlineMedium,
+                ),
+                const SizedBox(height: AppConstants.gutterXs),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.gutterMd,
+                    vertical: AppConstants.gutterSm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: semantic.warningContainer,
+                    borderRadius: BorderRadius.circular(
+                      AppConstants.radiusDefault,
+                    ),
+                    border: Border.all(
+                      color: semantic.warning.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    'Disclaimer: This is a sample quotation, not a final quotation.',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: semantic.onWarningContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                TerraCard(
+                  tone: TerraCardTone.container,
+                  padding: const EdgeInsets.all(AppConstants.gutterMd),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 200),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        summaryText,
+                        style: TerraTypography.monoSm(
+                          sheetContext,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                FutureBuilder<Uint8List>(
+                  future: pdfFuture,
+                  builder: (ctx, snapshot) {
+                    final pdfBytes = snapshot.data;
+                    final ready =
+                        snapshot.connectionState == ConnectionState.done &&
+                        pdfBytes != null;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: !ready
+                              ? null
+                              : () async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  Navigator.of(sheetContext).pop();
+                                  try {
+                                    await Printing.sharePdf(
+                                      bytes: pdfBytes,
+                                      filename: fileName,
+                                    );
+                                  } catch (_) {
+                                    messenger
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Could not open PDF share sheet on this device.',
+                                          ),
+                                        ),
+                                      );
+                                  }
+                                },
+                          icon: snapshot.connectionState == ConnectionState.waiting
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator.adaptive(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.picture_as_pdf_rounded,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            snapshot.hasError
+                                ? 'PDF Generation Failed'
+                                : ready
+                                    ? 'Share as PDF'
+                                    : 'Preparing PDF...',
+                          ),
+                        ),
+                        const SizedBox(height: AppConstants.gutterSm),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: !ready
+                                    ? null
+                                    : () async {
+                                        final messenger = ScaffoldMessenger.of(
+                                          context,
+                                        );
+                                        Navigator.of(sheetContext).pop();
+                                        try {
+                                          await Printing.layoutPdf(
+                                            name: fileName,
+                                            onLayout: (_) async => pdfBytes,
+                                          );
+                                        } catch (_) {
+                                          messenger
+                                            ..hideCurrentSnackBar()
+                                            ..showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Could not open PDF preview on this device.',
+                                                ),
+                                              ),
+                                            );
+                                        }
+                                      },
+                                icon: const Icon(
+                                  Icons.visibility_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Preview'),
+                              ),
+                            ),
+                            const SizedBox(width: AppConstants.gutterSm),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  Navigator.of(sheetContext).pop();
+                                  try {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: csvText),
+                                    );
+                                    messenger
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Sample quotation CSV copied for Excel/Sheets',
+                                          ),
+                                        ),
+                                      );
+                                  } catch (_) {
+                                    messenger
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Could not access clipboard.',
+                                          ),
+                                        ),
+                                      );
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.table_chart_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('CSV'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _handleAddToQuote(
@@ -338,17 +559,10 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
           ),
           const SizedBox(height: AppConstants.gutterLg),
 
-          // 2. Rooms & Deductions — Project Spaces
+          // 2. Rooms — Project Spaces
           _RoomsSectionHeader(
             roomCount: calc.rooms.length,
             onAddRoom: () => _openAddRoomDialog(context),
-          ),
-          const SizedBox(height: AppConstants.gutterMd),
-          _ModeAndUnitBar(
-            useDimensions: calc.useDimensions,
-            unit: calc.unit,
-            onModeChanged: notifier.setUseDimensions,
-            onUnitChanged: notifier.setUnit,
           ),
           const SizedBox(height: AppConstants.gutterMd),
           for (var i = 0; i < calc.rooms.length; i++) ...[
@@ -357,14 +571,11 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
               room: calc.rooms[i],
               canRemove: calc.rooms.length > 1,
               onRemove: () => notifier.removeRoom(calc.rooms[i].id),
-              onChanged: ({name, length, width, directArea, deduction}) {
+              onChanged: ({name, areaSqFt}) {
                 notifier.updateRoomValues(
                   calc.rooms[i].id,
                   name: name,
-                  length: length,
-                  width: width,
-                  directArea: directArea,
-                  deduction: deduction,
+                  areaSqFt: areaSqFt,
                 );
               },
             ),
@@ -373,20 +584,13 @@ class _CalculatorScreenState extends ConsumerState<CalculatorScreen> {
           ],
           const SizedBox(height: AppConstants.gutterLg),
 
-          // 3. Cutting & Breakage Wastage
-          _WastageSectionCard(
-            wastagePercent: calc.wastagePercent,
-            onChanged: notifier.setWastage,
-          ),
-          const SizedBox(height: AppConstants.gutterLg),
-
-          // 4. Project Summary & Actions
+          // 3. Project Summary & Actions
           _SummaryCard(
             result: result,
             isDealer: isDealer,
             hasSelectedTile: calc.selectedTile != null,
             onAddToQuote: () => _handleAddToQuote(context, calc, result),
-            onShareSpec: () => _shareSpec(context),
+            onShareSampleQuotation: () => _shareSampleQuotation(context),
           ),
         ],
       ),
@@ -624,7 +828,7 @@ class _RoomsSectionHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'ROOMS & DEDUCTIONS',
+                'ROOMS',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: colorScheme.primary,
                   letterSpacing: 0.8,
@@ -672,141 +876,6 @@ class _RoomsSectionHeader extends StatelessWidget {
   }
 }
 
-class _ModeAndUnitBar extends StatelessWidget {
-  const _ModeAndUnitBar({
-    required this.useDimensions,
-    required this.unit,
-    required this.onModeChanged,
-    required this.onUnitChanged,
-  });
-
-  final bool useDimensions;
-  final AreaUnit unit;
-  final ValueChanged<bool> onModeChanged;
-  final ValueChanged<AreaUnit> onUnitChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return TerraCard(
-      tone: TerraCardTone.lowest,
-      padding: const EdgeInsets.all(AppConstants.gutterSm),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 320;
-          final modePills = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ControlPill(
-                label: 'L × W',
-                selected: useDimensions,
-                selectedBg: colorScheme.primary,
-                selectedFg: colorScheme.onPrimary,
-                onTap: () => onModeChanged(true),
-              ),
-              const SizedBox(width: AppConstants.gutterXs),
-              _ControlPill(
-                label: 'Total Area',
-                selected: !useDimensions,
-                selectedBg: colorScheme.primary,
-                selectedFg: colorScheme.onPrimary,
-                onTap: () => onModeChanged(false),
-              ),
-            ],
-          );
-
-          final unitPills = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < AreaUnit.values.length; i++) ...[
-                if (i > 0) const SizedBox(width: AppConstants.gutterXs),
-                _ControlPill(
-                  label: AreaUnit.values[i].label,
-                  selected: unit == AreaUnit.values[i],
-                  selectedBg: colorScheme.secondaryContainer,
-                  selectedFg: colorScheme.onSecondaryContainer,
-                  onTap: () => onUnitChanged(AreaUnit.values[i]),
-                ),
-              ],
-            ],
-          );
-
-          if (isWide) {
-            return FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    modePills,
-                    const SizedBox(width: AppConstants.gutterMd),
-                    unitPills,
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: AppConstants.gutterSm,
-            runSpacing: AppConstants.gutterSm,
-            children: [modePills, unitPills],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _ControlPill extends StatelessWidget {
-  const _ControlPill({
-    required this.label,
-    required this.selected,
-    required this.selectedBg,
-    required this.selectedFg,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color selectedBg;
-  final Color selectedFg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-
-    return Material(
-      color: selected ? selectedBg : colorScheme.surfaceContainerLow,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: reduceMotion ? Duration.zero : AppMotion.stateChangeDuration,
-          curve: AppMotion.stateChangeCurve,
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: selected ? selectedFg : colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _RoomEditorCard extends StatefulWidget {
   const _RoomEditorCard({
     super.key,
@@ -821,10 +890,7 @@ class _RoomEditorCard extends StatefulWidget {
   final VoidCallback onRemove;
   final void Function({
     String? name,
-    double? length,
-    double? width,
-    double? directArea,
-    double? deduction,
+    double? areaSqFt,
   }) onChanged;
 
   @override
@@ -833,58 +899,29 @@ class _RoomEditorCard extends StatefulWidget {
 
 class _RoomEditorCardState extends State<_RoomEditorCard> {
   late final TextEditingController _nameController;
-  late final TextEditingController _lenController;
-  late final TextEditingController _widController;
   late final TextEditingController _areaController;
-  late final TextEditingController _deductController;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.room.name);
-    _lenController = TextEditingController(text: _fmtNum(widget.room.length));
-    _widController = TextEditingController(text: _fmtNum(widget.room.width));
     _areaController =
-        TextEditingController(text: _fmtNum(widget.room.directArea));
-    _deductController =
-        TextEditingController(text: _fmtNum(widget.room.deduction));
+        TextEditingController(text: _fmtNum(widget.room.areaSqFt));
   }
 
   @override
   void didUpdateWidget(covariant _RoomEditorCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.room.unit != widget.room.unit ||
-        oldWidget.room.useDimensions != widget.room.useDimensions ||
-        oldWidget.room.length != widget.room.length &&
-            _parse(_lenController.text) != widget.room.length) {
-      _syncController(_lenController, widget.room.length);
-    }
-    if (oldWidget.room.unit != widget.room.unit ||
-        oldWidget.room.width != widget.room.width &&
-            _parse(_widController.text) != widget.room.width) {
-      _syncController(_widController, widget.room.width);
-    }
-    if (oldWidget.room.unit != widget.room.unit ||
-        oldWidget.room.useDimensions != widget.room.useDimensions ||
-        oldWidget.room.directArea != widget.room.directArea &&
-            _parse(_areaController.text) != widget.room.directArea) {
-      _syncController(_areaController, widget.room.directArea);
-    }
-    if (oldWidget.room.unit != widget.room.unit ||
-        oldWidget.room.deduction != widget.room.deduction &&
-            _parse(_deductController.text) != widget.room.deduction) {
-      _syncController(_deductController, widget.room.deduction);
+    if (oldWidget.room.areaSqFt != widget.room.areaSqFt &&
+        _parse(_areaController.text) != widget.room.areaSqFt) {
+      final nextText = _fmtNum(widget.room.areaSqFt);
+      if (_areaController.text != nextText) {
+        _areaController.text = nextText;
+      }
     }
     if (oldWidget.room.name != widget.room.name &&
         _nameController.text != widget.room.name) {
       _nameController.text = widget.room.name;
-    }
-  }
-
-  void _syncController(TextEditingController ctrl, double val) {
-    final nextText = _fmtNum(val);
-    if (ctrl.text != nextText) {
-      ctrl.text = nextText;
     }
   }
 
@@ -902,10 +939,7 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
   @override
   void dispose() {
     _nameController.dispose();
-    _lenController.dispose();
-    _widController.dispose();
     _areaController.dispose();
-    _deductController.dispose();
     super.dispose();
   }
 
@@ -992,56 +1026,11 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
             ],
           ),
           const SizedBox(height: AppConstants.gutterMd),
-          if (room.useDimensions)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: _LabeledNumberInput(
-                    label: 'Length (${room.unit.lengthSuffix})',
-                    controller: _lenController,
-                    onChanged: (v) => widget.onChanged(length: _parse(v)),
-                  ),
-                ),
-                const SizedBox(width: AppConstants.gutterSm),
-                Expanded(
-                  child: _LabeledNumberInput(
-                    label: 'Breadth (${room.unit.lengthSuffix})',
-                    controller: _widController,
-                    onChanged: (v) => widget.onChanged(width: _parse(v)),
-                  ),
-                ),
-                const SizedBox(width: AppConstants.gutterSm),
-                Expanded(
-                  child: _LabeledNumberInput(
-                    label: 'Deduct (${room.unit.areaSuffix})',
-                    controller: _deductController,
-                    onChanged: (v) => widget.onChanged(deduction: _parse(v)),
-                  ),
-                ),
-              ],
-            )
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: _LabeledNumberInput(
-                    label: 'Total Area (${room.unit.areaSuffix})',
-                    controller: _areaController,
-                    onChanged: (v) => widget.onChanged(directArea: _parse(v)),
-                  ),
-                ),
-                const SizedBox(width: AppConstants.gutterSm),
-                Expanded(
-                  child: _LabeledNumberInput(
-                    label: 'Deduct (${room.unit.areaSuffix})',
-                    controller: _deductController,
-                    onChanged: (v) => widget.onChanged(deduction: _parse(v)),
-                  ),
-                ),
-              ],
-            ),
+          _LabeledNumberInput(
+            label: 'Total Area (sq.ft)',
+            controller: _areaController,
+            onChanged: (v) => widget.onChanged(areaSqFt: _parse(v)),
+          ),
           const SizedBox(height: AppConstants.gutterMd),
           const Divider(height: 1),
           const SizedBox(height: AppConstants.gutterSm),
@@ -1050,14 +1039,14 @@ class _RoomEditorCardState extends State<_RoomEditorCard> {
             children: [
               Expanded(
                 child: Text(
-                  'Net Room Area',
+                  'Room Area',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
               const SizedBox(width: AppConstants.gutterSm),
               Flexible(
                 child: Text(
-                  '${TerraFormat.sqFt(room.netAreaSqFt)} · ${room.netAreaSqM.toStringAsFixed(2)} sq.m',
+                  TerraFormat.sqFt(room.netAreaSqFt),
                   textAlign: TextAlign.end,
                   style: TerraTypography.tabular(theme.textTheme.titleSmall),
                 ),
@@ -1122,101 +1111,20 @@ class _LabeledNumberInput extends StatelessWidget {
   }
 }
 
-class _WastageSectionCard extends StatelessWidget {
-  const _WastageSectionCard({
-    required this.wastagePercent,
-    required this.onChanged,
-  });
-
-  final double wastagePercent;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-
-    return TerraCard(
-      tone: TerraCardTone.lowest,
-      padding: const EdgeInsets.all(AppConstants.gutterLg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text.rich(
-            TextSpan(
-              text: 'Cutting & Breakage Wastage: ',
-              style: theme.textTheme.bodyMedium,
-              children: [
-                TextSpan(
-                  text: '${wastagePercent.toStringAsFixed(0)}%',
-                  style: TerraTypography.tabular(theme.textTheme.titleSmall),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppConstants.gutterMd),
-          Row(
-            children: [
-              for (var i = 0; i < 5; i++) ...[
-                if (i > 0) const SizedBox(width: AppConstants.gutterXs),
-                Expanded(
-                  child: Material(
-                    color: wastagePercent == i * 5.0
-                        ? colorScheme.primary
-                        : colorScheme.surfaceContainerLowest,
-                    shape: StadiumBorder(
-                      side: wastagePercent == i * 5.0
-                          ? BorderSide.none
-                          : BorderSide(color: colorScheme.outlineVariant),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => onChanged(i * 5.0),
-                      child: AnimatedContainer(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : AppMotion.stateChangeDuration,
-                        curve: AppMotion.stateChangeCurve,
-                        constraints: const BoxConstraints(minHeight: 40),
-                        alignment: Alignment.center,
-                        child: Text(
-                          '${i * 5}%',
-                          style: TerraTypography.tabular(
-                            theme.textTheme.labelMedium?.copyWith(
-                              color: wastagePercent == i * 5.0
-                                  ? colorScheme.onPrimary
-                                  : colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.result,
     required this.isDealer,
     required this.hasSelectedTile,
     required this.onAddToQuote,
-    required this.onShareSpec,
+    required this.onShareSampleQuotation,
   });
 
   final TileCalculationResult result;
   final bool isDealer;
   final bool hasSelectedTile;
   final VoidCallback onAddToQuote;
-  final VoidCallback onShareSpec;
+  final VoidCallback onShareSampleQuotation;
 
   @override
   Widget build(BuildContext context) {
@@ -1310,15 +1218,8 @@ class _SummaryCard extends StatelessWidget {
           const Divider(height: 1),
           const SizedBox(height: AppConstants.gutterMd),
           _SummaryRow(
-            label: 'Combined Net Area',
-            value:
-                '${TerraFormat.sqFt(result.netAreaSqFt)} · ${result.netAreaSqM.toStringAsFixed(2)} m²',
-          ),
-          const SizedBox(height: AppConstants.gutterSm),
-          _SummaryRow(
-            label: 'With Pattern Wastage',
-            value:
-                '${TerraFormat.sqFt(result.areaWithWastageSqFt)} · ${result.areaWithWastageSqM.toStringAsFixed(2)} m²',
+            label: 'Combined Area',
+            value: TerraFormat.sqFt(result.netAreaSqFt),
           ),
           const SizedBox(height: AppConstants.gutterSm),
           _SummaryRow(
@@ -1346,10 +1247,10 @@ class _SummaryCard extends StatelessWidget {
                     backgroundColor: colorScheme.surfaceContainerLowest,
                     foregroundColor: colorScheme.onSurface,
                   ),
-                  onPressed: onShareSpec,
+                  onPressed: onShareSampleQuotation,
                   icon: const Icon(Icons.share_outlined, size: 18),
                   label: const Text(
-                    'Share Spec',
+                    'Share Sample Quotation',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1404,34 +1305,20 @@ class _NewRoomInput {
     required this.name,
     required this.roomType,
     required this.spaceType,
-    required this.useDimensions,
-    required this.unit,
-    required this.length,
-    required this.width,
-    required this.directArea,
-    required this.deduction,
+    required this.areaSqFt,
   });
 
   final String name;
   final String roomType;
   final SpaceSurfaceType spaceType;
-  final bool useDimensions;
-  final AreaUnit unit;
-  final double length;
-  final double width;
-  final double directArea;
-  final double deduction;
+  final double areaSqFt;
 }
 
 class _AddRoomDialog extends StatefulWidget {
   const _AddRoomDialog({
-    required this.initialMode,
-    required this.initialUnit,
     required this.nextIndex,
   });
 
-  final bool initialMode;
-  final AreaUnit initialUnit;
   final int nextIndex;
 
   @override
@@ -1441,34 +1328,13 @@ class _AddRoomDialog extends StatefulWidget {
 class _AddRoomDialogState extends State<_AddRoomDialog> {
   String _roomType = 'None';
   SpaceSurfaceType _spaceType = SpaceSurfaceType.floor;
-  late bool _useDimensions;
-  late AreaUnit _unit;
 
-  late final TextEditingController _lenCtrl;
-  late final TextEditingController _widCtrl;
-  late final TextEditingController _deductCtrl;
-  late final TextEditingController _totalAreaCtrl;
-  late final TextEditingController _customNameCtrl;
+  final _totalAreaCtrl = TextEditingController(text: '120');
+  final _customNameCtrl = TextEditingController();
   String? _customNameError;
 
   @override
-  void initState() {
-    super.initState();
-    _useDimensions = widget.initialMode;
-    _unit = widget.initialUnit;
-    final isMetric = _unit == AreaUnit.meters;
-    _lenCtrl = TextEditingController(text: isMetric ? '3.66' : '12');
-    _widCtrl = TextEditingController(text: isMetric ? '3.05' : '10');
-    _deductCtrl = TextEditingController(text: '0');
-    _totalAreaCtrl = TextEditingController(text: isMetric ? '11.15' : '120');
-    _customNameCtrl = TextEditingController();
-  }
-
-  @override
   void dispose() {
-    _lenCtrl.dispose();
-    _widCtrl.dispose();
-    _deductCtrl.dispose();
     _totalAreaCtrl.dispose();
     _customNameCtrl.dispose();
     super.dispose();
@@ -1477,40 +1343,6 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
   double _parse(String v) {
     final parsed = double.tryParse(v.trim()) ?? 0.0;
     return (parsed.isNaN || parsed < 0) ? 0.0 : parsed;
-  }
-
-  void _switchUnit(AreaUnit nextUnit) {
-    if (nextUnit == _unit) return;
-    const ftToM = 0.3048;
-    final toMetric = nextUnit == AreaUnit.meters;
-    final lenFactor = toMetric ? ftToM : (1.0 / ftToM);
-    final areaFactor = toMetric
-        ? (1.0 / AppConstants.sqMetersToSqFeet)
-        : AppConstants.sqMetersToSqFeet;
-
-    String convert(String raw, double factor) {
-      final val = _parse(raw) * factor;
-      return double.parse(val.toStringAsFixed(2)).toString();
-    }
-
-    setState(() {
-      _unit = nextUnit;
-      _lenCtrl.text = convert(_lenCtrl.text, lenFactor);
-      _widCtrl.text = convert(_widCtrl.text, lenFactor);
-      _deductCtrl.text = convert(_deductCtrl.text, areaFactor);
-      _totalAreaCtrl.text = convert(_totalAreaCtrl.text, areaFactor);
-    });
-  }
-
-  void _switchMode(bool nextUseDimensions) {
-    if (nextUseDimensions == _useDimensions) return;
-    setState(() {
-      if (!nextUseDimensions) {
-        final gross = _parse(_lenCtrl.text) * _parse(_widCtrl.text);
-        _totalAreaCtrl.text = double.parse(gross.toStringAsFixed(2)).toString();
-      }
-      _useDimensions = nextUseDimensions;
-    });
   }
 
   Future<void> _pickRoomType(BuildContext context) async {
@@ -1634,101 +1466,11 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
                   ],
                 ),
                 const SizedBox(height: AppConstants.gutterMd),
-                Text('Measurement', style: theme.textTheme.labelMedium),
-                const SizedBox(height: AppConstants.gutterXs),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        label: const Center(child: Text('L × W')),
-                        selected: _useDimensions,
-                        onSelected: (_) => _switchMode(true),
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.gutterSm),
-                    Expanded(
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        label: const Center(child: Text('Total Area')),
-                        selected: !_useDimensions,
-                        onSelected: (_) => _switchMode(false),
-                      ),
-                    ),
-                  ],
+                _LabeledNumberInput(
+                  label: 'Total Area (sq.ft)',
+                  controller: _totalAreaCtrl,
+                  onChanged: (_) {},
                 ),
-                const SizedBox(height: AppConstants.gutterMd),
-                Text('Unit', style: theme.textTheme.labelMedium),
-                const SizedBox(height: AppConstants.gutterXs),
-                Row(
-                  children: [
-                    for (var i = 0; i < AreaUnit.values.length; i++) ...[
-                      if (i > 0) const SizedBox(width: AppConstants.gutterSm),
-                      Expanded(
-                        child: ChoiceChip(
-                          showCheckmark: false,
-                          label: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(AreaUnit.values[i].label),
-                            ),
-                          ),
-                          selected: _unit == AreaUnit.values[i],
-                          onSelected: (_) => _switchUnit(AreaUnit.values[i]),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: AppConstants.gutterMd),
-                if (_useDimensions)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _LabeledNumberInput(
-                          label: 'Length (${_unit.lengthSuffix})',
-                          controller: _lenCtrl,
-                          onChanged: (_) {},
-                        ),
-                      ),
-                      const SizedBox(width: AppConstants.gutterXs),
-                      Expanded(
-                        child: _LabeledNumberInput(
-                          label: 'Breadth (${_unit.lengthSuffix})',
-                          controller: _widCtrl,
-                          onChanged: (_) {},
-                        ),
-                      ),
-                      const SizedBox(width: AppConstants.gutterXs),
-                      Expanded(
-                        child: _LabeledNumberInput(
-                          label: 'Deduct',
-                          controller: _deductCtrl,
-                          onChanged: (_) {},
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _LabeledNumberInput(
-                          label: 'Total Area (${_unit.areaSuffix})',
-                          controller: _totalAreaCtrl,
-                          onChanged: (_) {},
-                        ),
-                      ),
-                      const SizedBox(width: AppConstants.gutterSm),
-                      Expanded(
-                        child: _LabeledNumberInput(
-                          label: 'Deduct (${_unit.areaSuffix})',
-                          controller: _deductCtrl,
-                          onChanged: (_) {},
-                        ),
-                      ),
-                    ],
-                  ),
                 const SizedBox(height: AppConstants.gutterLg),
                 Row(
                   children: [
@@ -1762,12 +1504,7 @@ class _AddRoomDialogState extends State<_AddRoomDialog> {
                               name: resolvedName,
                               roomType: _roomType,
                               spaceType: _spaceType,
-                              useDimensions: _useDimensions,
-                              unit: _unit,
-                              length: _parse(_lenCtrl.text),
-                              width: _parse(_widCtrl.text),
-                              directArea: _parse(_totalAreaCtrl.text),
-                              deduction: _parse(_deductCtrl.text),
+                              areaSqFt: _parse(_totalAreaCtrl.text),
                             ),
                           );
                         },
@@ -1815,7 +1552,8 @@ class _RoomTypePickerSheetState extends State<_RoomTypePickerSheet> {
   void _updateScrollCue() {
     if (!mounted || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
-    final hasMore = pos.maxScrollExtent > 8 && pos.pixels < pos.maxScrollExtent - 16;
+    final hasMore =
+        pos.maxScrollExtent > 8 && pos.pixels < pos.maxScrollExtent - 16;
     if (hasMore != _canScrollMore) {
       setState(() => _canScrollMore = hasMore);
     }

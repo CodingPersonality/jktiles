@@ -80,28 +80,24 @@ void main() {
     expect(retried, isTrue);
   });
 
-  test('TileCalculatorService calculates boxes in feet and meters accurately', () {
-    // 12 x 10 = 120 sq.ft, +10% wastage = 132 sq.ft, 15.5 sq.ft/box => ceil(8.516) = 9 boxes
-    final feetResult = TileCalculatorService.calculate(
-      rawArea: 120,
-      unit: AreaUnit.feet,
+  test('TileCalculatorService calculates boxes directly from sq.ft area accurately', () {
+    // 120 sq.ft / 15.5 sq.ft/box => ceil(7.742) = 8 boxes
+    final result = TileCalculatorService.calculateForSqFtArea(
+      netAreaSqFt: 120,
       coverageSqFtPerBox: 15.5,
       tilesPerBox: 2,
-      wastagePercent: 10,
       pricePerSqFt: 100,
     );
-    expect(feetResult.netAreaSqFt, 120);
-    expect(feetResult.boxesNeeded, 9);
-    expect(feetResult.totalTilesNeeded, 18);
-    expect(feetResult.estimatedPrice, closeTo(9 * 15.5 * 100, 0.01));
+    expect(result.netAreaSqFt, 120);
+    expect(result.boxesNeeded, 8);
+    expect(result.totalTilesNeeded, 16);
+    expect(result.estimatedPrice, closeTo(8 * 15.5 * 100, 0.01));
 
     // Zero or negative area safely returns empty result
-    final zeroResult = TileCalculatorService.calculate(
-      rawArea: 0,
-      unit: AreaUnit.meters,
+    final zeroResult = TileCalculatorService.calculateForSqFtArea(
+      netAreaSqFt: 0,
       coverageSqFtPerBox: 15.5,
       tilesPerBox: 2,
-      wastagePercent: 10,
     );
     expect(zeroResult.boxesNeeded, 0);
   });
@@ -177,7 +173,7 @@ void main() {
     expect(find.text('Nero Marquina Royale'), findsNothing);
   });
 
-  testWidgets('Calculator dimensions update room area and box count live', (
+  testWidgets('Calculator Total Area updates room area and box count live without LxW or wastage', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -190,16 +186,18 @@ void main() {
     await tester.tap(find.text('Calculator'));
     await tester.pumpAndSettle();
 
-    // Update Length (12 -> 16) and Breadth (10 -> 20) on Random Room
-    final lenField = find.widgetWithText(TextField, '12');
-    final widField = find.widgetWithText(TextField, '10');
-    await tester.enterText(lenField, '16');
-    await tester.enterText(widField, '20');
+    expect(find.text('Cutting & Breakage Wastage: 10%'), findsNothing);
+    expect(find.text('L × W'), findsNothing);
+    expect(find.text('m / sq.m'), findsNothing);
+
+    // Update Total Area (120 -> 320) on Random Room
+    final areaField = find.widgetWithText(TextField, '120');
+    await tester.enterText(areaField, '320');
     await tester.pumpAndSettle();
 
-    // 16 * 20 = 320 sq.ft, +10% = 352 sq.ft, 15.5 sq.ft/box => ceil(22.71) = 23 boxes
-    expect(find.text('23'), findsOneWidget);
-    expect(find.text('320.00 sq.ft · 29.73 m²'), findsOneWidget);
+    // 320 / 15.5 sq.ft/box => ceil(20.645) = 21 boxes
+    expect(find.text('21'), findsOneWidget);
+    expect(find.text('320.00 sq.ft'), findsNWidgets(2));
   });
 
   testWidgets('Compare tiles flow adds tiles and opens CompareScreen', (
@@ -340,7 +338,7 @@ void main() {
     await tester.tap(calcBtn);
     await tester.pumpAndSettle();
     expect(find.text('TOTAL BOXES'), findsOneWidget);
-    expect(find.text('Combined Net Area'), findsOneWidget);
+    expect(find.text('Combined Area'), findsOneWidget);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
@@ -352,7 +350,7 @@ void main() {
     addTearDown(container.dispose);
 
     final notifier = container.read(calculatorControllerProvider.notifier);
-    // Default Random Room is 12 x 10 = 120 sq.ft
+    // Default Random Room is 120 sq.ft
     final initial = container.read(calculatorControllerProvider);
     expect(initial.rooms.single.name, 'Random Room');
     expect(initial.rooms.single.isDefault, isTrue);
@@ -363,12 +361,7 @@ void main() {
       name: 'Kitchen',
       roomType: 'Kitchen Tiles',
       spaceType: SpaceSurfaceType.wall,
-      useDimensions: true,
-      unit: AreaUnit.feet,
-      length: 10,
-      width: 10,
-      directArea: 100,
-      deduction: 20,
+      areaSqFt: 80,
     );
 
     final afterFirstAdd = container.read(calculatorControllerProvider);
@@ -382,26 +375,21 @@ void main() {
       name: 'Bedroom',
       roomType: 'Bedroom Tiles',
       spaceType: SpaceSurfaceType.floor,
-      useDimensions: true,
-      unit: AreaUnit.feet,
-      length: 12,
-      width: 10,
-      directArea: 120,
-      deduction: 0,
+      areaSqFt: 120,
     );
 
     final calc = container.read(calculatorControllerProvider);
     expect(calc.rooms.length, 2);
     expect(calc.totalNetAreaSqFt, closeTo(200.0, 0.01));
 
-    // +10% wastage = 220 sq.ft / 15.5 = ceil(14.19) = 15 boxes -> 232.5 sq.ft supplied
+    // 200 sq.ft / 15.5 = ceil(12.903) = 13 boxes -> 201.5 sq.ft supplied
     final result = container.read(calculatorResultProvider);
-    expect(result.boxesNeeded, 15);
-    expect(result.actualCoveredSqFt, closeTo(232.5, 0.01));
+    expect(result.boxesNeeded, 13);
+    expect(result.actualCoveredSqFt, closeTo(201.5, 0.01));
 
     final companions = container.read(companionMaterialsProvider);
-    expect(companions.adhesiveBags, 6);
-    expect(companions.groutKg, 5);
+    expect(companions.adhesiveBags, 5);
+    expect(companions.groutKg, 4);
     expect(companions.spacerPacks, 3);
 
     // Removing room returns cleanly to 80 sq.ft and never deletes the last room
@@ -410,7 +398,7 @@ void main() {
     expect(container.read(calculatorControllerProvider).rooms.length, 1);
   });
 
-  testWidgets('Calculator Pro replaces Random Room on first Add Room and appends on second at 390px', (
+  testWidgets('Calculator Pro replaces Random Room on first Add Room and opens Share Sample Quotation at 390px', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -432,6 +420,8 @@ void main() {
     expect(find.text('Random Room'), findsOneWidget);
     expect(find.text('Project Spaces (1)'), findsOneWidget);
     expect(find.byType(Slider), findsNothing);
+    expect(find.text('Share Spec'), findsNothing);
+    expect(find.text('Cutting & Breakage Wastage: 10%'), findsNothing);
 
     // User adds a tile from the material picker
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
@@ -443,19 +433,16 @@ void main() {
     expect(find.text('JK-CAL-1200'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
 
-    final wastage15 = find.text('15%');
-    await tester.ensureVisible(wastage15);
-    await tester.tap(wastage15);
-    await tester.pumpAndSettle();
-    expect(find.text('Cutting & Breakage Wastage: 15%'), findsOneWidget);
-
-    // First Add Room replaces Random Room
+    // First Add Room replaces Random Room (no LxW, Deduct, or sq.m fields)
     final addRoomBtn = find.text('Add Room');
     await tester.ensureVisible(addRoomBtn);
     await tester.tap(addRoomBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('Room Type'), findsOneWidget);
+    expect(find.text('L × W'), findsNothing);
+    expect(find.text('m / sq.m'), findsNothing);
+    expect(find.text('Deduct'), findsNothing);
     await tester.tap(find.text('Room Type'));
     await tester.pumpAndSettle();
 
@@ -495,7 +482,31 @@ void main() {
     expect(find.text('Home Office'), findsOneWidget);
     expect(find.text('Project Spaces (2)'), findsOneWidget);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
-    expect(find.text('Share Spec'), findsOneWidget);
+    final shareSampleBtn = find.text('Share Sample Quotation');
+    expect(shareSampleBtn, findsOneWidget);
+
+    // Open Share Sample Quotation sheet -> verify disclaimer + Share as PDF, Preview, CSV options
+    await tester.ensureVisible(shareSampleBtn);
+    await tester.tap(shareSampleBtn);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Disclaimer: This is a sample quotation, not a final quotation.'),
+      findsOneWidget,
+    );
+    expect(find.text('Share as PDF'), findsOneWidget);
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('CSV'), findsOneWidget);
+
+    final csvBtn = find.text('CSV');
+    await tester.ensureVisible(csvBtn);
+    await tester.tap(csvBtn);
+    await tester.pump();
+    // Allow Clipboard.setData platform channel call to resolve before settling.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.text('Share as PDF'), findsNothing);
+    expect(find.text('Sample quotation CSV copied for Excel/Sheets'), findsOneWidget);
   });
 
   testWidgets('Inquiry Quote Pro supports client toggle, Add Tile, Discount & GST, Drafts, and Save Quote on 390px mobile', (
@@ -642,6 +653,20 @@ void main() {
 
     expect(bytes.length, greaterThan(500));
     expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
+
+    final sampleBytes = await QuotePdfGenerator.generate(
+      quoteCode: 'SMP-2026-001',
+      items: items,
+      isDealer: false,
+      contactName: 'Walk-in Client',
+      phone: '',
+      site: 'Kitchen (120.00 sq.ft)',
+      loadBundledAssets: false,
+      isSampleQuotation: true,
+    );
+    expect(sampleBytes.length, greaterThan(500));
+    expect(ascii.decode(sampleBytes.sublist(0, 5)), '%PDF-');
+    expect(sampleBytes.length, isNot(equals(bytes.length)));
   });
 
   test('SalesmanLedgerSummary computes chronological running balance and totals', () {
