@@ -929,7 +929,7 @@ void main() {
   });
 
   testWidgets(
-    'Password Recovery sheet supports sending reset email and in-app link/code reset on 390px phone',
+    'Password Recovery sheet supports sending reset email without Use Link / Code option',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -947,6 +947,7 @@ void main() {
       await tester.tap(find.text('Forgot Password?'));
       await tester.pumpAndSettle();
       expect(find.text('Password Recovery'), findsOneWidget);
+      expect(find.text('Use Link / Code'), findsNothing);
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Registered Team Email ID'),
@@ -956,25 +957,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Reset Link Sent'), findsOneWidget);
 
-      await tester.tap(find.text('Reset In App With Link / Code'));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Email Reset Link or Code'),
-        'https://jktiles-app-2026.web.app/auth-action.html?mode=resetPassword&oobCode=TEST_OOB_123',
-      );
-      await tester.tap(find.text('Verify Link / Code'));
-      await tester.pumpAndSettle();
-      expect(find.text('Verified account: arjun.rao@jktiles.example'), findsOneWidget);
-
-      await tester.enterText(
-        find.widgetWithText(TextField, 'New Password (8+ chars)'),
-        'JkTiles2026',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Confirm New Password'),
-        'JkTiles2026',
-      );
-      await tester.tap(find.text('Update Password'));
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.text('Password Recovery'), findsNothing);
     },
