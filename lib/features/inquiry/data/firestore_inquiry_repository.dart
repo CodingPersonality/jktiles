@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/error_handler.dart';
 import '../../auth/domain/app_user.dart';
-import '../../catalog/data/tile_catalog_repository.dart';
 import '../../catalog/domain/tile_product.dart';
 import '../domain/inquiry_item.dart';
 import 'inquiry_repository.dart';
@@ -40,31 +39,27 @@ class FirestoreInquiryRepository implements InquiryRepository {
         final rawItems = data['items'] as List<dynamic>? ?? const [];
         final items = rawItems.whereType<Map<String, dynamic>>().map((m) {
           final tileId = m['tileId'] as String? ?? '';
-          final matchedTile = LocalSeedTileCatalogRepository.seedTiles
-              .cast<TileProduct?>()
-              .firstWhere((t) => t?.id == tileId, orElse: () => null);
           final unitRate = (m['unitPricePerSqFt'] as num?)?.toDouble();
-          final tile = matchedTile ??
-              TileProduct(
-                id: tileId,
-                name: m['tileName'] as String? ?? 'Tile',
-                sku: m['sku'] as String? ?? tileId,
-                category: TileCategory.floor,
-                rooms: const [TileRoom.livingRoom],
-                sizeLabel: m['sizeLabel'] as String? ?? '',
-                widthMm: 600,
-                heightMm: 600,
-                tilesPerBox: 1,
-                coverageSqFtPerBox:
-                    (m['coverageSqFtPerBox'] as num?)?.toDouble() ?? 15.5,
-                finish: TileFinish.matte,
-                colorName: '',
-                ratePerSqFt: unitRate ?? 0,
-                inStock: true,
-                primaryColorHex: 0xFF34373D,
-                veinColorHex: 0xFFD4AF37,
-                description: '',
-              );
+          final tile = TileProduct(
+            id: tileId,
+            name: m['tileName'] as String? ?? 'Tile',
+            sku: m['sku'] as String? ?? tileId,
+            category: TileCategory.floor,
+            rooms: const [TileRoom.livingRoom],
+            sizeLabel: m['sizeLabel'] as String? ?? '',
+            widthMm: 600,
+            heightMm: 600,
+            tilesPerBox: 1,
+            coverageSqFtPerBox:
+                (m['coverageSqFtPerBox'] as num?)?.toDouble() ?? 15.5,
+            finish: TileFinish.matte,
+            colorName: '',
+            ratePerSqFt: unitRate ?? 0,
+            inStock: true,
+            primaryColorHex: 0xFFF3EFE6,
+            veinColorHex: 0xFF7A5E46,
+            description: '',
+          );
           return InquiryItem(
             tile: tile,
             boxes: (m['boxes'] as num?)?.toInt() ?? 1,

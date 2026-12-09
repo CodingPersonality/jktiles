@@ -7,12 +7,12 @@ import '../data/firestore_tile_catalog_repository.dart';
 import '../data/tile_catalog_repository.dart';
 import '../domain/tile_product.dart';
 
-/// Repository provider using Cloud Firestore when initialized, else local seed.
+/// Repository provider using Cloud Firestore when initialized, else in-memory store.
 final tileCatalogRepositoryProvider = Provider<TileCatalogRepository>((ref) {
   if (Firebase.apps.isNotEmpty) {
     return FirestoreTileCatalogRepository();
   }
-  return LocalSeedTileCatalogRepository();
+  return LocalTileCatalogRepository();
 });
 
 /// Loads the tile catalog.

@@ -50,7 +50,6 @@ class AppConstants {
   static const String inquiryHistoryRoute = '/inquiry-history';
   static const String salesmenRoute = '/salesmen';
   static const String accountRoute = '/account';
-  static const String statusRoute = '/diagnostics';
 
   // Conversion constants
   static const double sqMetersToSqFeet = 10.7639104167;

@@ -177,9 +177,17 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
 
                     if (filtered.isEmpty) {
                       return Center(
-                        child: Text(
-                          'No tiles match "$_query".',
-                          style: theme.textTheme.bodyLarge,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppConstants.gutterXl),
+                          child: Text(
+                            _query.isEmpty
+                                ? 'No tiles in catalog yet.\nTap + Add Tile below to create your first product.'
+                                : 'No tiles match "$_query".',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                         ),
                       );
                     }

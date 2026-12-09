@@ -10,7 +10,7 @@ class AppConfig {
   /// Current application environment label (override via `--dart-define`).
   static const String environment = String.fromEnvironment(
     'APP_ENV',
-    defaultValue: 'development',
+    defaultValue: 'production',
   );
 
   static bool get isProduction => environment == 'production';

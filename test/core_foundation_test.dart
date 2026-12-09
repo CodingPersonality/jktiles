@@ -16,7 +16,6 @@ import 'package:jktiles/features/auth/domain/app_user.dart';
 import 'package:jktiles/routes/app_router.dart';
 import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
-import 'package:jktiles/features/catalog/data/tile_catalog_repository.dart';
 import 'package:jktiles/features/catalog/domain/tile_product.dart';
 import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
 import 'package:jktiles/features/inquiry/domain/inquiry_item.dart';
@@ -24,6 +23,8 @@ import 'package:jktiles/features/inquiry/domain/quote_formatter.dart';
 import 'package:jktiles/features/inquiry/domain/quote_pdf_generator.dart';
 import 'package:jktiles/features/salesmen/domain/salesman_models.dart';
 import 'package:jktiles/shared/widgets/error_view.dart';
+
+import 'test_fixtures.dart';
 
 void main() {
   testWidgets('Dark Atelier Appearance toggle switches cleanly between light and dark', (
@@ -102,7 +103,7 @@ void main() {
   });
 
   test('filterTiles filters by query, room, finish, and stock status', () {
-    const tiles = LocalSeedTileCatalogRepository.seedTiles;
+    final tiles = TestFixtures.tiles;
 
     final outdoor = filterTiles(
       tiles,
@@ -132,7 +133,7 @@ void main() {
   });
 
   test('QuoteFormatter generates text summary and valid CSV output with custom rate', () {
-    final tile = LocalSeedTileCatalogRepository.seedTiles.first;
+    final tile = TestFixtures.tiles.first;
     final items = [InquiryItem(tile: tile, boxes: 4, customRatePerSqFt: 110)];
 
     final text = QuoteFormatter.formatTextSummary(
@@ -159,8 +160,9 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: JKtilesApp(),
+      ProviderScope(
+        overrides: TestFixtures.providerOverrides(),
+        child: const JKtilesApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -176,7 +178,7 @@ void main() {
     expect(find.text('In Stock'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
     expect(find.text('JK-CAL-1200'), findsOneWidget);
-    expect(find.textContaining('Glossy · 600 × 1200 mm'), findsOneWidget);
+    expect(find.textContaining('Glossy · 600 × 1200 mm'), findsNWidgets(2));
 
     // Favorite toggle + filter work
     await tester.tap(find.byTooltip('Save favorite').first);
@@ -199,7 +201,9 @@ void main() {
   testWidgets('Admin Catalog Editor blocks non-admin and adds tile for admin', (
     WidgetTester tester,
   ) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: TestFixtures.providerOverrides(),
+    );
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
@@ -299,8 +303,9 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      const ProviderScope(
-        child: JKtilesApp(),
+      ProviderScope(
+        overrides: TestFixtures.providerOverrides(),
+        child: const JKtilesApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -322,7 +327,7 @@ void main() {
   });
 
   test('TileCalculatorService.calculateForTile applies custom rate override accurately', () {
-    final tile = LocalSeedTileCatalogRepository.seedTiles.first; // 15.5 sq.ft/box
+    final tile = TestFixtures.tiles.first; // 15.5 sq.ft/box
     final result = TileCalculatorService.calculateForTile(
       areaSqFt: 200,
       tile: tile,
@@ -342,8 +347,9 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      const ProviderScope(
-        child: JKtilesApp(),
+      ProviderScope(
+        overrides: TestFixtures.providerOverrides(),
+        child: const JKtilesApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -419,8 +425,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const ProviderScope(
-        child: JKtilesApp(),
+      ProviderScope(
+        overrides: TestFixtures.providerOverrides(),
+        child: const JKtilesApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -545,7 +552,7 @@ void main() {
   });
 
   test('QuotePdfGenerator builds valid PDF document with custom rate, discount, and GST', () async {
-    final tiles = LocalSeedTileCatalogRepository.seedTiles;
+    final tiles = TestFixtures.tiles;
     final items = [
       InquiryItem(tile: tiles[0], boxes: 4, customRatePerSqFt: 125),
       InquiryItem(tile: tiles[1], boxes: 2),
@@ -694,8 +701,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        const ProviderScope(
-          child: JKtilesApp(),
+        ProviderScope(
+          overrides: TestFixtures.providerOverrides(),
+          child: const JKtilesApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -709,7 +717,7 @@ void main() {
 
       expect(find.text('Team Summary'), findsOneWidget);
       expect(find.text('Arjun Rao'), findsOneWidget);
-      expect(find.text('Meera Kulkarni'), findsOneWidget);
+      expect(find.text('Vikram Nair'), findsOneWidget);
 
       // Search filters salesmen live
       await tester.enterText(
@@ -730,7 +738,7 @@ void main() {
       expect(find.text('Arjun Rao'), findsNothing);
 
       // Back to All and open Arjun Rao's live ledger
-      final allChip = find.text('All (4)');
+      final allChip = find.text('All (2)');
       await tester.ensureVisible(allChip);
       await tester.tap(allChip);
       await tester.pumpAndSettle();
@@ -740,10 +748,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ACCOUNT BALANCE'), findsOneWidget);
-      expect(find.text('INV-2026-869'), findsOneWidget);
+      expect(find.text('RCP-2026-109'), findsOneWidget);
       await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -350));
       await tester.pumpAndSettle();
-      expect(find.text('RCP-2026-412'), findsOneWidget);
+      expect(find.text('INV-2026-412'), findsOneWidget);
 
       // Record a new live ledger sale entry
       await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 350));
@@ -783,7 +791,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [authGateEnabledProvider.overrideWithValue(true)],
+          overrides: TestFixtures.providerOverrides(authGateEnabled: true),
           child: const JKtilesApp(),
         ),
       );
@@ -800,7 +808,7 @@ void main() {
       // Sign in with an Admin-provisioned salesman account
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Team Email ID'),
-        'arjun.rao@jktiles.example',
+        'arjun.rao@jktiles.co',
       );
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Password'),
@@ -827,8 +835,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        const ProviderScope(
-          child: JKtilesApp(),
+        ProviderScope(
+          overrides: TestFixtures.providerOverrides(),
+          child: const JKtilesApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -910,7 +919,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [authGateEnabledProvider.overrideWithValue(true)],
+          overrides: TestFixtures.providerOverrides(authGateEnabled: true),
           child: const JKtilesApp(),
         ),
       );
@@ -923,7 +932,7 @@ void main() {
 
       await tester.enterText(
         find.widgetWithText(TextField, 'Registered Team Email ID'),
-        'arjun.rao@jktiles.example',
+        'arjun.rao@jktiles.co',
       );
       await tester.tap(find.text('Send Reset Link'));
       await tester.pumpAndSettle();
@@ -945,7 +954,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [authGateEnabledProvider.overrideWithValue(true)],
+          overrides: TestFixtures.providerOverrides(authGateEnabled: true),
           child: const JKtilesApp(),
         ),
       );
@@ -960,7 +969,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Set New Password'), findsOneWidget);
-      expect(find.text('Verified account: arjun.rao@jktiles.example'), findsOneWidget);
+      expect(find.text('Verified account: arjun.rao@jktiles.co'), findsOneWidget);
 
       await tester.enterText(
         find.widgetWithText(TextFormField, 'New Password *'),

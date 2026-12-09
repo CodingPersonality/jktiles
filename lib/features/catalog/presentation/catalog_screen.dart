@@ -117,6 +117,8 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                   ),
                   data: (tiles) {
                     if (tiles.isEmpty) {
+                      final hasFilters = filter.hasActiveFilters;
+                      final isAdmin = user?.isAdmin ?? false;
                       return Center(
                         child: TerraCard(
                           tone: TerraCardTone.container,
@@ -125,31 +127,48 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.search_off_rounded,
+                                hasFilters
+                                    ? Icons.search_off_rounded
+                                    : Icons.inventory_2_outlined,
                                 size: 42,
                                 color: colorScheme.onSurfaceVariant,
                               ),
                               const SizedBox(height: AppConstants.gutterMd),
                               Text(
-                                'No Matching Tiles Found',
+                                hasFilters
+                                    ? 'No Matching Tiles Found'
+                                    : 'No Tiles in Catalog Yet',
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: AppConstants.gutterXs),
                               Text(
-                                'Try clearing a filter or searching by tile size or finish.',
+                                hasFilters
+                                    ? 'Try clearing a filter or searching by tile size or finish.'
+                                    : isAdmin
+                                    ? 'Add your first tile from Admin Catalog Editor to start quoting.'
+                                    : 'Catalog items added by your team admin will appear here.',
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodySmall,
                               ),
                               const SizedBox(height: AppConstants.gutterLg),
-                              OutlinedButton(
-                                onPressed: () {
-                                  _searchController.clear();
-                                  ref
-                                      .read(catalogFilterProvider.notifier)
-                                      .clearAll();
-                                },
-                                child: const Text('Reset Filters'),
-                              ),
+                              if (hasFilters)
+                                OutlinedButton(
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    ref
+                                        .read(catalogFilterProvider.notifier)
+                                        .clearAll();
+                                  },
+                                  child: const Text('Reset Filters'),
+                                )
+                              else if (isAdmin)
+                                FilledButton.icon(
+                                  onPressed: () => context.push(
+                                    AppConstants.adminTileFormRoute,
+                                  ),
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('Add First Tile'),
+                                ),
                             ],
                           ),
                         ),

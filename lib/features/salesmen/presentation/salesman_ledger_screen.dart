@@ -1409,7 +1409,7 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
                 controller: _tileController,
                 decoration: const InputDecoration(
                   labelText: 'Tile / Payment Description',
-                  hintText: 'e.g. Calacatta Gold 600×1200 or NEFT Receipt',
+                  hintText: 'e.g. Floor Tile 600×1200 or NEFT Receipt',
                 ),
               ),
               const SizedBox(height: AppConstants.gutterSm),

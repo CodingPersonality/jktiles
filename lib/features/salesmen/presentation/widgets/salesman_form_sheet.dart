@@ -151,7 +151,7 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Full Name *',
-                  hintText: 'e.g. Arjun Rao',
+                  hintText: 'e.g. Full Name',
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {

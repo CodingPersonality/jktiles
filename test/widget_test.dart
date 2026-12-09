@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jktiles/app.dart';
 import 'package:jktiles/core/theme/responsive.dart';
 
+import 'test_fixtures.dart';
+
 void main() {
-  testWidgets('Catalog loads and navigates across Tile Detail Calculator, Inquiry, and Account', (
+  testWidgets('Empty production catalog shows clean empty state with no dummy data', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -15,7 +17,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Catalog tab renders seeded tiles without a separate Calculator tab
+    expect(find.text('JK Tiles Co.'), findsOneWidget);
+    expect(find.text('No Tiles in Catalog Yet'), findsOneWidget);
+    expect(find.text('Calacatta Aurelia Gold'), findsNothing);
+
+    await tester.tap(find.text('Salesmen'));
+    await tester.pumpAndSettle();
+    expect(find.text('No salesmen added yet'), findsOneWidget);
+    expect(find.text('Arjun Rao'), findsNothing);
+  });
+
+  testWidgets('Catalog loads test fixtures and navigates across Tile Detail, Inquiry, and Account', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: TestFixtures.providerOverrides(),
+        child: const JKtilesApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Catalog tab renders tiles without a separate Calculator tab
     expect(find.text('JK Tiles Co.'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
     expect(find.text('Calculator'), findsNothing);
@@ -35,19 +58,24 @@ void main() {
     expect(find.text('Quote & Inquiry'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsOneWidget);
 
-    // Navigate to Account tab
+    // Navigate to Account tab: clean production UI without diagnostics/preview banners
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(find.text('Account & Role'), findsOneWidget);
-    expect(find.text('Cloud Sync: Preview Mode'), findsOneWidget);
+    expect(find.text('Dark Atelier Appearance'), findsOneWidget);
+    expect(find.text('Foundation Diagnostics'), findsNothing);
+    expect(find.text('Cloud Sync: Preview Mode'), findsNothing);
+    expect(find.text('Firebase Cloud Connected'), findsNothing);
+    expect(find.text('Salesman Preview'), findsNothing);
   });
 
   testWidgets('App removes Customer MRP and Dealer Rate labels across Catalog and Account', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: JKtilesApp(),
+      ProviderScope(
+        overrides: TestFixtures.providerOverrides(),
+        child: const JKtilesApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -60,7 +88,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dealer Preview'), findsNothing);
-    expect(find.text('Salesman Preview'), findsOneWidget);
   });
 
   test('Responsive sizeClassForWidth classifies breakpoints accurately', () {

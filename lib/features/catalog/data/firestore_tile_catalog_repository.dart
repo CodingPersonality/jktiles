@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../core/errors/app_exception.dart';
-import '../../../core/errors/error_handler.dart';
 import '../domain/tile_product.dart';
 import 'tile_catalog_repository.dart';
 
@@ -17,23 +16,22 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
   Future<List<TileProduct>> fetchTiles() async {
     try {
       final snapshot = await _firestore.collection('tiles').get();
-      if (snapshot.docs.isEmpty) {
-        return LocalSeedTileCatalogRepository.seedTiles;
-      }
-
       final tiles = snapshot.docs
           .map((doc) => _fromFirestore(doc.id, doc.data()))
           .toList()
         ..sort((a, b) => a.sku.compareTo(b.sku));
 
       return tiles;
-    } catch (e, st) {
-      ErrorHandler.logError(
-        e,
-        stackTrace: st,
-        context: 'FirestoreTileCatalog.fetchTiles',
+    } on FirebaseException catch (e) {
+      throw NetworkException(
+        e.message ?? 'Could not load catalog. Check your connection and retry.',
+        cause: e,
       );
-      return LocalSeedTileCatalogRepository.seedTiles;
+    } catch (e) {
+      throw NetworkException(
+        'Could not load catalog. Check your connection and retry.',
+        cause: e,
+      );
     }
   }
 

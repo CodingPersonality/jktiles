@@ -7,7 +7,6 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/terra_components.dart';
-import '../domain/app_user.dart';
 import 'auth_providers.dart';
 
 /// Team Member & Admin Account screen connected to Firebase Auth & Firestore.
@@ -197,35 +196,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TerraCard(
-            tone: TerraCardTone.container,
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Icon(
-                firebaseConnected
-                    ? Icons.cloud_done_rounded
-                    : Icons.cloud_off_rounded,
-                color: colorScheme.primary,
-              ),
-              title: Text(
-                firebaseConnected
-                    ? 'Firebase Cloud Connected'
-                    : 'Cloud Sync: Preview Mode',
-              ),
-              subtitle: Text(
-                firebaseConnected
-                    ? 'Synced with jktiles-app-2026 (Company Team Access).'
-                    : 'Running with local catalog & session auth.',
-              ),
-              trailing: TerraStatusPill(
-                label: firebaseConnected ? 'Live' : 'Offline',
-                tone: firebaseConnected
-                    ? TerraPillTone.success
-                    : TerraPillTone.warning,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppConstants.gutterLg),
           if (user != null) ...[
             if (user.mustChangePassword) ...[
               TerraCard(
@@ -285,7 +255,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                             ),
                             Text(
                               user.email.isEmpty
-                                  ? 'Preview Session'
+                                  ? 'Team Account'
                                   : user.email,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
@@ -402,17 +372,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           )
                         : const Text('Sign In'),
                   ),
-                  if (!firebaseConnected) ...[
-                    const SizedBox(height: AppConstants.gutterMd),
-                    const Divider(),
-                    const SizedBox(height: AppConstants.gutterMd),
-                    OutlinedButton(
-                      onPressed: () => ref
-                          .read(authControllerProvider.notifier)
-                          .enterPreviewRole(UserRole.salesman),
-                      child: const Text('Salesman Preview'),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -452,31 +411,19 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ],
           TerraCard(
             padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                SwitchListTile.adaptive(
-                  title: const Text('Dark Atelier Appearance'),
-                  subtitle: Text(
-                    isDark
-                        ? 'Deep Espresso & Almond active'
-                        : 'Warm Stone & Umber active',
-                  ),
-                  value: isDark,
-                  onChanged: (enabled) {
-                    ref
-                        .read(themeModeProvider.notifier)
-                        .setThemeMode(enabled ? ThemeMode.dark : ThemeMode.light);
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.verified_outlined),
-                  title: const Text('Foundation Diagnostics'),
-                  subtitle: const Text('App version, environment & platform info'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => context.push(AppConstants.statusRoute),
-                ),
-              ],
+            child: SwitchListTile.adaptive(
+              title: const Text('Dark Atelier Appearance'),
+              subtitle: Text(
+                isDark
+                    ? 'Deep Espresso & Almond active'
+                    : 'Warm Stone & Umber active',
+              ),
+              value: isDark,
+              onChanged: (enabled) {
+                ref
+                    .read(themeModeProvider.notifier)
+                    .setThemeMode(enabled ? ThemeMode.dark : ThemeMode.light);
+              },
             ),
           ),
         ],

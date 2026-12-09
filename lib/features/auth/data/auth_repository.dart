@@ -53,34 +53,16 @@ abstract interface class AuthRepository {
   Future<void> signOut();
 }
 
-/// Local preview implementation used in offline widget tests.
+/// In-memory auth repository used when Firebase Auth is unavailable (e.g. unit tests).
 class PreviewAuthRepository implements AuthRepository {
+  PreviewAuthRepository({
+    AppUser? initialUser,
+    List<AppUser>? initialTeamAccounts,
+  }) : _currentUser = initialUser,
+       _teamAccounts = List<AppUser>.from(initialTeamAccounts ?? const []);
+
   AppUser? _currentUser;
-  final List<AppUser> _teamAccounts = [
-    const AppUser(
-      id: 'slm-arjun',
-      name: 'Arjun Rao',
-      email: 'arjun.rao@jktiles.example',
-      role: UserRole.salesman,
-      companyName: 'JK Tiles Co. · Indiranagar',
-      salesmanCode: 'JK-SLM-01',
-      territory: 'East Bengaluru',
-      phone: '9845011223',
-      isPreviewSession: true,
-      isActive: true,
-    ),
-    const AppUser(
-      id: 'team-office',
-      name: 'Suresh Iyer',
-      email: 'suresh.office@jktiles.example',
-      role: UserRole.team,
-      companyName: 'JK Tiles Co. · HQ',
-      territory: 'Bengaluru HQ',
-      phone: '9620052112',
-      isPreviewSession: true,
-      isActive: true,
-    ),
-  ];
+  final List<AppUser> _teamAccounts;
   final _teamController = StreamController<List<AppUser>>.broadcast();
 
   void _emitTeam() {
@@ -137,7 +119,9 @@ class PreviewAuthRepository implements AuthRepository {
     if (code.isEmpty) {
       throw StateError('Invalid or missing reset code.');
     }
-    return 'arjun.rao@jktiles.example';
+    return _teamAccounts.isNotEmpty
+        ? _teamAccounts.first.email
+        : 'team@jktiles.co';
   }
 
   @override

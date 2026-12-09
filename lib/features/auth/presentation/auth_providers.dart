@@ -125,24 +125,22 @@ class AuthController extends Notifier<AppUser?> {
     );
   }
 
-  /// Quick preview switcher used in offline tests / unconfigured preview mode.
+  /// Session helper used in offline tests when Firebase Auth is absent.
   void enterPreviewRole(UserRole role, {bool isAdmin = false}) {
     state = AppUser(
       id: 'preview-${role.name}',
       name: isAdmin
           ? 'JK Tiles Co. Admin'
           : (role == UserRole.dealer
-                ? 'JK Partner Studio'
-                : (role == UserRole.team
-                      ? 'Suresh Iyer'
-                      : 'Arjun Rao')),
+                ? 'Partner Studio'
+                : (role == UserRole.team ? 'Team Member' : 'Salesman')),
       email: isAdmin
-          ? 'admin@jktiles.example'
+          ? 'admin@jktiles.co'
           : (role == UserRole.dealer
-                ? 'dealer@jktiles.example'
+                ? 'partner@jktiles.co'
                 : (role == UserRole.team
-                      ? 'team@jktiles.example'
-                      : 'arjun.rao@jktiles.example')),
+                      ? 'team@jktiles.co'
+                      : 'salesman@jktiles.co')),
       role: role,
       companyName: (role == UserRole.dealer || role == UserRole.team)
           ? 'JK Tiles Co. · Team'
