@@ -69,6 +69,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
             tile: tile,
             boxes: (m['boxes'] as num?)?.toInt() ?? 1,
             customRatePerSqFt: unitRate,
+            customSqFt: (m['customSqFt'] as num?)?.toDouble(),
           );
         }).toList();
 
@@ -123,6 +124,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
               'sizeLabel': item.tile.sizeLabel,
               'boxes': item.boxes,
               'coverageSqFtPerBox': item.tile.coverageSqFtPerBox,
+              if (item.customSqFt != null) 'customSqFt': item.customSqFt,
               'unitPricePerSqFt': item.effectiveRatePerSqFt,
             },
           )

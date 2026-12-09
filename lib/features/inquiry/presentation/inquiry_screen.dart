@@ -527,6 +527,22 @@ class _LineItemCardState extends ConsumerState<_LineItemCard> {
     return parsed;
   }
 
+  Future<void> _showEditLineItemDialog(BuildContext context) async {
+    final item = widget.item;
+    final notifier = ref.read(inquiryItemsProvider.notifier);
+    final result = await showDialog<(double, double)>(
+      context: context,
+      builder: (_) => _EditLineItemDialog(item: item),
+    );
+    if (result != null && mounted) {
+      notifier.updateSqFt(
+        item.tile.id,
+        result.$1,
+        ratePerSqFt: result.$2,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -586,6 +602,25 @@ class _LineItemCardState extends ConsumerState<_LineItemCard> {
                           ),
                         ),
                         const SizedBox(width: AppConstants.gutterSm),
+                        InkWell(
+                          onTap: () => _showEditLineItemDialog(context),
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.radiusSm,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'Edit',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.gutterXs),
                         InkWell(
                           onTap: () => notifier.removeTile(item.tile.id),
                           borderRadius: BorderRadius.circular(
@@ -807,6 +842,7 @@ class _GrandTotalSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final gstBreakdown = GstInclusiveBreakdown.fromGrossTotal(grandTotal);
 
     return TerraCard(
       tone: TerraCardTone.container,
@@ -877,28 +913,35 @@ class _GrandTotalSummaryCard extends StatelessWidget {
           const SizedBox(height: AppConstants.gutterMd),
           Divider(height: 1, color: colorScheme.outlineVariant),
           const SizedBox(height: AppConstants.gutterMd),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Total Coverage',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppConstants.gutterSm),
-              Text(
-                TerraFormat.sqFt(totalSqFt),
-                textAlign: TextAlign.right,
-                style: TerraTypography.tabular(
-                  theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
+          _SummaryDetailRow(
+            label: 'Total Coverage',
+            value: TerraFormat.sqFt(totalSqFt),
+            emphasizeValue: true,
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          _SummaryDetailRow(
+            label: 'Taxable Amount (Excl. GST)',
+            value: TerraFormat.inr(gstBreakdown.taxableAmount),
+            emphasizeValue: true,
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          Text(
+            'GST (${gstBreakdown.gstPercent}% Included)',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          _SummaryDetailRow(
+            label: 'CGST (${gstBreakdown.halfRateLabel}%)',
+            value: '+${TerraFormat.inr(gstBreakdown.cgst)}',
+            indent: 12,
+          ),
+          const SizedBox(height: 2),
+          _SummaryDetailRow(
+            label: 'SGST (${gstBreakdown.halfRateLabel}%)',
+            value: '+${TerraFormat.inr(gstBreakdown.sgst)}',
+            indent: 12,
           ),
           const SizedBox(height: AppConstants.gutterLg),
           LayoutBuilder(
@@ -948,6 +991,228 @@ class _GrandTotalSummaryCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SummaryDetailRow extends StatelessWidget {
+  const _SummaryDetailRow({
+    required this.label,
+    required this.value,
+    this.indent = 0,
+    this.emphasizeValue = false,
+  });
+
+  final String label;
+  final String value;
+  final double indent;
+  final bool emphasizeValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(left: indent),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppConstants.gutterSm),
+          Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TerraTypography.tabular(
+              theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: emphasizeValue ? FontWeight.w600 : FontWeight.w500,
+                color: emphasizeValue
+                    ? colorScheme.onSurface
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditLineItemDialog extends StatefulWidget {
+  const _EditLineItemDialog({required this.item});
+
+  final InquiryItem item;
+
+  @override
+  State<_EditLineItemDialog> createState() => _EditLineItemDialogState();
+}
+
+class _EditLineItemDialogState extends State<_EditLineItemDialog> {
+  late final TextEditingController _sqFtController;
+  late final TextEditingController _rateController;
+  String? _sqFtError;
+
+  String _fmtNum(double v) {
+    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
+    return double.parse(v.toStringAsFixed(2)).toString();
+  }
+
+  double _parse(String raw) {
+    final parsed = double.tryParse(raw.trim());
+    if (parsed == null || parsed.isNaN || parsed < 0) return 0.0;
+    return parsed;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sqFtController = TextEditingController(
+      text: _fmtNum(widget.item.totalSqFt),
+    );
+    final initialRate = widget.item.effectiveRatePerSqFt;
+    _rateController = TextEditingController(
+      text: initialRate > 0 ? _fmtNum(initialRate) : '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _sqFtController.dispose();
+    _rateController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tile = widget.item.tile;
+    final sqFtVal = _parse(_sqFtController.text);
+    final rateVal = _parse(_rateController.text);
+    final estBoxes = sqFtVal > 0 && tile.coverageSqFtPerBox > 0
+        ? (sqFtVal / tile.coverageSqFtPerBox).ceil().clamp(1, 100000)
+        : 0;
+    final estSubtotal = sqFtVal * rateVal;
+
+    return AlertDialog(
+      title: Text(
+        'Edit ${tile.name}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${tile.sku} · ${TerraFormat.sqFt(tile.coverageSqFtPerBox)}/box',
+              style: TerraTypography.monoSm(
+                context,
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppConstants.gutterMd),
+            TextField(
+              controller: _sqFtController,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+              ],
+              style: TerraTypography.tabular(
+                theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              decoration: InputDecoration(
+                labelText: 'Square Feet (sq.ft)',
+                suffixText: 'sq.ft',
+                errorText: _sqFtError,
+              ),
+              onChanged: (_) => setState(() => _sqFtError = null),
+            ),
+            const SizedBox(height: AppConstants.gutterMd),
+            TextField(
+              controller: _rateController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+              ],
+              style: TerraTypography.tabular(
+                theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Rate (₹/sq.ft, Incl. GST)',
+                prefixText: '₹ ',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: AppConstants.gutterMd),
+            Container(
+              padding: const EdgeInsets.all(AppConstants.gutterSm),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(
+                  AppConstants.radiusDefault,
+                ),
+                border: Border.all(color: colorScheme.outlineVariant),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '$estBoxes ${estBoxes == 1 ? 'box' : 'boxes'}',
+                    style: TerraTypography.tabular(
+                      theme.textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    TerraFormat.inr(estSubtotal),
+                    style: TerraTypography.tabular(
+                      theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final nextSqFt = _parse(_sqFtController.text);
+            if (nextSqFt <= 0) {
+              setState(
+                () => _sqFtError = 'Enter square feet greater than 0',
+              );
+              return;
+            }
+            Navigator.of(context).pop((nextSqFt, _parse(_rateController.text)));
+          },
+          child: const Text('Apply'),
+        ),
+      ],
     );
   }
 }

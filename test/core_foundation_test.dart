@@ -145,6 +145,9 @@ void main() {
     expect(text, contains(tile.sku));
     expect(text, contains('110.00/sq.ft'));
     expect(text, contains('4 boxes'));
+    expect(text, contains('Taxable Amount (Excl. 18% GST)'));
+    expect(text, contains('CGST (9%)'));
+    expect(text, contains('SGST (9%)'));
 
     final csv = QuoteFormatter.formatCsv(items: items);
     expect(csv, contains('SKU,Tile Name,Size,Finish,Boxes'));
@@ -485,6 +488,28 @@ void main() {
     expect(find.text('7 boxes'), findsOneWidget);
     expect(find.text('7 Boxes'), findsOneWidget);
 
+    // 18% GST inclusive breakdown after Total Coverage
+    expect(find.text('Total Coverage'), findsOneWidget);
+    expect(find.text('Taxable Amount (Excl. GST)'), findsOneWidget);
+    expect(find.text('GST (18% Included)'), findsOneWidget);
+    expect(find.text('CGST (9%)'), findsOneWidget);
+    expect(find.text('SGST (9%)'), findsOneWidget);
+
+    // Edit button on line item lets user customize sq.ft at the end
+    final editItemBtn = find.text('Edit').last;
+    await tester.ensureVisible(editItemBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(editItemBtn);
+    await tester.pumpAndSettle();
+    final editSqFtField = find.widgetWithText(TextField, 'Square Feet (sq.ft)');
+    expect(editSqFtField, findsOneWidget);
+    await tester.enterText(editSqFtField, '200');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Apply'));
+    await tester.pumpAndSettle();
+    expect(find.text('₹20,000.00'), findsOneWidget);
+    expect(find.textContaining('200.00 sq.ft'), findsWidgets);
+
     // Open Share Quote modal (verifies PDF creation + Copy actions)
     final shareBtn = find.text('Share Quote');
     await tester.ensureVisible(shareBtn);
@@ -559,6 +584,36 @@ void main() {
     expect(sampleBytes.length, greaterThan(500));
     expect(ascii.decode(sampleBytes.sublist(0, 5)), '%PDF-');
     expect(sampleBytes.length, isNot(equals(bytes.length)));
+
+    // Multi-page PDF renders page 1 header cleanly and subsequent pages without header error
+    final multiPageItems = List.generate(
+      18,
+      (i) => InquiryItem(
+        tile: tiles[i % tiles.length],
+        boxes: i + 1,
+        customSqFt: (i + 1) * 15.0,
+      ),
+    );
+    final multiBytes = await QuotePdfGenerator.generate(
+      quoteCode: 'QT-2026-MULTI',
+      items: multiPageItems,
+      contactName: 'Multi Page Builder',
+      phone: '9988776655',
+      site: 'Bengaluru',
+      loadBundledAssets: false,
+    );
+    expect(multiBytes.length, greaterThan(bytes.length));
+    expect(ascii.decode(multiBytes.sublist(0, 5)), '%PDF-');
+  });
+
+  test('GstInclusiveBreakdown excludes 18% GST and splits CGST 9% and SGST 9%', () {
+    final breakdown = GstInclusiveBreakdown.fromGrossTotal(11800.0);
+    expect(breakdown.taxableAmount, closeTo(10000.0, 0.01));
+    expect(breakdown.totalGst, closeTo(1800.0, 0.01));
+    expect(breakdown.cgst, closeTo(900.0, 0.01));
+    expect(breakdown.sgst, closeTo(900.0, 0.01));
+    expect(breakdown.grandTotal, closeTo(11800.0, 0.01));
+    expect(breakdown.halfRateLabel, '9');
   });
 
   test('SalesmanLedgerSummary computes chronological running balance and totals', () {

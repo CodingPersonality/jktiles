@@ -70,7 +70,38 @@ class InquiryItemsNotifier extends Notifier<List<InquiryItem>> {
     }
     state = [
       for (final item in state)
-        if (item.tile.id == tileId) item.copyWith(boxes: boxes) else item,
+        if (item.tile.id == tileId)
+          item.copyWith(boxes: boxes, clearCustomSqFt: true)
+        else
+          item,
+    ];
+  }
+
+  /// Updates an item's total square footage directly and syncs its required
+  /// box count upwards (ceiling) so custom sq.ft overrides persist cleanly.
+  void updateSqFt(
+    String tileId,
+    double sqFt, {
+    double? ratePerSqFt,
+  }) {
+    if (!sqFt.isFinite || sqFt <= 0) {
+      removeTile(tileId);
+      return;
+    }
+    state = [
+      for (final item in state)
+        if (item.tile.id == tileId)
+          item.copyWith(
+            boxes: item.tile.coverageSqFtPerBox > 0
+                ? (sqFt / item.tile.coverageSqFtPerBox)
+                    .ceil()
+                    .clamp(1, 100000)
+                : item.boxes,
+            customSqFt: sqFt,
+            customRatePerSqFt: ratePerSqFt,
+          )
+        else
+          item,
     ];
   }
 

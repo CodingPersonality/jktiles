@@ -3,7 +3,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../core/utils/terra_format.dart';
-import '../presentation/inquiry_providers.dart';
 import 'inquiry_item.dart';
 
 /// Generates the JK Trading Co. architectural A4 Quotation PDF with dynamic
@@ -36,7 +35,6 @@ class QuotePdfGenerator {
   static const _muted = PdfColor.fromInt(0xFF4F453D);
   static const _border = PdfColor.fromInt(0xFFDDD3C8);
   static const _tableBorder = PdfColor.fromInt(0xFFB7ADA3);
-  static const _success = PdfColor.fromInt(0xFF2E6A44);
   static const _warningContainer = PdfColor.fromInt(0xFFFAEBCD);
   static const _warningBorder = PdfColor.fromInt(0xFF8C5A1E);
   static const _warningInk = PdfColor.fromInt(0xFF59360B);
@@ -120,23 +118,16 @@ class QuotePdfGenerator {
         '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
     final dayStr = _weekdays[date.weekday - 1];
 
-    final subtotal = items.fold<double>(
+    final grossTotal = items.fold<double>(
       0.0,
       (sum, item) => sum + item.estimatedCost,
     );
-    final taxState = InquiryTaxDiscountState(
-      discountPercent: discountPercent,
-      gstPercent: gstPercent,
-    );
-    final discountAmt = taxState.discountAmount(subtotal);
-    final gstAmt = taxState.gstAmount(subtotal);
-    final grandTotal = taxState.grandTotal(subtotal);
+    final gstBreakdown = GstInclusiveBreakdown.fromGrossTotal(grossTotal);
+    final taxableAmount = gstBreakdown.taxableAmount;
+    final grandTotal = gstBreakdown.grandTotal;
     final roundedGrandTotal = grandTotal.roundToDouble();
-    final halfGstPercent = gstPercent / 2.0;
-    final halfGstLabel = halfGstPercent == halfGstPercent.roundToDouble()
-        ? halfGstPercent.toInt().toString()
-        : halfGstPercent.toStringAsFixed(1);
-    final halfGstAmt = gstAmt / 2.0;
+    final halfGstLabel = gstBreakdown.halfRateLabel;
+    final halfGstAmt = gstBreakdown.cgst;
 
     final upiUri =
         'upi://pay?pa=${Uri.encodeComponent(_upiId)}'
@@ -172,7 +163,7 @@ class QuotePdfGenerator {
       pw.MultiPage(
         pageTheme: pw.PageTheme(
           pageFormat: PdfPageFormat.a4.landscape,
-          margin: const pw.EdgeInsets.fromLTRB(16, 16, 16, 16),
+          margin: const pw.EdgeInsets.fromLTRB(34, 16, 34, 16),
           theme: pw.ThemeData.withFont(
             base: baseRegular,
             bold: baseBold,
@@ -213,13 +204,15 @@ class QuotePdfGenerator {
             ),
           ),
         ),
-        header: (context) => _buildHeaderBand(
-          headingFont: headingFont,
-          baseRegular: baseRegular,
-          baseBold: baseBold,
-          dateStr: dateStr,
-          dayStr: dayStr,
-        ),
+        header: (context) => context.pageNumber == 1
+            ? _buildHeaderBand(
+                headingFont: headingFont,
+                baseRegular: baseRegular,
+                baseBold: baseBold,
+                dateStr: dateStr,
+                dayStr: dayStr,
+              )
+            : pw.SizedBox(height: 12),
         footer: (context) => _buildFooterBand(
           quoteCode: quoteCode,
           statusLabel: effectiveStatus,
@@ -229,12 +222,7 @@ class QuotePdfGenerator {
           cleanText: cleanText,
         ),
         build: (context) => [
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 20),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                if (isSampleQuotation) ...[
+          if (isSampleQuotation) ...[
                   pw.Container(
                     padding: const pw.EdgeInsets.symmetric(
                       horizontal: 12,
@@ -445,75 +433,64 @@ class QuotePdfGenerator {
                 ),
                 pw.SizedBox(height: 6),
 
-                // 7-Column Materials Schedule Table
-                pw.Container(
-                  decoration: pw.BoxDecoration(
-                    color: _whiteBg,
-                    borderRadius: pw.BorderRadius.circular(8),
-                    border: pw.Border.all(color: _tableBorder, width: 0.8),
-                  ),
-                  child: pw.Table(
-                    border: pw.TableBorder(
-                      horizontalInside:
-                          pw.BorderSide(color: _border, width: 0.7),
-                      verticalInside:
-                          pw.BorderSide(color: _border, width: 0.6),
-                    ),
-                    columnWidths: const {
-                      0: pw.FlexColumnWidth(0.65),
-                      1: pw.FlexColumnWidth(2.6),
-                      2: pw.FlexColumnWidth(1.3),
-                      3: pw.FlexColumnWidth(1.15),
-                      4: pw.FlexColumnWidth(1.5),
-                      5: pw.FlexColumnWidth(1.05),
-                      6: pw.FlexColumnWidth(1.3),
-                    },
-                    children: [
-                      pw.TableRow(
-                        decoration: const pw.BoxDecoration(color: _primary),
-                        children: [
-                          _headerCell(
-                            'S.No.',
-                            baseBold,
-                            align: pw.TextAlign.center,
-                          ),
-                          _headerCell('Tile & SKU', baseBold),
-                          _headerCell('Size', baseBold),
-                          _headerCell(
-                            'Rate (sq.ft)',
-                            baseBold,
-                            align: pw.TextAlign.right,
-                          ),
-                          _headerCell(
-                            'Total Square Feet',
-                            baseBold,
-                            align: pw.TextAlign.right,
-                          ),
-                          _headerCell(
-                            'Qty',
-                            baseBold,
-                            align: pw.TextAlign.right,
-                          ),
-                          _headerCell(
-                            'Amount',
-                            baseBold,
-                            align: pw.TextAlign.right,
-                          ),
-                        ],
-                      ),
-                      for (var i = 0; i < items.length; i++)
-                        _buildMaterialRow(
-                          serial: i + 1,
-                          item: items[i],
-                          shaded: i.isOdd,
-                          baseRegular: baseRegular,
-                          baseBold: baseBold,
-                          codeFont: codeFont,
-                          money: money,
-                          cleanText: cleanText,
+                // 7-Column Materials Schedule Table (directly top-level so MultiPage splits rows cleanly across pages)
+                pw.Table(
+                  border: pw.TableBorder.all(color: _tableBorder, width: 0.8),
+                  columnWidths: const {
+                    0: pw.FlexColumnWidth(0.65),
+                    1: pw.FlexColumnWidth(2.6),
+                    2: pw.FlexColumnWidth(1.3),
+                    3: pw.FlexColumnWidth(1.15),
+                    4: pw.FlexColumnWidth(1.5),
+                    5: pw.FlexColumnWidth(1.05),
+                    6: pw.FlexColumnWidth(1.3),
+                  },
+                  children: [
+                    pw.TableRow(
+                      repeat: true,
+                      decoration: const pw.BoxDecoration(color: _primary),
+                      children: [
+                        _headerCell(
+                          'S.No.',
+                          baseBold,
+                          align: pw.TextAlign.center,
                         ),
-                    ],
-                  ),
+                        _headerCell('Tile & SKU', baseBold),
+                        _headerCell('Size', baseBold),
+                        _headerCell(
+                          'Rate (sq.ft)',
+                          baseBold,
+                          align: pw.TextAlign.right,
+                        ),
+                        _headerCell(
+                          'Total Square Feet',
+                          baseBold,
+                          align: pw.TextAlign.right,
+                        ),
+                        _headerCell(
+                          'Qty',
+                          baseBold,
+                          align: pw.TextAlign.right,
+                        ),
+                        _headerCell(
+                          'Amount',
+                          baseBold,
+                          align: pw.TextAlign.right,
+                        ),
+                      ],
+                    ),
+                    for (var i = 0; i < items.length; i++)
+                      _buildMaterialRow(
+                        serial: i + 1,
+                        item: items[i],
+                        shaded: i.isOdd,
+                        baseRegular: baseRegular,
+                        baseBold: baseBold,
+                        codeFont: codeFont,
+                        money: money,
+                        cleanText: cleanText,
+                      ),
+                  ],
                 ),
                 pw.SizedBox(height: 14),
 
@@ -681,29 +658,21 @@ class QuotePdfGenerator {
                                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                                 children: [
                                   _summaryRow(
-                                    'Tiles Subtotal',
-                                    money(subtotal),
+                                    'Taxable Value (Excl. GST)',
+                                    money(taxableAmount),
                                     baseRegular,
                                     baseBold,
-                                  ),
-                                  pw.SizedBox(height: 5),
-                                  _summaryRow(
-                                    'Trade Discount ($discountPercent%)',
-                                    '-${money(discountAmt)}',
-                                    baseRegular,
-                                    baseBold,
-                                    valueColor: _success,
                                   ),
                                   pw.SizedBox(height: 6),
                                   pw.Text(
-                                    'GST',
+                                    'GST (${gstBreakdown.gstPercent}% Included)',
                                     style: pw.TextStyle(
                                       font: baseRegular,
                                       fontSize: 9.5,
                                       color: _muted,
                                     ),
                                   ),
-                                  pw.SizedBox(height: 3),
+                                  pw.SizedBox(height: 4),
                                   _summaryRow(
                                     'CGST ($halfGstLabel%)',
                                     '+${money(halfGstAmt)}',
@@ -714,7 +683,7 @@ class QuotePdfGenerator {
                                     valueColor: _muted,
                                     fontSize: 8.5,
                                   ),
-                                  pw.SizedBox(height: 2),
+                                  pw.SizedBox(height: 3),
                                   _summaryRow(
                                     'SGST ($halfGstLabel%)',
                                     '+${money(halfGstAmt)}',
@@ -787,9 +756,6 @@ class QuotePdfGenerator {
                     ),
                   ),
                 ],
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -842,34 +808,46 @@ class QuotePdfGenerator {
   }) {
     return pw.Container(
       margin: const pw.EdgeInsets.fromLTRB(0, 4, 0, 14),
-      decoration: const pw.BoxDecoration(
+      decoration: pw.BoxDecoration(
         color: _headerBg,
-        border: pw.Border(bottom: pw.BorderSide(color: _border, width: 0.8)),
+        borderRadius: pw.BorderRadius.circular(8),
+        border: pw.Border.all(color: _border, width: 0.8),
       ),
-      padding: const pw.EdgeInsets.fromLTRB(20, 14, 20, 14),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      padding: const pw.EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Row(
-                  children: [
-                    pw.Container(width: 16, height: 1.5, color: _primary),
-                    pw.SizedBox(width: 6),
-                    pw.Text(
-                      'QUOTATION',
-                      style: pw.TextStyle(
-                        font: baseBold,
-                        fontSize: 7.5,
-                        color: _primary,
-                      ),
-                    ),
-                  ],
+          pw.Center(
+            child: pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 5,
+              ),
+              decoration: pw.BoxDecoration(
+                color: _primary,
+                borderRadius: pw.BorderRadius.circular(999),
+              ),
+              child: pw.Text(
+                'QUOTATION',
+                style: pw.TextStyle(
+                  font: headingFont,
+                  fontSize: 16,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 3.0,
+                  color: _whiteBg,
                 ),
-                pw.SizedBox(height: 4),
+              ),
+            ),
+          ),
+          pw.SizedBox(height: 10),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
                 pw.Text(
                   _companyName,
                   style: pw.TextStyle(
@@ -998,6 +976,8 @@ class QuotePdfGenerator {
               ],
             ),
           ),
+            ],
+          ),
         ],
       ),
     );
@@ -1012,23 +992,17 @@ class QuotePdfGenerator {
     required String Function(String) cleanText,
   }) {
     return pw.Container(
-      margin: const pw.EdgeInsets.fromLTRB(20, 10, 20, 6),
+      margin: const pw.EdgeInsets.fromLTRB(0, 10, 0, 6),
       padding: const pw.EdgeInsets.only(top: 8),
       decoration: const pw.BoxDecoration(
         border: pw.Border(top: pw.BorderSide(color: _border)),
       ),
       child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
           pw.Text(
-            cleanText('Thank you for your business — JK Trading Co., Bengaluru'),
+            cleanText('Page $pageNumber of $pagesCount'),
             style: pw.TextStyle(font: baseRegular, fontSize: 8.5, color: _muted),
-          ),
-          pw.Text(
-            cleanText(
-              'Ref: $quoteCode · $statusLabel · Page $pageNumber of $pagesCount',
-            ),
-            style: pw.TextStyle(font: baseRegular, fontSize: 8, color: _muted),
           ),
         ],
       ),

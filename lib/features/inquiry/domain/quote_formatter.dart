@@ -23,10 +23,6 @@ class QuoteFormatter {
       buffer.writeln('Phone: ${phone.trim()}');
     }
     buffer.writeln('---');
-    final subtotal = items.fold<double>(
-      0.0,
-      (sum, item) => sum + item.estimatedCost,
-    );
     for (final item in items) {
       final rate = item.effectiveRatePerSqFt;
       final itemSubtotal = item.estimatedCost;
@@ -38,26 +34,21 @@ class QuoteFormatter {
       );
     }
     buffer.writeln('---');
-    if (discountPercent > 0 || gstPercent > 0) {
-      final discountAmt = subtotal * (discountPercent / 100.0);
-      final afterDiscount = (subtotal - discountAmt).clamp(
-        0.0,
-        double.infinity,
-      );
-      final gstAmt = afterDiscount * (gstPercent / 100.0);
-      buffer.writeln('Tiles Subtotal: ${TerraFormat.inr(subtotal)}');
-      if (discountPercent > 0) {
-        buffer.writeln(
-          'Discount ($discountPercent%): -${TerraFormat.inr(discountAmt)}',
-        );
-      }
-      if (gstPercent > 0) {
-        buffer.writeln('GST ($gstPercent%): +${TerraFormat.inr(gstAmt)}');
-      }
-      buffer.writeln('Grand Total: ${TerraFormat.inr(total)}');
-    } else {
-      buffer.writeln('Estimated Total: ${TerraFormat.inr(total)}');
-    }
+    final grossTotal = items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedCost,
+    );
+    final gst = GstInclusiveBreakdown.fromGrossTotal(grossTotal);
+    buffer.writeln(
+      'Taxable Amount (Excl. 18% GST): ${TerraFormat.inr(gst.taxableAmount)}',
+    );
+    buffer.writeln(
+      'CGST (${gst.halfRateLabel}%): +${TerraFormat.inr(gst.cgst)}',
+    );
+    buffer.writeln(
+      'SGST (${gst.halfRateLabel}%): +${TerraFormat.inr(gst.sgst)}',
+    );
+    buffer.writeln('Grand Total (Incl. GST): ${TerraFormat.inr(total)}');
     if (notes.trim().isNotEmpty) {
       buffer.writeln('Notes: ${notes.trim()}');
     }
