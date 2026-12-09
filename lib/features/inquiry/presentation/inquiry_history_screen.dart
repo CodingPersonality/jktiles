@@ -1,21 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/terra_components.dart';
-import '../../auth/presentation/auth_providers.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_formatter.dart';
+import '../domain/quote_pdf_generator.dart';
 import 'inquiry_providers.dart';
 import 'quote_export_sheet.dart';
 
-/// Dedicated screen displaying all saved quotes with Load, Share PDF, and Delete.
-class InquiryHistoryScreen extends ConsumerWidget {
+/// Clean history screen listing saved quotations with direct View (PDF) & Share.
+class InquiryHistoryScreen extends ConsumerStatefulWidget {
   const InquiryHistoryScreen({super.key});
+
+  @override
+  ConsumerState<InquiryHistoryScreen> createState() =>
+      _InquiryHistoryScreenState();
+}
+
+class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
+    with WidgetsBindingObserver {
+  bool _isSyncingNow = false;
+  String? _openingPdfId;
 
   static const _months = [
     'Jan',
@@ -32,56 +43,103 @@ class InquiryHistoryScreen extends ConsumerWidget {
     'Dec',
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Future.microtask(_syncAndRefresh);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncAndRefresh();
+    }
+  }
+
+  Future<void> _syncAndRefresh() async {
+    if (_isSyncingNow) return;
+    setState(() => _isSyncingNow = true);
+    try {
+      await ref.read(inquiryHistoryProvider.notifier).refresh();
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncingNow = false);
+      }
+    }
+  }
+
   String _formatShortDate(DateTime dt) {
     final day = dt.day.toString().padLeft(2, '0');
     final month = _months[dt.month - 1];
     return '$day $month';
   }
 
-  String _submissionCode(InquirySubmission submission) {
-    final year = submission.createdAt.year;
-    final digits = submission.id.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
-    final tail = digits.length >= 3
-        ? digits.substring(digits.length - 3).toUpperCase()
-        : digits.toUpperCase().padLeft(3, '0');
-    return 'QT-$year-$tail';
-  }
-
   String _extractAddress(String notes) {
     for (final line in notes.split('\n')) {
       final trimmed = line.trim();
-      if (trimmed.startsWith('Address:')) {
-        return trimmed.substring('Address:'.length).trim();
+      final lower = trimmed.toLowerCase();
+      if (lower.startsWith('address:')) {
+        return trimmed.substring('address:'.length).trim();
       }
-      if (trimmed.startsWith('Site:')) {
-        return trimmed.substring('Site:'.length).trim();
+      if (lower.startsWith('site:')) {
+        return trimmed.substring('site:'.length).trim();
       }
     }
     return '';
   }
 
-  void _loadSubmission(
+  Future<void> _viewSubmissionPdf(
     BuildContext context,
-    WidgetRef ref,
     InquirySubmission entry,
-  ) {
-    ref.read(inquiryItemsProvider.notifier).replaceAll(entry.items);
-    ref.read(inquiryCustomerProvider.notifier).setAll(
-          name: entry.contactName,
-          phone: entry.phone,
-          address: _extractAddress(entry.notes),
-        );
-    final code = _submissionCode(entry);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('Loaded $code into Inquiry')),
+  ) async {
+    if (_openingPdfId != null) return;
+    setState(() => _openingPdfId = entry.id);
+    final code = entry.displayQuoteNumber;
+    final address = _extractAddress(entry.notes);
+    final fileName = QuotePdfGenerator.buildFileName(code);
+
+    try {
+      final pdfBytes = await QuotePdfGenerator.generate(
+        quoteCode: code,
+        items: entry.items,
+        contactName: entry.contactName,
+        phone: entry.phone,
+        site: address,
+        notes: entry.notes,
+        statusLabel: entry.isPendingSync ? 'Pending Sync' : 'Quotation',
+        createdAt: entry.createdAt,
       );
-    context.go(AppConstants.inquiryRoute);
+      if (!context.mounted) return;
+      await Printing.layoutPdf(
+        name: fileName,
+        onLayout: (_) async => pdfBytes,
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Could not open PDF viewer on this device.'),
+            ),
+          );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _openingPdfId = null);
+      }
+    }
   }
 
   void _shareSubmission(BuildContext context, InquirySubmission entry) {
-    final code = _submissionCode(entry);
+    final code = entry.displayQuoteNumber;
     final address = _extractAddress(entry.notes);
     final total = entry.items.fold<double>(
       0.0,
@@ -93,9 +151,9 @@ class InquiryHistoryScreen extends ConsumerWidget {
       contactName: entry.contactName,
       phone: entry.phone,
       notes: entry.notes,
+      quoteNumber: code,
     );
     final csvText = QuoteFormatter.formatCsv(items: entry.items);
-    final status = entry.status == 'Submitted' ? 'Approved' : entry.status;
 
     showQuoteExportSheet(
       context,
@@ -105,45 +163,40 @@ class InquiryHistoryScreen extends ConsumerWidget {
       phone: entry.phone,
       address: address,
       notes: entry.notes,
-      statusLabel: status,
+      statusLabel: entry.isPendingSync ? 'Pending Sync' : 'Quotation',
       createdAt: entry.createdAt,
       summaryText: summaryText,
       csvText: csvText,
     );
   }
 
-  void _deleteSubmission(
-    BuildContext context,
-    WidgetRef ref,
-    InquirySubmission entry,
-  ) {
-    final code = _submissionCode(entry);
-    if (!isFirebaseAvailable) {
-      ref.read(inquiryHistoryProvider.notifier).removePreviewEntry(entry.id);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Removed $code')));
-      return;
-    }
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Submitted cloud quotes are archived permanently.'),
-        ),
-      );
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final history = [...ref.watch(inquiryHistoryProvider)]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final pendingCount = history.where((e) => e.isPendingSync).length;
 
     return AdaptiveScaffold(
       title: 'Inquiry History',
+      actions: [
+        if (pendingCount > 0)
+          Padding(
+            padding: const EdgeInsets.only(right: AppConstants.gutterSm),
+            child: TextButton.icon(
+              onPressed: _isSyncingNow ? null : _syncAndRefresh,
+              icon: _isSyncingNow
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync_rounded, size: 18),
+              label: Text(_isSyncingNow ? 'Syncing' : 'Sync ($pendingCount)'),
+            ),
+          ),
+      ],
       body: history.isEmpty
           ? TerraCard(
               tone: TerraCardTone.lowest,
@@ -191,22 +244,59 @@ class InquiryHistoryScreen extends ConsumerWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Saved Quotes (${history.length})',
-                  style: theme.textTheme.headlineMedium,
+                if (pendingCount > 0) ...[
+                  TerraCard(
+                    tone: TerraCardTone.container,
+                    padding: const EdgeInsets.all(AppConstants.gutterMd),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 20,
+                          color: colorScheme.primary,
+                        ),
+                        const SizedBox(width: AppConstants.gutterSm),
+                        Expanded(
+                          child: Text(
+                            '$pendingCount offline ${pendingCount == 1 ? 'quote' : 'quotes'} waiting for sequential ID sync.',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _isSyncingNow ? null : _syncAndRefresh,
+                          child: const Text('Sync Now'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppConstants.gutterMd),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Saved Quotes (${history.length})',
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Refresh',
+                      onPressed: _isSyncingNow ? null : _syncAndRefresh,
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppConstants.gutterMd),
                 for (var i = 0; i < history.length; i++) ...[
                   if (i > 0) const SizedBox(height: AppConstants.gutterMd),
                   _HistoryQuoteCard(
-                    code: _submissionCode(history[i]),
+                    code: history[i].displayQuoteNumber,
                     entry: history[i],
                     formattedDate: _formatShortDate(history[i].createdAt),
                     address: _extractAddress(history[i].notes),
-                    onLoad: () => _loadSubmission(context, ref, history[i]),
+                    isOpeningPdf: _openingPdfId == history[i].id,
+                    onViewPdf: () => _viewSubmissionPdf(context, history[i]),
                     onShare: () => _shareSubmission(context, history[i]),
-                    onDelete: () =>
-                        _deleteSubmission(context, ref, history[i]),
                   ),
                 ],
               ],
@@ -221,18 +311,18 @@ class _HistoryQuoteCard extends StatelessWidget {
     required this.entry,
     required this.formattedDate,
     required this.address,
-    required this.onLoad,
+    required this.isOpeningPdf,
+    required this.onViewPdf,
     required this.onShare,
-    required this.onDelete,
   });
 
   final String code;
   final InquirySubmission entry;
   final String formattedDate;
   final String address;
-  final VoidCallback onLoad;
+  final bool isOpeningPdf;
+  final VoidCallback onViewPdf;
   final VoidCallback onShare;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +332,6 @@ class _HistoryQuoteCard extends StatelessWidget {
       0.0,
       (sum, item) => sum + item.estimatedCost,
     );
-    final status = entry.status == 'Submitted' ? 'Approved' : entry.status;
 
     return TerraCard(
       tone: TerraCardTone.lowest,
@@ -254,19 +343,23 @@ class _HistoryQuoteCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Wrap(
-                  spacing: AppConstants.gutterSm,
-                  runSpacing: AppConstants.gutterXs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '$code · ${entry.contactName}',
-                      style: theme.textTheme.titleMedium,
+                      style: TerraTypography.tabular(
+                        theme.textTheme.titleMedium,
+                      ),
                     ),
-                    TerraStatusPill(
-                      label: status,
-                      tone: TerraPillTone.success,
-                    ),
+                    if (entry.isPendingSync) ...[
+                      const SizedBox(height: 4),
+                      const TerraStatusPill(
+                        label: 'Offline · Temp ID',
+                        tone: TerraPillTone.warning,
+                        icon: Icons.schedule_rounded,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -306,71 +399,40 @@ class _HistoryQuoteCard extends StatelessWidget {
           const SizedBox(height: AppConstants.gutterMd),
           Row(
             children: [
-              _ActionPill(label: 'Load', onTap: onLoad),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: isOpeningPdf ? null : onViewPdf,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: isOpeningPdf
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                  label: Text(isOpeningPdf ? 'Opening...' : 'View (PDF)'),
+                ),
+              ),
               const SizedBox(width: AppConstants.gutterSm),
-              _ActionPill(label: 'Share', onTap: onShare),
-              const Spacer(),
-              InkWell(
-                onTap: onDelete,
-                borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppConstants.gutterSm,
-                    vertical: 6,
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: onShare,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  child: Text(
-                    'Delete',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colorScheme.error,
-                    ),
-                  ),
+                  icon: const Icon(Icons.share_outlined, size: 17),
+                  label: const Text('Share'),
                 ),
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ActionPill extends StatelessWidget {
-  const _ActionPill({
-    required this.label,
-    required this.onTap,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Material(
-      color: colorScheme.surfaceContainerLow,
-      shape: StadiumBorder(
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 36),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.gutterLg,
-              vertical: 6,
-            ),
-            child: Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colorScheme.onSurface,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

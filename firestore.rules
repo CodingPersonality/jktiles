@@ -81,10 +81,22 @@ rules_version = '2';
 //   - notes: string (required, 0..500 chars)
 //   - items: list (required, 1..50 items)
 //   - totalBoxes: int (required, 1..100000)
+//   - quoteNumber: string (optional, 3..40 chars)
+//   - sequenceNumber: int (optional, 1..10000000)
 //   - createdAt: timestamp (required)
 //   - Readable by active team members for their own inquiries or by admins;
 //     creatable only by active team members attributed to their own UID;
 //     immutable after creation.
+//
+// Collection: counters
+// Document ID: {counterId} (must match '^quotes_[0-9]{4}$')
+// Fields:
+//   - year: int (required, immutable, 2020..2100)
+//   - lastSeq: int (required, 1 on create, strictly resource.data.lastSeq + 1 on update)
+//   - updatedAt: timestamp (required)
+//   - Atomic global quotation sequence counter across all active team members
+//     and admins; readable, creatable (at 1), and incrementable (+1) only by
+//     active team members/admins (isTeamMember()); deletes disallowed.
 //
 // Collection: salesmen
 // Document ID: {salesmanId}
@@ -311,6 +323,8 @@ service cloud.firestore {
                'notes',
                'items',
                'totalBoxes',
+               'quoteNumber',
+               'sequenceNumber',
                'createdAt'
              ]) &&
              data.userId is string &&
@@ -331,7 +345,29 @@ service cloud.firestore {
              data.totalBoxes is int &&
              data.totalBoxes >= 1 &&
              data.totalBoxes <= 100000 &&
+             (!('quoteNumber' in data) ||
+              (data.quoteNumber is string &&
+               data.quoteNumber.size() >= 3 &&
+               data.quoteNumber.size() <= 40)) &&
+             (!('sequenceNumber' in data) ||
+              (data.sequenceNumber is int &&
+               data.sequenceNumber >= 1 &&
+               data.sequenceNumber <= 10000000)) &&
              data.createdAt is timestamp;
+    }
+
+    // Validate global quotation counter schema (called on both create and update)
+    function isValidQuoteCounter(data, counterId) {
+      let counterFields = ['year', 'lastSeq', 'updatedAt'];
+      return counterId.matches('^quotes_[0-9]{4}$') &&
+             hasRequiredFields(counterFields) &&
+             hasOnlyAllowedFields(counterFields) &&
+             data.year is int &&
+             data.year >= 2020 &&
+             data.year <= 2100 &&
+             data.lastSeq is int &&
+             data.lastSeq >= 1 &&
+             data.updatedAt is timestamp;
     }
 
     // Validate tile catalog product schema (called on both create and update)
@@ -571,6 +607,20 @@ service cloud.firestore {
       allow create: if isTeamMember() &&
                        isValidInquiry(request.resource.data);
       allow update, delete: if false;
+    }
+
+    // Global quotation sequence counters: active team member read, create (seq=1),
+    // and atomic +1 increment; deletes disallowed
+    match /counters/{counterId} {
+      allow read: if isTeamMember();
+      allow create: if isTeamMember() &&
+                       isValidQuoteCounter(request.resource.data, counterId) &&
+                       request.resource.data.lastSeq == 1;
+      allow update: if isTeamMember() &&
+                       isValidQuoteCounter(request.resource.data, counterId) &&
+                       request.resource.data.year == resource.data.year &&
+                       request.resource.data.lastSeq == resource.data.lastSeq + 1;
+      allow delete: if false;
     }
 
     // Company Salesmen Directory: active team member read-only, admin-only validated writes

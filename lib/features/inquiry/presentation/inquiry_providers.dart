@@ -321,18 +321,63 @@ final inquiryHistoryProvider =
   InquiryHistoryNotifier.new,
 );
 
+final pendingQuoteSyncCountProvider = Provider<int>((ref) {
+  final history = ref.watch(inquiryHistoryProvider);
+  return history.where((e) => e.isPendingSync).length;
+});
+
 class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
+  Timer? _syncTimer;
+  bool _isSyncing = false;
+
   @override
   List<InquirySubmission> build() {
     ref.watch(authControllerProvider);
+    ref.onDispose(() {
+      _syncTimer?.cancel();
+      _syncTimer = null;
+    });
     if (Firebase.apps.isNotEmpty) {
       unawaited(refresh());
     }
     return const [];
   }
 
+  void _updateSyncMonitor(List<InquirySubmission> entries) {
+    final hasPending = entries.any((e) => e.isPendingSync);
+    if (!hasPending) {
+      _syncTimer?.cancel();
+      _syncTimer = null;
+      return;
+    }
+    if (!Firebase.apps.isNotEmpty || _syncTimer != null) return;
+    _syncTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => unawaited(syncPending()),
+    );
+  }
+
+  Future<int> syncPending() async {
+    if (_isSyncing) return 0;
+    _isSyncing = true;
+    try {
+      final synced = await ref.read(inquiryRepositoryProvider).syncPendingQuotes();
+      final next = await ref.read(inquiryRepositoryProvider).fetchHistory();
+      state = next;
+      _updateSyncMonitor(next);
+      return synced;
+    } finally {
+      _isSyncing = false;
+    }
+  }
+
   Future<void> refresh() async {
-    state = await ref.read(inquiryRepositoryProvider).fetchHistory();
+    await syncPending();
+    if (!_isSyncing) {
+      final next = await ref.read(inquiryRepositoryProvider).fetchHistory();
+      state = next;
+      _updateSyncMonitor(next);
+    }
   }
 
   Future<InquirySubmission> submit({
@@ -352,18 +397,22 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
       createdAt: DateTime.now(),
     );
     final saved = await ref.read(inquiryRepositoryProvider).submitInquiry(draft);
-    // Refresh user state if anonymous sign-in happened during submission.
+    // Refresh user state if auth state updated during submission.
     if (user == null && Firebase.apps.isNotEmpty) {
       ref.invalidate(authControllerProvider);
     }
-    state = [saved, ...state];
+    final next = [saved, ...state];
+    state = next;
+    _updateSyncMonitor(next);
     ref.read(inquiryItemsProvider.notifier).clear();
     return saved;
   }
 
-  /// Removes a preview-only inquiry record from local session history.
+  /// Removes a test-only inquiry record from local session history.
   void removePreviewEntry(String id) {
-    state = state.where((item) => item.id != id).toList();
+    final next = state.where((item) => item.id != id).toList();
+    state = next;
+    _updateSyncMonitor(next);
   }
 }
 

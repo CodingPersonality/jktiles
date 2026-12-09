@@ -18,6 +18,7 @@ import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
 import 'package:jktiles/features/catalog/domain/tile_product.dart';
 import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
+import 'package:jktiles/features/inquiry/data/inquiry_repository.dart';
 import 'package:jktiles/features/inquiry/domain/inquiry_item.dart';
 import 'package:jktiles/features/inquiry/domain/quote_formatter.dart';
 import 'package:jktiles/features/inquiry/domain/quote_pdf_generator.dart';
@@ -544,11 +545,88 @@ void main() {
 
     expect(find.text('Inquiry History'), findsOneWidget);
     expect(find.text('Saved Quotes (1)'), findsOneWidget);
+    expect(find.text('QT-${DateTime.now().year}-01 · Aarav Mehta'), findsOneWidget);
     expect(find.text('14 MG Road, Bengaluru'), findsOneWidget);
-    expect(find.text('Approved'), findsOneWidget);
-    expect(find.text('Load'), findsOneWidget);
+    expect(find.text('Approved'), findsNothing);
+    expect(find.text('Load'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('View (PDF)'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
-    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  test('Sequential Quote IDs increment globally across salesmen and sync offline temp IDs', () async {
+    final repo = LocalInquiryRepository();
+    final tile = TestFixtures.tiles.first;
+    final items = [InquiryItem(tile: tile, boxes: 4)];
+
+    InquirySubmission makeSubmission({
+      required String id,
+      required String name,
+      required UserRole role,
+      required DateTime createdAt,
+    }) => InquirySubmission(
+      id: id,
+      contactName: name,
+      phone: '9876543210',
+      role: role,
+      items: items,
+      notes: 'Address: Bengaluru',
+      createdAt: createdAt,
+    );
+
+    // Salesman 1 creates 2 online quotes -> QT-2026-01, QT-2026-02
+    final q1 = await repo.submitInquiry(
+      makeSubmission(
+        id: 'a1',
+        name: 'Aarav',
+        role: UserRole.salesman,
+        createdAt: DateTime(2026, 12, 10, 9, 0),
+      ),
+    );
+    final q2 = await repo.submitInquiry(
+      makeSubmission(
+        id: 'a2',
+        name: 'Bhavya',
+        role: UserRole.salesman,
+        createdAt: DateTime(2026, 12, 10, 9, 5),
+      ),
+    );
+    expect(q1.displayQuoteNumber, 'QT-2026-01');
+    expect(q1.isPendingSync, isFalse);
+    expect(q2.displayQuoteNumber, 'QT-2026-02');
+
+    // Device goes offline -> gets temporary code QT-2026-TMP-01
+    repo.isOffline = true;
+    final offline1 = await repo.submitInquiry(
+      makeSubmission(
+        id: 'a3',
+        name: 'Charan',
+        role: UserRole.salesman,
+        createdAt: DateTime(2026, 12, 10, 9, 10),
+      ),
+    );
+    expect(offline1.displayQuoteNumber, 'QT-2026-TMP-01');
+    expect(offline1.isPendingSync, isTrue);
+
+    // Another salesman creates quote online while offline device is disconnected -> QT-2026-03
+    repo.isOffline = false;
+    final q3 = await repo.submitInquiry(
+      makeSubmission(
+        id: 'a4',
+        name: 'Deepak',
+        role: UserRole.salesman,
+        createdAt: DateTime(2026, 12, 10, 9, 15),
+      ),
+    );
+    expect(q3.displayQuoteNumber, 'QT-2026-03');
+
+    // Offline device reconnects and syncs -> temporary quote becomes QT-2026-04
+    final syncedCount = await repo.syncPendingQuotes();
+    expect(syncedCount, 1);
+    final history = await repo.fetchHistory();
+    final charanQuote = history.firstWhere((e) => e.contactName == 'Charan');
+    expect(charanQuote.displayQuoteNumber, 'QT-2026-04');
+    expect(charanQuote.isPendingSync, isFalse);
   });
 
   test('QuotePdfGenerator builds valid PDF document with custom rate, discount, and GST', () async {

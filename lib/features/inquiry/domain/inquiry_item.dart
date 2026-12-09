@@ -3,6 +3,14 @@ import 'package:flutter/foundation.dart';
 import '../../auth/domain/app_user.dart';
 import '../../catalog/domain/tile_product.dart';
 
+/// Formats a sequential database quote ID like `QT-2026-01`, `QT-2026-02`, ...
+String formatSequentialQuoteNumber(int year, int sequence) =>
+    'QT-$year-${sequence.toString().padLeft(2, '0')}';
+
+/// Formats a temporary offline quote ID like `QT-2026-TMP-01` until synced.
+String formatTempQuoteNumber(int year, int tempSequence) =>
+    'QT-$year-TMP-${tempSequence.toString().padLeft(2, '0')}';
+
 /// A single tile SKU, box quantity, and customizable rate inside a quote.
 @immutable
 class InquiryItem {
@@ -38,6 +46,59 @@ class InquiryItem {
         : (customRatePerSqFt ?? this.customRatePerSqFt),
     customSqFt: clearCustomSqFt ? null : (customSqFt ?? this.customSqFt),
   );
+
+  Map<String, dynamic> toJson() => {
+    'tileId': tile.id,
+    'tileName': tile.name,
+    'sku': tile.sku,
+    'sizeLabel': tile.sizeLabel,
+    'widthMm': tile.widthMm,
+    'heightMm': tile.heightMm,
+    'tilesPerBox': tile.tilesPerBox,
+    'coverageSqFtPerBox': tile.coverageSqFtPerBox,
+    'finish': tile.finish.name,
+    'colorName': tile.colorName,
+    'ratePerSqFt': tile.ratePerSqFt,
+    'primaryColorHex': tile.primaryColorHex,
+    'veinColorHex': tile.veinColorHex,
+    'boxes': boxes,
+    if (customRatePerSqFt != null) 'customRatePerSqFt': customRatePerSqFt,
+    if (customSqFt != null) 'customSqFt': customSqFt,
+  };
+
+  factory InquiryItem.fromJson(Map<String, dynamic> json) {
+    final finishName = json['finish'] as String? ?? 'matte';
+    final finish = TileFinish.values.firstWhere(
+      (f) => f.name == finishName,
+      orElse: () => TileFinish.matte,
+    );
+    final tile = TileProduct(
+      id: json['tileId'] as String? ?? '',
+      name: json['tileName'] as String? ?? 'Tile',
+      sku: json['sku'] as String? ?? '',
+      category: TileCategory.floor,
+      rooms: const [TileRoom.livingRoom],
+      sizeLabel: json['sizeLabel'] as String? ?? '',
+      widthMm: (json['widthMm'] as num?)?.toInt() ?? 600,
+      heightMm: (json['heightMm'] as num?)?.toInt() ?? 600,
+      tilesPerBox: (json['tilesPerBox'] as num?)?.toInt() ?? 1,
+      coverageSqFtPerBox:
+          (json['coverageSqFtPerBox'] as num?)?.toDouble() ?? 15.5,
+      finish: finish,
+      colorName: json['colorName'] as String? ?? '',
+      ratePerSqFt: (json['ratePerSqFt'] as num?)?.toDouble() ?? 0.0,
+      inStock: true,
+      primaryColorHex: (json['primaryColorHex'] as num?)?.toInt() ?? 0xFFF3EFE6,
+      veinColorHex: (json['veinColorHex'] as num?)?.toInt() ?? 0xFF7A5E46,
+      description: '',
+    );
+    return InquiryItem(
+      tile: tile,
+      boxes: (json['boxes'] as num?)?.toInt() ?? 1,
+      customRatePerSqFt: (json['customRatePerSqFt'] as num?)?.toDouble(),
+      customSqFt: (json['customSqFt'] as num?)?.toDouble(),
+    );
+  }
 }
 
 /// Breaks down a GST-inclusive grand total (e.g. 18% GST) into taxable value,
@@ -99,6 +160,9 @@ class InquirySubmission {
     required this.notes,
     required this.createdAt,
     this.status = 'Submitted',
+    this.quoteNumber = '',
+    this.sequenceNumber,
+    this.isPendingSync = false,
   });
 
   final String id;
@@ -109,6 +173,76 @@ class InquirySubmission {
   final String notes;
   final DateTime createdAt;
   final String status;
+  final String quoteNumber;
+  final int? sequenceNumber;
+  final bool isPendingSync;
 
   int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
+
+  String get displayQuoteNumber {
+    if (quoteNumber.trim().isNotEmpty) return quoteNumber.trim();
+    if (sequenceNumber != null && sequenceNumber! > 0) {
+      return formatSequentialQuoteNumber(createdAt.year, sequenceNumber!);
+    }
+    final digits = id.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
+    final tail = digits.length >= 2
+        ? digits.substring(digits.length - 2).toUpperCase()
+        : digits.toUpperCase().padLeft(2, '0');
+    return 'QT-${createdAt.year}-$tail';
+  }
+
+  InquirySubmission copyWith({
+    String? id,
+    String? quoteNumber,
+    int? sequenceNumber,
+    bool? isPendingSync,
+  }) => InquirySubmission(
+    id: id ?? this.id,
+    contactName: contactName,
+    phone: phone,
+    role: role,
+    items: items,
+    notes: notes,
+    createdAt: createdAt,
+    status: status,
+    quoteNumber: quoteNumber ?? this.quoteNumber,
+    sequenceNumber: sequenceNumber ?? this.sequenceNumber,
+    isPendingSync: isPendingSync ?? this.isPendingSync,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'contactName': contactName,
+    'phone': phone,
+    'role': role.name,
+    'notes': notes,
+    'createdAt': createdAt.toIso8601String(),
+    'status': status,
+    'quoteNumber': quoteNumber,
+    if (sequenceNumber != null) 'sequenceNumber': sequenceNumber,
+    'isPendingSync': isPendingSync,
+    'items': items.map((e) => e.toJson()).toList(),
+  };
+
+  factory InquirySubmission.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'] as List<dynamic>? ?? const [];
+    return InquirySubmission(
+      id: json['id'] as String? ?? '',
+      contactName: json['contactName'] as String? ?? '',
+      phone: json['phone'] as String? ?? '',
+      role: UserRole.fromString(json['role'] as String?),
+      items: rawItems
+          .whereType<Map<String, dynamic>>()
+          .map(InquiryItem.fromJson)
+          .toList(),
+      notes: json['notes'] as String? ?? '',
+      createdAt:
+          DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
+      status: json['status'] as String? ?? 'Submitted',
+      quoteNumber: json['quoteNumber'] as String? ?? '',
+      sequenceNumber: (json['sequenceNumber'] as num?)?.toInt(),
+      isPendingSync: json['isPendingSync'] as bool? ?? false,
+    );
+  }
 }

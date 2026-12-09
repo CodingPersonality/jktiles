@@ -12,10 +12,14 @@ class QuoteFormatter {
     String contactName = '',
     String phone = '',
     String notes = '',
+    String quoteNumber = '',
     int discountPercent = 0,
     int gstPercent = 0,
   }) {
     final buffer = StringBuffer()..writeln('JK Tiles Co. Quote Summary');
+    if (quoteNumber.trim().isNotEmpty) {
+      buffer.writeln('Quote ID: ${quoteNumber.trim()}');
+    }
     if (contactName.trim().isNotEmpty) {
       buffer.writeln('Contact: ${contactName.trim()}');
     }

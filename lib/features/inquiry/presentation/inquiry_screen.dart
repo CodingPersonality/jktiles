@@ -9,7 +9,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/terra_components.dart';
-import '../../auth/presentation/auth_providers.dart';
 import '../../catalog/presentation/widgets/tile_swatch_preview.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_formatter.dart';
@@ -54,15 +53,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     return trimmed.isEmpty ? '' : 'Address: $trimmed';
   }
 
-  String _submissionCode(InquirySubmission submission) {
-    final year = submission.createdAt.year;
-    final digits = submission.id.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
-    final tail = digits.length >= 3
-        ? digits.substring(digits.length - 3).toUpperCase()
-        : digits.toUpperCase().padLeft(3, '0');
-    return 'QT-$year-$tail';
-  }
-
   Future<void> _handleSaveQuote(BuildContext context) async {
     if (_isSubmitting) return;
 
@@ -98,9 +88,9 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
           ..showSnackBar(
             SnackBar(
               content: Text(
-                isFirebaseAvailable
-                    ? 'Quote saved (${saved.id})'
-                    : 'Quote saved (${_submissionCode(saved)})',
+                saved.isPendingSync
+                    ? 'Offline: Saved with temporary ID ${saved.displayQuoteNumber}. It will update automatically when online.'
+                    : 'Quote saved (${saved.displayQuoteNumber})',
               ),
             ),
           );
