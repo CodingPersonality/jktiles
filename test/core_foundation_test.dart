@@ -21,6 +21,7 @@ import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
 import 'package:jktiles/features/inquiry/domain/inquiry_item.dart';
 import 'package:jktiles/features/inquiry/domain/quote_formatter.dart';
 import 'package:jktiles/features/inquiry/domain/quote_pdf_generator.dart';
+import 'package:jktiles/features/salesmen/domain/salesman_models.dart';
 import 'package:jktiles/shared/widgets/error_view.dart';
 
 void main() {
@@ -143,7 +144,7 @@ void main() {
       total: 4 * tile.coverageSqFtPerBox * tile.dealerPricePerSqFt,
       contactName: 'Apex Studio',
     );
-    expect(text, contains('JKtiles Quote Summary (Dealer)'));
+    expect(text, contains('JK Tiles Co. Quote Summary (Dealer)'));
     expect(text, contains(tile.sku));
     expect(text, contains('4 boxes'));
 
@@ -513,7 +514,7 @@ void main() {
     await tester.tap(find.text('Inquiry'));
     await tester.pumpAndSettle();
 
-    expect(find.text('JK Tiles & Ceramics'), findsOneWidget);
+    expect(find.text('JK Tiles Co.'), findsOneWidget);
     expect(find.text('Quote Pro · v0.2.0'), findsOneWidget);
     expect(find.text('0 SKUs'), findsOneWidget);
     expect(find.text('Customer Details'), findsOneWidget);
@@ -640,4 +641,152 @@ void main() {
     expect(bytes.length, greaterThan(500));
     expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
   });
+
+  test('SalesmanLedgerSummary computes chronological running balance and totals', () {
+    final entries = [
+      SalesmanLedgerEntry(
+        id: '2',
+        salesmanId: 'slm-1',
+        entryType: LedgerEntryType.payment,
+        referenceNo: 'RCP-001',
+        customerName: 'Apex Builders',
+        tileSummary: 'NEFT Payment',
+        totalBoxes: 0,
+        totalSqFt: 0,
+        amountInr: 40000,
+        paymentMode: 'NEFT',
+        notes: '',
+        createdByUid: 'u1',
+        entryDate: DateTime(2026, 12, 5),
+        createdAt: DateTime(2026, 12, 5),
+      ),
+      SalesmanLedgerEntry(
+        id: '1',
+        salesmanId: 'slm-1',
+        entryType: LedgerEntryType.sale,
+        referenceNo: 'INV-001',
+        customerName: 'Apex Builders',
+        tileSummary: 'Calacatta Gold',
+        totalBoxes: 50,
+        totalSqFt: 775.0,
+        amountInr: 100000,
+        paymentMode: 'Credit 15d',
+        notes: '',
+        createdByUid: 'u1',
+        entryDate: DateTime(2026, 12, 1),
+        createdAt: DateTime(2026, 12, 1),
+      ),
+      SalesmanLedgerEntry(
+        id: '3',
+        salesmanId: 'slm-1',
+        entryType: LedgerEntryType.returnCredit,
+        referenceNo: 'CRN-001',
+        customerName: 'Apex Builders',
+        tileSummary: 'Damaged box return',
+        totalBoxes: 5,
+        totalSqFt: 77.5,
+        amountInr: 10000,
+        paymentMode: 'Credit Note',
+        notes: '',
+        createdByUid: 'u1',
+        entryDate: DateTime(2026, 12, 6),
+        createdAt: DateTime(2026, 12, 6),
+      ),
+    ];
+
+    final (summary, rowsNewestFirst) = SalesmanLedgerSummary.compute(entries);
+    expect(summary.totalSalesInr, 100000);
+    expect(summary.totalPaymentsInr, 40000);
+    expect(summary.totalReturnsInr, 10000);
+    expect(summary.balanceDueInr, 50000);
+    expect(summary.totalBoxes, 45);
+    expect(summary.totalSqFt, closeTo(697.5, 0.01));
+
+    // Newest first: return (bal 50k), payment (bal 60k), sale (bal 100k)
+    expect(rowsNewestFirst.map((r) => r.entry.id).toList(), ['3', '2', '1']);
+    expect(rowsNewestFirst.map((r) => r.runningBalanceInr).toList(), [
+      50000,
+      60000,
+      100000,
+    ]);
+  });
+
+  testWidgets(
+    'Salesmen directory, open ledger view, filter, and live entry creation work on 390px phone',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // App name updated cleanly to JK Tiles Co.
+      expect(find.text('JK Tiles Co.'), findsOneWidget);
+
+      // Navigate to Salesmen tab
+      await tester.tap(find.text('Salesmen'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sales & Distribution'), findsOneWidget);
+      expect(find.text('LIVE TEAM OVERVIEW'), findsOneWidget);
+      expect(find.text('Arjun Rao'), findsOneWidget);
+      expect(find.text('Kavitha Ceramics'), findsOneWidget);
+
+      // Filter by Distributors
+      final distChip = find.text('Distributors');
+      await tester.ensureVisible(distChip);
+      await tester.tap(distChip);
+      await tester.pumpAndSettle();
+      expect(find.text('Kavitha Ceramics'), findsOneWidget);
+      expect(find.text('Arjun Rao'), findsNothing);
+
+      // Back to All and open Arjun Rao's live ledger
+      final allChip = find.text('All (4)');
+      await tester.ensureVisible(allChip);
+      await tester.tap(allChip);
+      await tester.pumpAndSettle();
+      final arjunCard = find.text('Arjun Rao');
+      await tester.ensureVisible(arjunCard);
+      await tester.tap(arjunCard);
+      await tester.pumpAndSettle();
+
+      expect(find.text('ACCOUNT BALANCE'), findsOneWidget);
+      expect(find.text('INV-2026-869'), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -350));
+      await tester.pumpAndSettle();
+      expect(find.text('RCP-2026-412'), findsOneWidget);
+
+      // Record a new live ledger sale entry
+      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 350));
+      await tester.pumpAndSettle();
+      final addEntryBtn = find.text('Add Entry');
+      await tester.ensureVisible(addEntryBtn);
+      await tester.tap(addEntryBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Add Ledger Entry'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Customer / Buyer / Site *'),
+        'Babusapalya Project',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Amount (INR) *'),
+        '25000',
+      );
+      final saveEntryBtn = find.text('Save Ledger Entry');
+      await tester.ensureVisible(saveEntryBtn);
+      await tester.tap(saveEntryBtn);
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -180));
+      await tester.pumpAndSettle();
+      expect(find.text('Babusapalya Project'), findsOneWidget);
+    },
+  );
 }

@@ -73,6 +73,11 @@ class AppShell extends ConsumerWidget {
                     label: const Text('Inquiry'),
                   ),
                   const NavigationRailDestination(
+                    icon: Icon(Icons.groups_outlined),
+                    selectedIcon: Icon(Icons.groups_rounded),
+                    label: Text('Salesmen'),
+                  ),
+                  const NavigationRailDestination(
                     icon: Icon(Icons.person_outline_rounded),
                     selectedIcon: Icon(Icons.person_rounded),
                     label: Text('Account'),
@@ -113,6 +118,11 @@ class AppShell extends ConsumerWidget {
               icon: inquiryIcon,
               selectedIcon: selectedInquiryIcon,
               label: 'Inquiry',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.groups_outlined),
+              selectedIcon: Icon(Icons.groups_rounded),
+              label: 'Salesmen',
             ),
             const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),

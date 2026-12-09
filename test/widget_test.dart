@@ -16,7 +16,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Catalog tab renders seeded tiles
-    expect(find.text('JKtiles'), findsOneWidget);
+    expect(find.text('JK Tiles Co.'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
 
     // Navigate to Calculator tab

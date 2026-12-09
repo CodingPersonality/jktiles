@@ -4,7 +4,7 @@
 class AppConfig {
   const AppConfig._();
 
-  static const String appName = 'JKtiles';
+  static const String appName = 'JK Tiles Co.';
   static const String appVersion = '1.0.0';
 
   /// Current application environment label (override via `--dart-define`).

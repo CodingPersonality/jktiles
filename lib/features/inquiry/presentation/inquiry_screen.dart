@@ -706,7 +706,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'JK Tiles & Ceramics',
+                          'JK Tiles Co.',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontFamily: TerraTypography.displayFont,
                           ),

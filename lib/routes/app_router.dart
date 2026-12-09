@@ -13,6 +13,9 @@ import '../features/catalog/presentation/compare_screen.dart';
 import '../features/catalog/presentation/tile_detail_screen.dart';
 import '../features/home/presentation/status_screen.dart';
 import '../features/inquiry/presentation/inquiry_screen.dart';
+import '../features/salesmen/domain/salesman_models.dart';
+import '../features/salesmen/presentation/salesman_ledger_screen.dart';
+import '../features/salesmen/presentation/salesmen_directory_screen.dart';
 import '../shared/widgets/app_shell.dart';
 import '../shared/widgets/error_view.dart';
 
@@ -89,6 +92,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: AppConstants.salesmenRoute,
+                name: 'salesmen',
+                builder: (context, state) => const SalesmenDirectoryScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: AppConstants.accountRoute,
                 name: 'account',
                 builder: (context, state) => const AccountScreen(),
@@ -96,6 +108,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '${AppConstants.salesmenRoute}/:id',
+        name: 'salesmanLedger',
+        pageBuilder: (context, state) {
+          final salesmanId = state.pathParameters['id'] ?? '';
+          final extra = state.extra;
+          final initialProfile = extra is SalesmanProfile ? extra : null;
+          return _terraPage(
+            context: context,
+            state: state,
+            child: SalesmanLedgerScreen(
+              salesmanId: salesmanId,
+              initialProfile: initialProfile,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '${AppConstants.tileDetailRoute}/:id',

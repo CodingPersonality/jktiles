@@ -29,7 +29,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 3));
 
     // 1. Catalog tab renders cleanly
-    expect(find.text('JKtiles'), findsOneWidget);
+    expect(find.text('JK Tiles Co.'), findsOneWidget);
     await _capture(binding, '01_catalog_ios');
 
     // 2. Calculator tab: verify initial state + Add Room flow
@@ -54,7 +54,7 @@ void main() {
     // 3. Inquiry tab: add tile, toggle discount/GST, open PDF Share Preview
     await tester.tap(find.text('Inquiry'));
     await tester.pumpAndSettle(const Duration(seconds: 1));
-    expect(find.text('JK Tiles & Ceramics'), findsOneWidget);
+    expect(find.text('JK Tiles Co.'), findsOneWidget);
     expect(find.text('Customer Details'), findsOneWidget);
 
     await tester.tap(find.text('Add Tile').first);
@@ -95,7 +95,22 @@ void main() {
     await tester.tap(find.text('Copy Text'));
     await tester.pumpAndSettle();
 
-    // 4. Account tab
+    // 4. Salesmen tab: verify directory + open live ledger
+    await tester.tap(find.text('Salesmen'));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+    expect(find.text('Sales & Distribution'), findsOneWidget);
+    await _capture(binding, '04b_salesmen_ios');
+    final arjunCard = find.text('Arjun Rao');
+    if (arjunCard.evaluate().isNotEmpty) {
+      await tester.tap(arjunCard.first);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.text('ACCOUNT BALANCE'), findsOneWidget);
+      await _capture(binding, '04c_salesman_ledger_ios');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+
+    // 5. Account tab
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(find.text('Account & Role'), findsOneWidget);

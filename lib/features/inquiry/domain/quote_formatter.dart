@@ -17,7 +17,7 @@ class QuoteFormatter {
     int gstPercent = 0,
   }) {
     final buffer = StringBuffer()
-      ..writeln('JKtiles Quote Summary (${isDealer ? 'Dealer' : 'Customer'})');
+      ..writeln('JK Tiles Co. Quote Summary (${isDealer ? 'Dealer' : 'Customer'})');
     if (contactName.trim().isNotEmpty) {
       buffer.writeln('Contact: ${contactName.trim()}');
     }

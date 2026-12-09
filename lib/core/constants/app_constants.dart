@@ -45,6 +45,7 @@ class AppConstants {
   static const String adminTileFormRoute = '/admin-catalog/edit';
   static const String calculatorRoute = '/calculator';
   static const String inquiryRoute = '/inquiry';
+  static const String salesmenRoute = '/salesmen';
   static const String accountRoute = '/account';
   static const String statusRoute = '/diagnostics';
 

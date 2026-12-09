@@ -72,6 +72,43 @@ rules_version = '2';
 //   - totalBoxes: int (required, 1..100000)
 //   - createdAt: timestamp (required)
 //
+// Collection: salesmen
+// Document ID: {salesmanId}
+// Fields:
+//   - name: string (required, 1..100 chars)
+//   - code: string (required, 1..30 chars)
+//   - roleType: string (required, 'salesman' | 'distributor')
+//   - companyName: string (required, 0..150 chars)
+//   - phone: string (required, 1..30 chars)
+//   - territory: string (required, 0..120 chars)
+//   - email: string (required, 0..150 chars)
+//   - monthlyTargetInr: number (required, >= 0)
+//   - isActive: bool (required)
+//   - updatedAt: timestamp (required)
+//   - createdAt: timestamp (optional)
+//   - Intentionally publicly readable; creates, updates, and deletes allowed
+//     only for provisioned admins.
+//
+// Subcollection: salesmen/{salesmanId}/ledger
+// Document ID: {entryId}
+// Fields:
+//   - salesmanId: string (required, must equal parent {salesmanId})
+//   - entryType: string (required, 'sale' | 'payment' | 'return' | 'adjustment')
+//   - referenceNo: string (required, 1..50 chars)
+//   - customerName: string (required, 1..120 chars)
+//   - tileSummary: string (required, 0..300 chars)
+//   - totalBoxes: int (required, 0..1000000)
+//   - totalSqFt: number (required, >= 0)
+//   - amountInr: number (required, >= 0)
+//   - paymentMode: string (required, 1..40 chars)
+//   - notes: string (required, 0..500 chars)
+//   - createdByUid: string (required, 1..128 chars, must equal request.auth.uid on create)
+//   - entryDate: timestamp (required)
+//   - createdAt: timestamp (required)
+//   - Intentionally publicly readable; non-anonymous authenticated users can
+//     create entries attributed to their own UID; updates and deletes allowed
+//     only for provisioned admins.
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -299,6 +336,109 @@ service cloud.firestore {
              data.dealerPricePerSqFt >= 0;
     }
 
+    // Validate salesman/distributor directory profile schema (called on both create and update)
+    function isValidSalesman(data) {
+      let requiredFields = [
+        'name',
+        'code',
+        'roleType',
+        'companyName',
+        'phone',
+        'territory',
+        'email',
+        'monthlyTargetInr',
+        'isActive',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'name',
+        'code',
+        'roleType',
+        'companyName',
+        'phone',
+        'territory',
+        'email',
+        'monthlyTargetInr',
+        'isActive',
+        'updatedAt',
+        'createdAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+             hasOnlyAllowedFields(allowedFields) &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 100 &&
+             data.code is string &&
+             data.code.size() >= 1 &&
+             data.code.size() <= 30 &&
+             data.roleType is string &&
+             data.roleType in ['salesman', 'distributor'] &&
+             data.companyName is string &&
+             data.companyName.size() <= 150 &&
+             data.phone is string &&
+             data.phone.size() >= 1 &&
+             data.phone.size() <= 30 &&
+             data.territory is string &&
+             data.territory.size() <= 120 &&
+             data.email is string &&
+             data.email.size() <= 150 &&
+             data.monthlyTargetInr is number &&
+             data.monthlyTargetInr >= 0 &&
+             data.isActive is bool &&
+             data.updatedAt is timestamp &&
+             (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    // Validate salesman/distributor live ledger entry schema (called on both create and update)
+    function isValidLedgerEntry(data, salesmanId) {
+      let ledgerFields = [
+        'salesmanId',
+        'entryType',
+        'referenceNo',
+        'customerName',
+        'tileSummary',
+        'totalBoxes',
+        'totalSqFt',
+        'amountInr',
+        'paymentMode',
+        'notes',
+        'createdByUid',
+        'entryDate',
+        'createdAt'
+      ];
+      return hasRequiredFields(ledgerFields) &&
+             hasOnlyAllowedFields(ledgerFields) &&
+             data.salesmanId is string &&
+             data.salesmanId == salesmanId &&
+             data.entryType is string &&
+             data.entryType in ['sale', 'payment', 'return', 'adjustment'] &&
+             data.referenceNo is string &&
+             data.referenceNo.size() >= 1 &&
+             data.referenceNo.size() <= 50 &&
+             data.customerName is string &&
+             data.customerName.size() >= 1 &&
+             data.customerName.size() <= 120 &&
+             data.tileSummary is string &&
+             data.tileSummary.size() <= 300 &&
+             data.totalBoxes is int &&
+             data.totalBoxes >= 0 &&
+             data.totalBoxes <= 1000000 &&
+             data.totalSqFt is number &&
+             data.totalSqFt >= 0 &&
+             data.amountInr is number &&
+             data.amountInr >= 0 &&
+             data.paymentMode is string &&
+             data.paymentMode.size() >= 1 &&
+             data.paymentMode.size() <= 40 &&
+             data.notes is string &&
+             data.notes.size() <= 500 &&
+             data.createdByUid is string &&
+             data.createdByUid.size() >= 1 &&
+             data.createdByUid.size() <= 128 &&
+             data.entryDate is timestamp &&
+             data.createdAt is timestamp;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -355,6 +495,25 @@ service cloud.firestore {
                        isValidInquiry(request.resource.data);
       allow update: if false;
       allow delete: if false;
+    }
+
+    // Salesmen & Distributors Directory: intentionally public-readable, admin-only writes
+    match /salesmen/{salesmanId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+                               isValidSalesman(request.resource.data);
+      allow delete: if isAdmin();
+
+      // Live ledger entries: intentionally public-readable, non-anonymous creates, admin updates/deletes
+      match /ledger/{entryId} {
+        allow read: if true;
+        allow create: if isNonAnonymous() &&
+                         isValidLedgerEntry(request.resource.data, salesmanId) &&
+                         request.resource.data.createdByUid == request.auth.uid;
+        allow update: if isAdmin() &&
+                         isValidLedgerEntry(request.resource.data, salesmanId);
+        allow delete: if isAdmin();
+      }
     }
 
     // Default deny-all fallback for any other path
