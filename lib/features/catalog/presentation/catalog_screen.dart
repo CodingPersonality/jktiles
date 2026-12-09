@@ -384,25 +384,27 @@ class _TileProductCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppConstants.gutterMd),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: TerraFormat.inr(tile.ratePerSqFt),
-                  style: TerraTypography.tabular(
-                    theme.textTheme.headlineMedium?.copyWith(
-                      color: colorScheme.primary,
+          if (tile.ratePerSqFt > 0) ...[
+            const SizedBox(height: AppConstants.gutterMd),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: TerraFormat.inr(tile.ratePerSqFt),
+                    style: TerraTypography.tabular(
+                      theme.textTheme.headlineMedium?.copyWith(
+                        color: colorScheme.primary,
+                      ),
                     ),
                   ),
-                ),
-                TextSpan(
-                  text: ' /sq.ft',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
+                  TextSpan(
+                    text: ' /sq.ft',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

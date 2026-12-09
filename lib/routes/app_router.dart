@@ -14,6 +14,7 @@ import '../features/catalog/presentation/admin_tile_form_screen.dart';
 import '../features/catalog/presentation/catalog_screen.dart';
 import '../features/catalog/presentation/tile_detail_screen.dart';
 import '../features/home/presentation/status_screen.dart';
+import '../features/inquiry/presentation/inquiry_history_screen.dart';
 import '../features/inquiry/presentation/inquiry_screen.dart';
 import '../features/salesmen/domain/salesman_models.dart';
 import '../features/salesmen/presentation/salesman_ledger_screen.dart';
@@ -240,6 +241,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const AdminTeamScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppConstants.inquiryHistoryRoute,
+        name: 'inquiryHistory',
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: const InquiryHistoryScreen(),
         ),
       ),
       GoRoute(

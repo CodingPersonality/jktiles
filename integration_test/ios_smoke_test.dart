@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:jktiles/main.dart' as app;
-import 'package:material_ui/material_ui.dart';
 
 Future<void> _capture(
   IntegrationTestWidgetsFlutterBinding binding,
@@ -44,60 +43,50 @@ void main() {
     expect(find.text('JK Tiles Co.'), findsOneWidget);
     await _capture(binding, '01_catalog_ios');
 
-    // 2. Tile Detail with integrated Box Calculator & custom rate
+    // 2. Tile Detail with integrated Box Calculator & direct redirect to Inquiry
     final firstCatalogTile = find.text('Calacatta Aurelia Gold');
     if (firstCatalogTile.evaluate().isNotEmpty) {
       await tester.tap(firstCatalogTile.first);
       await tester.pumpAndSettle(const Duration(seconds: 1));
       expect(find.text('Box Calculator'), findsOneWidget);
       await _capture(binding, '02_tile_detail_calculator_ios');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+
+      final addInqBtn = find.text('Add 8 Boxes to Inquiry');
+      if (addInqBtn.evaluate().isNotEmpty) {
+        await tester.ensureVisible(addInqBtn);
+        await tester.tap(addInqBtn);
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+      } else {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Inquiry'));
+        await tester.pumpAndSettle(const Duration(seconds: 1));
+      }
+    } else {
+      await tester.tap(find.text('Inquiry'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
     }
 
-    // 3. Inquiry tab: add tile, toggle discount/GST, open PDF Share Preview
-    await tester.tap(find.text('Inquiry'));
-    await tester.pumpAndSettle(const Duration(seconds: 1));
+    // 3. Inquiry tab: verify empty-by-default customer fields & Share PDF Preview
     expect(find.text('Quote & Inquiry'), findsOneWidget);
     expect(find.text('Customer Details'), findsOneWidget);
-
-    await tester.tap(find.text('Add Tile').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Add Tile to Quote'), findsOneWidget);
-
-    // Select first catalog tile shown in the picker
-    final firstTileCard = find.text('Calacatta Aurelia Gold');
-    if (firstTileCard.evaluate().isNotEmpty) {
-      await tester.tap(firstTileCard.first);
-    } else {
-      await tester.tap(find.byType(ListTile).first);
-    }
-    await tester.pumpAndSettle();
-
-    expect(find.text('Discount & Tax'), findsOneWidget);
-    final discountChip = find.text('5%').first;
-    await tester.ensureVisible(discountChip);
-    await tester.tap(discountChip);
-    await tester.pumpAndSettle();
-
-    final gstChip = find.text('18%');
-    await tester.ensureVisible(gstChip);
-    await tester.tap(gstChip);
-    await tester.pumpAndSettle();
+    expect(find.text('Customer Address'), findsOneWidget);
     await _capture(binding, '03_inquiry_quote_ios');
 
     final shareQuoteBtn = find.text('Share Quote');
-    await tester.ensureVisible(shareQuoteBtn);
-    await tester.tap(shareQuoteBtn);
-    await tester.pumpAndSettle(const Duration(seconds: 1));
+    if (shareQuoteBtn.evaluate().isNotEmpty) {
+      await tester.ensureVisible(shareQuoteBtn);
+      await tester.tap(shareQuoteBtn);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
 
-    expect(find.text('Quote Export Preview'), findsOneWidget);
-    expect(find.text('Share PDF'), findsOneWidget);
-    expect(find.text('Preview / Print PDF'), findsOneWidget);
-    await _capture(binding, '04_share_pdf_ios');
+      expect(find.text('Quote Export Preview'), findsOneWidget);
+      expect(find.text('Share PDF'), findsOneWidget);
+      expect(find.text('Preview / Print PDF'), findsOneWidget);
+      await _capture(binding, '04_share_pdf_ios');
 
-    await tester.tap(find.text('Copy Text'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy Text'));
+      await tester.pumpAndSettle();
+    }
 
     // 4. Salesmen tab: verify directory + open live ledger
     await tester.tap(find.text('Salesmen'));

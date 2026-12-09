@@ -90,15 +90,17 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
     super.initState();
     _areaController = TextEditingController(text: '120');
     _rateController = TextEditingController(
-      text: _fmtNum(widget.tile.ratePerSqFt),
+      text: widget.tile.ratePerSqFt > 0 ? _fmtNum(widget.tile.ratePerSqFt) : '',
     );
   }
 
   @override
   void didUpdateWidget(covariant _TileDetailBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tile.id != widget.tile.id) {
-      _rateController.text = _fmtNum(widget.tile.ratePerSqFt);
+    if (oldWidget.tile.id != widget.tile.id ||
+        oldWidget.tile.ratePerSqFt != widget.tile.ratePerSqFt) {
+      _rateController.text =
+          widget.tile.ratePerSqFt > 0 ? _fmtNum(widget.tile.ratePerSqFt) : '';
     }
   }
 
@@ -460,66 +462,68 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
               ),
             ],
           ),
-          const SizedBox(height: AppConstants.gutterLg),
-          TerraCard(
-            tone: TerraCardTone.container,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              runSpacing: AppConstants.gutterMd,
-              spacing: AppConstants.gutterLg,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Standard Rate',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+          if (tile.ratePerSqFt > 0) ...[
+            const SizedBox(height: AppConstants.gutterLg),
+            TerraCard(
+              tone: TerraCardTone.container,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runSpacing: AppConstants.gutterMd,
+                spacing: AppConstants.gutterLg,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Standard Rate',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppConstants.gutterXs),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          TerraFormat.inr(tile.ratePerSqFt),
-                          style: TerraTypography.tabular(
-                            theme.textTheme.headlineLarge?.copyWith(
-                              color: colorScheme.primary,
+                      const SizedBox(height: AppConstants.gutterXs),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            TerraFormat.inr(tile.ratePerSqFt),
+                            style: TerraTypography.tabular(
+                              theme.textTheme.headlineLarge?.copyWith(
+                                color: colorScheme.primary,
+                              ),
                             ),
                           ),
-                        ),
-                        Text(
-                          ' /sq.ft',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Per Box Estimate',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                          Text(
+                            ' /sq.ft',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: AppConstants.gutterXs),
-                    Text(
-                      TerraFormat.inr(defaultBoxPrice),
-                      style: TerraTypography.tabular(
-                        theme.textTheme.titleLarge,
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Per Box Estimate',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(height: AppConstants.gutterXs),
+                      Text(
+                        TerraFormat.inr(defaultBoxPrice),
+                        style: TerraTypography.tabular(
+                          theme.textTheme.titleLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: AppConstants.gutterLg),
           Text(tile.description, style: theme.textTheme.bodyLarge),
           const SizedBox(height: AppConstants.gutterMd),
@@ -678,10 +682,12 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerRight,
                             child: Text(
-                              TerraFormat.inr(
-                                calcResult.estimatedPrice ?? 0,
-                                decimals: 0,
-                              ),
+                              customRate > 0
+                                  ? TerraFormat.inr(
+                                      calcResult.estimatedPrice ?? 0,
+                                      decimals: 0,
+                                    )
+                                  : '—',
                               style: TerraTypography.tabular(
                                 theme.textTheme.displayMedium?.copyWith(
                                   fontFamily: TerraTypography.bodyFont,
@@ -727,7 +733,8 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                           ref.read(inquiryItemsProvider.notifier).addTile(
                                 tile,
                                 boxes: calcResult.boxesNeeded,
-                                customRatePerSqFt: customRate,
+                                customRatePerSqFt:
+                                    customRate > 0 ? customRate : null,
                               );
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()
@@ -739,6 +746,7 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                                 duration: const Duration(seconds: 2),
                               ),
                             );
+                          context.go(AppConstants.inquiryRoute);
                         }
                       : null,
                   icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),

@@ -240,6 +240,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Royal Carrara Test'), findsOneWidget);
+
+    // Optional Default Rate left empty hides Standard Rate on Product Detail
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final newTileFinder = find.text('Royal Carrara Test');
+    await tester.ensureVisible(newTileFinder);
+    await tester.tap(newTileFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('Standard Rate'), findsNothing);
+    expect(find.text('Per Box Estimate'), findsNothing);
+    expect(find.text('—'), findsOneWidget);
   });
 
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {
@@ -358,21 +369,7 @@ void main() {
     expect(find.text('₹20,150'), findsOneWidget);
     expect(find.text('Add 13 Boxes to Inquiry'), findsOneWidget);
 
-    // Add directly from Tile Detail to Inquiry
-    final addInqBtn = find.text('Add 13 Boxes to Inquiry');
-    await tester.ensureVisible(addInqBtn);
-    await tester.tap(addInqBtn);
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Added 13 boxes of Calacatta Aurelia Gold to Inquiry'),
-      findsOneWidget,
-    );
-
-    // Dismiss active SnackBar banner so the button underneath is unobstructed
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-
-    // Open Share Sample Quotation sheet -> verify disclaimer + Share as PDF, Preview, CSV options
+    // Open Share Sample Quotation sheet first -> verify disclaimer + Share as PDF, Preview, CSV options
     final shareSampleBtn = find.text('Share Sample Quotation');
     await tester.ensureVisible(shareSampleBtn);
     await tester.tap(shareSampleBtn);
@@ -395,9 +392,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Share as PDF'), findsNothing);
     expect(find.text('Sample quotation CSV copied for Excel/Sheets'), findsOneWidget);
+
+    // Dismiss SnackBar, then tap Add 13 Boxes to Inquiry -> directly redirects to Inquiry page
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    final addInqBtn = find.text('Add 13 Boxes to Inquiry');
+    await tester.ensureVisible(addInqBtn);
+    await tester.tap(addInqBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Quote & Inquiry'), findsOneWidget);
+    expect(find.text('Line Items (1)'), findsOneWidget);
+    expect(find.text('13 boxes'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '100'), findsOneWidget);
   });
 
-  testWidgets('Inquiry Quote supports inline Customer Details, custom rate editing, Discount & GST, and Save Quote on 390px mobile', (
+  testWidgets('Inquiry supports empty customer fields, Customer Address, Add Tile redirect, custom rate, and Inquiry History on 390px mobile', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -417,69 +427,63 @@ void main() {
 
     expect(find.text('Quote & Inquiry'), findsOneWidget);
     expect(find.text('Customer Details'), findsOneWidget);
+    expect(find.text('Customer Name'), findsOneWidget);
+    expect(find.text('Phone Number'), findsOneWidget);
+    expect(find.text('Customer Address'), findsOneWidget);
+    expect(find.text('Site / Project'), findsNothing);
+    expect(find.text('Discount & Tax'), findsNothing);
     expect(find.text('Line Items (0)'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsOneWidget);
-    expect(find.text('Edit'), findsNothing);
-    expect(find.text('Save as Draft'), findsNothing);
 
-    // Customer details are directly editable without an Edit/Done toggle
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Your Name / Firm Name'),
-      'Aarav Mehta',
-    );
-    await tester.enterText(
-      find.byWidgetPredicate(
-        (w) => w is TextField && w.keyboardType == TextInputType.phone,
-      ),
-      '9876543210',
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Project / Site'),
-      'Mercury Residency',
-    );
+    // Ensure customer text fields start completely empty (no prefilled admin/salesman name)
+    final nameField = find.widgetWithText(TextField, 'Enter customer name');
+    final phoneField = find.widgetWithText(TextField, 'Enter phone number');
+    final addressField = find.widgetWithText(TextField, 'Enter customer address');
+    expect(tester.widget<TextField>(nameField).controller?.text, isEmpty);
+    expect(tester.widget<TextField>(phoneField).controller?.text, isEmpty);
+    expect(tester.widget<TextField>(addressField).controller?.text, isEmpty);
 
-    // Add a tile from catalog picker sheet directly on Inquiry page
+    // Enter customer details
+    await tester.enterText(nameField, 'Aarav Mehta');
+    await tester.enterText(phoneField, '9876543210');
+    await tester.enterText(addressField, '14 MG Road, Bengaluru');
+
+    // Tapping Add Tile redirects straight to Catalog page
     await tester.tap(find.widgetWithText(FilledButton, 'Add Tile').first);
     await tester.pumpAndSettle();
-    expect(find.text('Add Tile to Quote'), findsOneWidget);
+    expect(find.text('Showroom Collection'), findsOneWidget);
 
+    // Pick tile from Catalog -> Add to Inquiry redirects back to Inquiry
     await tester.tap(find.text('Calacatta Aurelia Gold').first);
     await tester.pumpAndSettle();
+    final addFromDetailBtn = find.text('Add 8 Boxes to Inquiry');
+    await tester.ensureVisible(addFromDetailBtn);
+    await tester.tap(addFromDetailBtn);
+    await tester.pumpAndSettle();
 
+    expect(find.text('Quote & Inquiry'), findsOneWidget);
     expect(find.text('Line Items (1)'), findsOneWidget);
-    expect(find.text('Your inquiry list is empty'), findsNothing);
-    expect(find.text('Remove'), findsOneWidget);
-    expect(find.text('Custom Rate (₹/sq.ft)'), findsOneWidget);
-    expect(find.text('Discount & Tax'), findsOneWidget);
+    expect(find.text('8 boxes'), findsOneWidget);
+    expect(find.text('Discount & Tax'), findsNothing);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
     expect(find.text('GRAND TOTAL'), findsOneWidget);
+
+    // Let arrival confirmation SnackBar auto-dismiss so bottom buttons are unobstructed
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
 
     // Customize rate right on the quote line item (145 -> 100)
     final customRateField = find.widgetWithText(TextField, '145');
     await tester.ensureVisible(customRateField);
     await tester.enterText(customRateField, '100');
     await tester.pumpAndSettle();
-    expect(find.text('₹1,550.00'), findsAtLeastNWidgets(1));
+    expect(find.text('₹12,400.00'), findsOneWidget);
 
-    // Increment box quantity with circular stepper
-    await tester.tap(find.byTooltip('Increase boxes'));
+    // Decrement box quantity with circular stepper (8 -> 7)
+    await tester.tap(find.byTooltip('Decrease boxes'));
     await tester.pumpAndSettle();
-    expect(find.text('2 boxes'), findsOneWidget);
-    expect(find.text('2 Boxes'), findsOneWidget);
-    expect(find.text('₹3,100.00'), findsAtLeastNWidgets(1));
-
-    // Select 5% Trade Discount and 18% GST Slab
-    final discountChip = find.text('5%').first;
-    await tester.ensureVisible(discountChip);
-    await tester.tap(discountChip);
-    await tester.pumpAndSettle();
-    expect(find.text('Discount (5%)'), findsOneWidget);
-
-    final gstChip = find.text('18%');
-    await tester.ensureVisible(gstChip);
-    await tester.tap(gstChip);
-    await tester.pumpAndSettle();
-    expect(find.text('GST (18%)'), findsOneWidget);
+    expect(find.text('7 boxes'), findsOneWidget);
+    expect(find.text('7 Boxes'), findsOneWidget);
 
     // Open Share Quote modal (verifies PDF creation + Copy actions)
     final shareBtn = find.text('Share Quote');
@@ -492,15 +496,27 @@ void main() {
     await tester.tap(find.text('Copy Text'));
     await tester.pumpAndSettle();
 
-    // Save Quote -> submits into saved quotes list with Approved badge
+    // Save Quote -> clears Inquiry and stores in Inquiry History
     final saveBtn = find.text('Save Quote');
     await tester.ensureVisible(saveBtn);
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('Line Items (0)'), findsOneWidget);
+    expect(find.text('Saved Quotes (1)'), findsNothing);
+    expect(find.text('History (1)'), findsOneWidget);
+
+    // Open Inquiry History page via top-right History button
+    await tester.tap(find.text('History (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inquiry History'), findsOneWidget);
     expect(find.text('Saved Quotes (1)'), findsOneWidget);
+    expect(find.text('14 MG Road, Bengaluru'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
+    expect(find.text('Load'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
   });
 
   test('QuotePdfGenerator builds valid PDF document with custom rate, discount, and GST', () async {

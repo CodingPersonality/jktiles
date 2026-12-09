@@ -85,6 +85,58 @@ class InquiryItemsNotifier extends Notifier<List<InquiryItem>> {
   void clear() => state = const [];
 }
 
+/// Editable customer contact details for the active quote (empty by default).
+@immutable
+class InquiryCustomerState {
+  const InquiryCustomerState({
+    this.name = '',
+    this.phone = '',
+    this.address = '',
+  });
+
+  final String name;
+  final String phone;
+  final String address;
+
+  InquiryCustomerState copyWith({
+    String? name,
+    String? phone,
+    String? address,
+  }) {
+    return InquiryCustomerState(
+      name: name ?? this.name,
+      phone: phone ?? this.phone,
+      address: address ?? this.address,
+    );
+  }
+}
+
+final inquiryCustomerProvider =
+    NotifierProvider<InquiryCustomerNotifier, InquiryCustomerState>(
+  InquiryCustomerNotifier.new,
+);
+
+class InquiryCustomerNotifier extends Notifier<InquiryCustomerState> {
+  @override
+  InquiryCustomerState build() => const InquiryCustomerState();
+
+  void setName(String name) => state = state.copyWith(name: name);
+
+  void setPhone(String phone) => state = state.copyWith(phone: phone);
+
+  void setAddress(String address) => state = state.copyWith(address: address);
+
+  void setAll({
+    required String name,
+    required String phone,
+    required String address,
+  }) {
+    state = InquiryCustomerState(name: name, phone: phone, address: address);
+  }
+
+  void clear() => state = const InquiryCustomerState();
+}
+
 /// Trade discount (%) and GST slab (%) state for Quote Pro Smart Estimate.
 @immutable
 class InquiryTaxDiscountState {

@@ -225,12 +225,13 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                                           WrapCrossAlignment.center,
                                       children: [
                                         TerraMonoBadge(text: tile.sku),
-                                        Text(
-                                          '${TerraFormat.inr(tile.ratePerSqFt)}/sq.ft',
-                                          style: TerraTypography.tabular(
-                                            theme.textTheme.bodySmall,
+                                        if (tile.ratePerSqFt > 0)
+                                          Text(
+                                            '${TerraFormat.inr(tile.ratePerSqFt)}/sq.ft',
+                                            style: TerraTypography.tabular(
+                                              theme.textTheme.bodySmall,
+                                            ),
                                           ),
-                                        ),
                                       ],
                                     ),
                                   ],

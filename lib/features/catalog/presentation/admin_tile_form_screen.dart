@@ -73,7 +73,11 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     _coverageController =
         TextEditingController(text: '${t?.coverageSqFtPerBox ?? 15.5}');
     _rateController = TextEditingController(
-      text: t != null ? t.ratePerSqFt.toStringAsFixed(0) : '120',
+      text: (t != null && t.ratePerSqFt > 0)
+          ? (t.ratePerSqFt == t.ratePerSqFt.roundToDouble()
+              ? t.ratePerSqFt.toStringAsFixed(0)
+              : t.ratePerSqFt.toString())
+          : '',
     );
     _descriptionController = TextEditingController(text: t?.description ?? '');
 
@@ -333,10 +337,15 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
-                labelText: 'Default Rate (₹/sq.ft)',
+                labelText: 'Default Rate (₹/sq.ft, Optional)',
+                hintText: 'Leave blank if rate is not fixed',
               ),
-              validator: (v) =>
-                  (double.tryParse(v ?? '') ?? -1) < 0 ? 'Invalid' : null,
+              validator: (v) {
+                final raw = (v ?? '').trim();
+                if (raw.isEmpty) return null;
+                final parsed = double.tryParse(raw);
+                return (parsed == null || parsed < 0) ? 'Invalid rate' : null;
+              },
             ),
             const SizedBox(height: AppConstants.spaceSm),
             SwitchListTile.adaptive(
