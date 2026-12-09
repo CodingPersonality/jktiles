@@ -8,7 +8,7 @@
 
 **Document type:** Project Specification & AI Collaboration Protocol
 **Status:** Draft v1.0 — Phase 2/3 Complete (Verified on Physical Android + Cloud macOS iOS CI)
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-09
 
 > **How this file is organized:** This file combines what was previously two separate files — `TECHNICAL_SPEC.md` and `PROJECT_STATE.md`.
 > - **Part A — Technical Specification** is the stable reference (formerly `TECHNICAL_SPEC.md`). It rarely changes once the foundation is set.
@@ -20,8 +20,8 @@
 ## 0. Quick Orientation (read first)
 
 - **Current phase:** Terra Atelier Design + Calculator Pro + Quote Pro Inquiry Implemented — Live Firebase (`jktiles-app-2026`), Physical Android Verified (`SM M526B`), and GitHub Actions CI (`Android` & `macOS iOS`)
-- **Current blocking priority (P0):** _None — `flutter analyze` (`0` issues), `21/21` automated tests, release APK (`58.4 MB`), and live `SM M526B` launch (`PID 4974`, `2036 ms`) all passed._
-- **Last session summary:** Extended `.github/workflows/ci.yml` (`build_ios` on `macos-latest`) to also export and upload `jktiles-ios-unsigned.ipa` (for free Sideloadly / AltStore iPhone installation) and `jktiles-ios-simulator-app.zip` (for browser-based Appetize.io live preview) using `actions/upload-artifact@v7` (`archive: false`), alongside the automated iPhone Simulator E2E test and screenshots. Pushed to `origin/main`.
+- **Current blocking priority (P0):** _None — `flutter analyze` (`0` issues), `21/21` automated tests, release APK (`59.6 MB`), and live `SM M526B` launch (`PID 5129`, `1682 ms`) all passed._
+- **Last session summary:** Replaced `QuotePdfGenerator` (`lib/features/inquiry/domain/quote_pdf_generator.dart`) with the new **JK Trading Co.** A4 Landscape architectural Quotation PDF format matching the Owner's uploaded design: espresso-sandstone top accent bar, `JK Trading Co.` Bengaluru address/phone/email + dynamic Date & Day metadata card, `CUSTOMER NAME` (with Phone pill) & `CUSTOMER ADDRESS:` cards, 7-column `Materials` table (`S.No.`, `Tile & SKU`, `Size`, `Rate (sq.ft)`, `Total Square Feet`, `Qty`, `Amount`), `BUSINESS BANK ACCOUNT DETAILS` (HDFC Bank, Kalyan Nagar, `50200003530723`, `HDFC0000353`, `9886066770-6@ybl`) paired with a live dynamic **UPI Payment QR code** (`pw.BarcodeWidget`), itemized summary with **CGST / SGST** 50/50 split & espresso `GRAND TOTAL` bar, and minimal footer. Verified `flutter analyze` (`0` issues), `21/21` automated tests passing, `app-release.apk` (`59.6 MB`), and live launch on `SM M526B` (`PID 5129`, `1682 ms`, 0 errors).
 - **Safe to assume:** Live Firebase Auth (`3` test users), Cloud Firestore (`tiles`, `dealer_prices`, `users`, `favorites`, `inquiries`), Security Rules, and R8-verified Android release APK are all live and working.
 
 ---
@@ -215,6 +215,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-08 | Upgraded CI actions to Node.js 24 versions | Updated `.github/workflows/ci.yml` to `actions/checkout@v7`, `actions/setup-java@v5`, and `actions/upload-artifact@v7` to eliminate Node.js 20 & `setup-java@v4` deprecation warnings |
 | 2026-12-08 | Made Inquiry Phone / WhatsApp field empty by default | Removed `'9876543210'` hint from `_CustomerDetailsCard` in `inquiry_screen.dart`; updated test (`21/21` passing), `app-release.apk` (`58.4 MB`), and `SM M526B` launch (`PID 4974`, `2036 ms`) passed |
 | 2026-12-08 | Added free iOS export artifacts (`unsigned .ipa` + Simulator `.app` zip) to CI | Updated `.github/workflows/ci.yml` `build_ios` to package and attach `jktiles-ios-unsigned.ipa` and `jktiles-ios-simulator-app.zip` via `upload-artifact@v7` (`archive: false`) |
+| 2026-12-09 | Replaced Quote PDF with **JK Trading Co.** architectural format | Rebuilt `quote_pdf_generator.dart` to A4 Landscape with company details, Date/Day card, Customer/Address strip, 7-col `Materials` table, HDFC Bank details + live UPI QR code (`pw.BarcodeWidget`), CGST/SGST split, and espresso `GRAND TOTAL` bar; `21/21` tests, `app-release.apk` (`59.6 MB`), and `SM M526B` (`PID 5129`, `1682 ms`) passed |
 
 ## 2. In Progress 🔄
 
@@ -306,6 +307,7 @@ No architectural decision (state management choice, folder structure, core depen
 | 2026-12-08 02:24 IST | Gemini (CI Node 24 upgrade) | Upgraded GitHub Actions workflow steps in `.github/workflows/ci.yml` from `@v4` to Node.js 24-native versions (`actions/checkout@v7`, `actions/setup-java@v5`, and `actions/upload-artifact@v7`) to clear all 4 Node.js 20 & `setup-java v4` deprecation warnings cleanly. Pushed to `origin/main` to trigger a fresh warning-free CI run. |
 | 2026-12-08 09:22 IST | Gemini (Empty default phone input) | Removed the sample phone placeholder (`hintText: '9876543210'`) from `Phone / WhatsApp` inside `_CustomerDetailsCard` and made `hintText` nullable on `_LabeledInputField` in `lib/features/inquiry/presentation/inquiry_screen.dart` so the phone input displays blank by default. Updated `test/core_foundation_test.dart` to assert no default number appears on Inquiry (`21/21` passing, `flutter analyze` 0 issues), built `app-release.apk` (`58.4 MB`, `171.3s`), and verified cold launch on `SM_M526B` (`PID 4974`, `2036 ms`, 0 runtime errors). |
 | 2026-12-08 12:43 IST | Gemini (Free iOS artifact exports in CI) | Updated `.github/workflows/ci.yml` `build_ios` job on `macos-latest` to package `build/ios/iphoneos/Runner.app` into `Payload/` as `jktiles-ios-unsigned.ipa` (for free personal-Apple-ID sideloading via Sideloadly/AltStore) and package `build/ios/iphonesimulator/Runner.app` as `jktiles-ios-simulator-app.zip` (for interactive browser testing on Appetize.io), uploading both directly with `actions/upload-artifact@v7` (`archive: false`). Pushed to `origin/main`. |
+| 2026-12-09 15:37 IST | Gemini (JK Trading Co. PDF format) | Replaced `lib/features/inquiry/domain/quote_pdf_generator.dart` with the Owner's new **JK Trading Co.** A4 Landscape Quotation PDF template: espresso-sandstone top accent bar, `JK Trading Co.` Bengaluru address/phone/email header + dynamic `Date` & `Day` card, `CUSTOMER NAME` (with Phone pill) & `CUSTOMER ADDRESS:` strip, 7-column `Materials` table (`S.No.`, `Tile & SKU`, `Size`, `Rate (sq.ft)`, `Total Square Feet`, `Qty`, `Amount`), `BUSINESS BANK ACCOUNT DETAILS` (HDFC Bank, C C Kalyan Nagar, `50200003530723`, `HDFC0000353`, `9886066770-6@ybl`) alongside a crisp vector **UPI Payment QR code** (`pw.BarcodeWidget` encoding `upi://pay?...&am=<grandTotal>&...`), CGST/SGST 50/50 split + espresso `GRAND TOTAL` callout, and `Thank you for your business — JK Trading Co., Bengaluru` footer. Used bounded `CrossAxisAlignment.start` rows in `MultiPage` after catching an unbounded-stretch `PdfException` during testing. Verified `flutter analyze` (`0` issues), `flutter test` (`21/21` passed), `app-release.apk` (`59.6 MB`, `86.6s`), and live cold launch on `SM_M526B` (`PID 5129`, `1682 ms`, 0 runtime errors). |
 
 ## 7. Core Requirements Reminder (do not lose these)
 

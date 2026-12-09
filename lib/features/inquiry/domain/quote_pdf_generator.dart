@@ -2,26 +2,58 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/terra_format.dart';
 import '../presentation/inquiry_providers.dart';
 import 'inquiry_item.dart';
 
-/// Generates a branded Terra Atelier A4 PDF quotation for Android & iOS sharing.
+/// Generates the JK Trading Co. architectural A4 Quotation PDF with dynamic
+/// client details, 7-column materials table, CGST/SGST split, and UPI QR.
 class QuotePdfGenerator {
   const QuotePdfGenerator._();
 
-  static const _creamBg = PdfColor.fromInt(0xFFF7F3EE);
-  static const _lowCard = PdfColor.fromInt(0xFFFAF6F1);
-  static const _containerBg = PdfColor.fromInt(0xFFF2ECE5);
-  static const _whiteBg = PdfColor.fromInt(0xFFFFFFFF);
+  static const _companyName = 'JK Trading Co.';
+  static const _companyAddress =
+      'survey no-441, 10, Raghavendra Nagar, Ramamurthy Nagar, Bengaluru, Karnataka 560016';
+  static const _companyPhone = '9620052112';
+  static const _companyEmail = 'jk_tradingco@rediffmail.com';
+
+  static const _bankAccountName = 'JK TRADING CO.';
+  static const _bankName = 'HDFC Bank';
+  static const _bankBranch = 'C C, Kalyan Nagar';
+  static const _bankAccountNo = '50200003530723';
+  static const _bankIfsc = 'HDFC0000353';
+  static const _upiId = '9886066770-6@ybl';
+
   static const _primary = PdfColor.fromInt(0xFF604630);
-  static const _secondaryBg = PdfColor.fromInt(0xFFF0DCCD);
-  static const _onSecondary = PdfColor.fromInt(0xFF4F4237);
+  static const _secondary = PdfColor.fromInt(0xFF6A5C50);
+  static const _secondaryContainer = PdfColor.fromInt(0xFFF0DCCD);
+  static const _onSecondaryContainer = PdfColor.fromInt(0xFF4F4237);
+  static const _lowCard = PdfColor.fromInt(0xFFFAF6F1);
+  static const _whiteBg = PdfColor.fromInt(0xFFFFFFFF);
   static const _ink = PdfColor.fromInt(0xFF1E1B19);
   static const _muted = PdfColor.fromInt(0xFF4F453D);
   static const _border = PdfColor.fromInt(0xFFDDD3C8);
+  static const _tableBorder = PdfColor.fromInt(0xFFB7ADA3);
   static const _success = PdfColor.fromInt(0xFF2E6A44);
+
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  static const _phoneSvg =
+      '<svg viewBox="0 0 24 24"><path fill="#604630" d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>';
+  static const _mailSvg =
+      '<svg viewBox="0 0 24 24"><path fill="#604630" d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/></svg>';
+  static const _locationSvg =
+      '<svg viewBox="0 0 24 24"><path fill="#604630" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
+  static const _bankSvg =
+      '<svg viewBox="0 0 24 24"><path fill="#604630" d="M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zM11.5 1 2 6v2h19V6l-9.5-5z"/></svg>';
 
   /// Safe filename for sharing via Android/iOS native share sheets.
   static String buildFileName(String quoteCode) {
@@ -29,7 +61,7 @@ class QuotePdfGenerator {
     return 'JKtiles_$safe.pdf';
   }
 
-  /// Generates valid A4 PDF bytes using bundled Terra Atelier fonts when available.
+  /// Generates valid A4 Landscape PDF bytes matching the JK Trading Co. template.
   static Future<Uint8List> generate({
     required String quoteCode,
     required List<InquiryItem> items,
@@ -48,14 +80,13 @@ class QuotePdfGenerator {
     pw.Font? regularFont;
     pw.Font? boldFont;
     pw.Font? monoFont;
-    pw.ImageProvider? logoImage;
 
     if (loadBundledAssets) {
-      displayFont = await _tryLoadFont('assets/fonts/PlayfairDisplay-SemiBold.ttf');
+      displayFont =
+          await _tryLoadFont('assets/fonts/PlayfairDisplay-SemiBold.ttf');
       regularFont = await _tryLoadFont('assets/fonts/Raleway-Regular.ttf');
       boldFont = await _tryLoadFont('assets/fonts/Raleway-SemiBold.ttf');
       monoFont = await _tryLoadFont('assets/fonts/SplineSansMono-Medium.ttf');
-      logoImage = await _tryLoadImage('assets/images/jktiles_logo.jpg');
     }
 
     final hasUnicodeRupee = regularFont != null && boldFont != null;
@@ -74,20 +105,15 @@ class QuotePdfGenerator {
       return input
           .replaceAll('₹', 'Rs.')
           .replaceAll('×', 'x')
-          .replaceAll('·', '-')
-          .replaceAll('²', '^2');
+          .replaceAll('—', '-')
+          .replaceAll('·', '-');
     }
 
     final date = createdAt ?? DateTime.now();
     final dateStr =
         '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    final dayStr = _weekdays[date.weekday - 1];
 
-    final totalBoxes = items.fold<int>(0, (sum, item) => sum + item.boxes);
-    final totalSqFt = items.fold<double>(
-      0.0,
-      (sum, item) => sum + item.totalSqFt,
-    );
-    final totalSqM = totalSqFt / AppConstants.sqMetersToSqFeet;
     final subtotal = items.fold<double>(
       0.0,
       (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
@@ -99,372 +125,554 @@ class QuotePdfGenerator {
     final discountAmt = taxState.discountAmount(subtotal);
     final gstAmt = taxState.gstAmount(subtotal);
     final grandTotal = taxState.grandTotal(subtotal);
+    final roundedGrandTotal = grandTotal.roundToDouble();
+    final halfGstPercent = gstPercent / 2.0;
+    final halfGstLabel = halfGstPercent == halfGstPercent.roundToDouble()
+        ? halfGstPercent.toInt().toString()
+        : halfGstPercent.toStringAsFixed(1);
+    final halfGstAmt = gstAmt / 2.0;
+
+    final upiUri =
+        'upi://pay?pa=${Uri.encodeComponent(_upiId)}'
+        '&pn=${Uri.encodeComponent('J K TRADING CO')}'
+        '&am=${roundedGrandTotal.toStringAsFixed(2)}'
+        '&cu=INR'
+        '&tn=${Uri.encodeComponent('JK Trading Co. Quote Payment')}';
+
+    final displayCustomer = contactName.trim().isEmpty
+        ? 'WALK-IN CUSTOMER'
+        : contactName.trim().toUpperCase();
+    final displayPhone =
+        phone.trim().isEmpty ? 'Not provided' : phone.trim();
+    final displayAddress = _resolveCustomerAddress(site: site, notes: notes);
+    final extraNotes = _extractExtraNotes(site: site, notes: notes);
 
     final doc = pw.Document(
-      title: 'JK Tiles & Ceramics Quote $quoteCode',
-      author: 'JK Tiles & Ceramics',
+      title: 'Quotation - $_companyName ($quoteCode)',
+      author: _companyName,
     );
 
     doc.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(28),
+        pageFormat: PdfPageFormat.a4.landscape,
+        margin: const pw.EdgeInsets.all(20),
         theme: pw.ThemeData.withFont(
           base: baseRegular,
           bold: baseBold,
         ),
-        header: (context) => pw.Container(
-          padding: const pw.EdgeInsets.all(14),
-          margin: const pw.EdgeInsets.only(bottom: 14),
-          decoration: pw.BoxDecoration(
-            color: _creamBg,
-            borderRadius: pw.BorderRadius.circular(10),
-            border: pw.Border.all(color: _border),
-          ),
-          child: pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.center,
-            children: [
-              if (logoImage != null) ...[
-                pw.ClipRRect(
-                  horizontalRadius: 6,
-                  verticalRadius: 6,
-                  child: pw.Image(logoImage, width: 38, height: 38),
-                ),
-                pw.SizedBox(width: 10),
-              ] else
-                pw.Container(
-                  width: 38,
-                  height: 38,
-                  margin: const pw.EdgeInsets.only(right: 10),
-                  decoration: pw.BoxDecoration(
-                    color: _primary,
-                    borderRadius: pw.BorderRadius.circular(6),
-                  ),
-                  alignment: pw.Alignment.center,
-                  child: pw.Text(
-                    'JK',
-                    style: pw.TextStyle(
-                      font: headingFont,
-                      color: _whiteBg,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      'JK Tiles & Ceramics',
-                      style: pw.TextStyle(
-                        font: headingFont,
-                        fontSize: 18,
-                        color: _ink,
-                      ),
-                    ),
-                    pw.SizedBox(height: 2),
-                    pw.Text(
-                      cleanText('Quote Pro · Formal Material Estimate'),
-                      style: pw.TextStyle(fontSize: 9.5, color: _muted),
-                    ),
-                  ],
-                ),
-              ),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: pw.BoxDecoration(
-                      color: _secondaryBg,
-                      borderRadius: pw.BorderRadius.circular(999),
-                    ),
-                    child: pw.Text(
-                      statusLabel.toUpperCase(),
-                      style: pw.TextStyle(
-                        font: baseBold,
-                        fontSize: 8.5,
-                        color: _onSecondary,
-                      ),
-                    ),
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    'Ref: $quoteCode',
-                    style: pw.TextStyle(
-                      font: codeFont,
-                      fontSize: 9,
-                      color: _ink,
-                    ),
-                  ),
-                  pw.Text(
-                    'Date: $dateStr',
-                    style: pw.TextStyle(fontSize: 8.5, color: _muted),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        header: (context) => _buildHeaderBand(
+          headingFont: headingFont,
+          baseRegular: baseRegular,
+          baseBold: baseBold,
+          dateStr: dateStr,
+          dayStr: dayStr,
         ),
-        footer: (context) => pw.Container(
-          padding: const pw.EdgeInsets.only(top: 10),
-          decoration: const pw.BoxDecoration(
-            border: pw.Border(top: pw.BorderSide(color: _border)),
-          ),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text(
-                cleanText(
-                  'JK Tiles & Ceramics · Subject to batch & stock confirmation.',
-                ),
-                style: pw.TextStyle(fontSize: 8, color: _muted),
-              ),
-              pw.Text(
-                'Page ${context.pageNumber} of ${context.pagesCount}',
-                style: pw.TextStyle(fontSize: 8, color: _muted),
-              ),
-            ],
-          ),
+        footer: (context) => _buildFooterBand(
+          quoteCode: quoteCode,
+          statusLabel: statusLabel,
+          pageNumber: context.pageNumber,
+          pagesCount: context.pagesCount,
+          baseRegular: baseRegular,
+          cleanText: cleanText,
         ),
         build: (context) => [
-          // Client Details Panel
-          pw.Container(
-            padding: const pw.EdgeInsets.all(12),
-            decoration: pw.BoxDecoration(
-              color: _lowCard,
-              borderRadius: pw.BorderRadius.circular(8),
-              border: pw.Border.all(color: _border),
-            ),
-            child: pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Expanded(
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+          // Customer Name & Customer Address Strip
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                flex: 15,
+                child: pw.Container(
+                  constraints: const pw.BoxConstraints(minHeight: 56),
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    color: _lowCard,
+                    borderRadius: pw.BorderRadius.circular(10),
+                    border: pw.Border.all(color: _border),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
                     children: [
-                      pw.Text(
-                        'PREPARED FOR',
-                        style: pw.TextStyle(
-                          font: baseBold,
-                          fontSize: 8,
-                          color: _primary,
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          mainAxisSize: pw.MainAxisSize.min,
+                          children: [
+                            pw.Text(
+                              'CUSTOMER NAME',
+                              style: pw.TextStyle(
+                                font: baseBold,
+                                fontSize: 7.5,
+                                color: _muted,
+                              ),
+                            ),
+                            pw.SizedBox(height: 3),
+                            pw.Text(
+                              displayCustomer,
+                              style: pw.TextStyle(
+                                font: baseBold,
+                                fontSize: 13,
+                                color: _ink,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      pw.SizedBox(height: 3),
-                      pw.Text(
-                        contactName.trim().isEmpty
-                            ? 'Walk-in Customer'
-                            : contactName.trim(),
-                        style: pw.TextStyle(
-                          font: baseBold,
-                          fontSize: 12,
-                          color: _ink,
+                      pw.SizedBox(width: 8),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: pw.BoxDecoration(
+                          color: _secondaryContainer,
+                          borderRadius: pw.BorderRadius.circular(999),
+                        ),
+                        child: pw.Row(
+                          mainAxisSize: pw.MainAxisSize.min,
+                          children: [
+                            pw.SvgImage(
+                              svg: _phoneSvg,
+                              width: 11,
+                              height: 11,
+                            ),
+                            pw.SizedBox(width: 5),
+                            pw.Text(
+                              'Phone: $displayPhone',
+                              style: pw.TextStyle(
+                                font: baseBold,
+                                fontSize: 9.5,
+                                color: _onSecondaryContainer,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      if (phone.trim().isNotEmpty)
-                        pw.Text(
-                          'Phone: ${phone.trim()}',
-                          style: pw.TextStyle(fontSize: 9.5, color: _muted),
-                        ),
-                      if (site.trim().isNotEmpty)
-                        pw.Text(
-                          'Site / Project: ${site.trim()}',
-                          style: pw.TextStyle(fontSize: 9.5, color: _muted),
-                        ),
                     ],
                   ),
                 ),
-                pw.SizedBox(width: 12),
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    pw.Text(
-                      'PRICING TIER',
-                      style: pw.TextStyle(
-                        font: baseBold,
-                        fontSize: 8,
-                        color: _primary,
-                      ),
-                    ),
-                    pw.SizedBox(height: 3),
-                    pw.Text(
-                      isDealer ? 'Authorized Dealer Rate' : 'Retail MRP',
-                      style: pw.TextStyle(
-                        font: baseBold,
-                        fontSize: 10,
-                        color: _ink,
-                      ),
-                    ),
-                    pw.Text(
-                      '${items.length} ${items.length == 1 ? 'SKU' : 'SKUs'} | $totalBoxes Boxes',
-                      style: pw.TextStyle(fontSize: 9.5, color: _muted),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 14),
-
-          // Material Line Items Table
-          pw.Text(
-            'Material Schedule',
-            style: pw.TextStyle(font: headingFont, fontSize: 14, color: _ink),
-          ),
-          pw.SizedBox(height: 6),
-          pw.Table(
-            border: pw.TableBorder.all(color: _border, width: 0.7),
-            columnWidths: const {
-              0: pw.FlexColumnWidth(3.2),
-              1: pw.FlexColumnWidth(1.6),
-              2: pw.FlexColumnWidth(1.3),
-              3: pw.FlexColumnWidth(1.4),
-              4: pw.FlexColumnWidth(1.7),
-            },
-            children: [
-              pw.TableRow(
-                decoration: const pw.BoxDecoration(color: _primary),
-                children: [
-                  _tableHeaderCell('Tile & SKU', baseBold),
-                  _tableHeaderCell('Spec', baseBold),
-                  _tableHeaderCell('Rate', baseBold, alignRight: true),
-                  _tableHeaderCell('Qty', baseBold, alignRight: true),
-                  _tableHeaderCell('Amount', baseBold, alignRight: true),
-                ],
               ),
-              for (var i = 0; i < items.length; i++)
-                _buildItemRow(
-                  item: items[i],
-                  isDealer: isDealer,
-                  shaded: i.isOdd,
-                  baseRegular: baseRegular,
-                  baseBold: baseBold,
-                  codeFont: codeFont,
-                  money: money,
-                  cleanText: cleanText,
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                flex: 10,
+                child: pw.Container(
+                  constraints: const pw.BoxConstraints(minHeight: 56),
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    color: _lowCard,
+                    borderRadius: pw.BorderRadius.circular(10),
+                    border: pw.Border.all(color: _border),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    mainAxisSize: pw.MainAxisSize.min,
+                    children: [
+                      pw.Text(
+                        'CUSTOMER ADDRESS:',
+                        style: pw.TextStyle(
+                          font: baseBold,
+                          fontSize: 7.5,
+                          color: _muted,
+                        ),
+                      ),
+                      pw.SizedBox(height: 3),
+                      pw.Row(
+                        crossAxisAlignment: pw.CrossAxisAlignment.center,
+                        children: [
+                          pw.SvgImage(
+                            svg: _locationSvg,
+                            width: 12,
+                            height: 12,
+                          ),
+                          pw.SizedBox(width: 4),
+                          pw.Expanded(
+                            child: pw.Text(
+                              displayAddress,
+                              style: pw.TextStyle(
+                                font: baseBold,
+                                fontSize: 10,
+                                color: _ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
+              ),
             ],
           ),
           pw.SizedBox(height: 14),
 
-          // Estimate Totals Summary Card
+          // Materials Section Title
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.Text(
+                'Materials',
+                style: pw.TextStyle(
+                  font: headingFont,
+                  fontSize: 16,
+                  color: _ink,
+                ),
+              ),
+              pw.Text(
+                '${items.length} ${items.length == 1 ? 'LINE ITEM' : 'LINE ITEMS'}',
+                style: pw.TextStyle(
+                  font: baseBold,
+                  fontSize: 8,
+                  color: _muted,
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 6),
+
+          // 7-Column Materials Schedule Table
           pw.Container(
-            padding: const pw.EdgeInsets.all(14),
             decoration: pw.BoxDecoration(
-              color: _containerBg,
-              borderRadius: pw.BorderRadius.circular(8),
-              border: pw.Border.all(color: _border),
+              color: _whiteBg,
+              borderRadius: pw.BorderRadius.circular(10),
+              border: pw.Border.all(color: _tableBorder, width: 0.8),
             ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text(
-                          'TOTAL BOXES',
-                          style: pw.TextStyle(fontSize: 8, color: _muted),
-                        ),
-                        pw.Text(
-                          '$totalBoxes ${totalBoxes == 1 ? 'Box' : 'Boxes'}',
-                          style: pw.TextStyle(
-                            font: headingFont,
-                            fontSize: 18,
-                            color: _ink,
-                          ),
-                        ),
-                      ],
-                    ),
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text(
-                          'GRAND TOTAL',
-                          style: pw.TextStyle(fontSize: 8, color: _muted),
-                        ),
-                        pw.Text(
-                          money(grandTotal, decimals: 0),
-                          style: pw.TextStyle(
-                            font: baseBold,
-                            fontSize: 19,
-                            color: _ink,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+            child: pw.ClipRRect(
+              horizontalRadius: 10,
+              verticalRadius: 10,
+              child: pw.Table(
+                border: pw.TableBorder(
+                  horizontalInside:
+                      pw.BorderSide(color: _border, width: 0.7),
+                  verticalInside:
+                      pw.BorderSide(color: _border, width: 0.6),
                 ),
-                pw.SizedBox(height: 8),
-                pw.Divider(color: _border, height: 1),
-                pw.SizedBox(height: 8),
-                _summaryRow(
-                  'Total Coverage',
-                  cleanText(
-                    '${TerraFormat.sqFt(totalSqFt)} · ${totalSqM.toStringAsFixed(2)} m²',
+                columnWidths: const {
+                  0: pw.FlexColumnWidth(0.65),
+                  1: pw.FlexColumnWidth(2.6),
+                  2: pw.FlexColumnWidth(1.3),
+                  3: pw.FlexColumnWidth(1.15),
+                  4: pw.FlexColumnWidth(1.5),
+                  5: pw.FlexColumnWidth(1.05),
+                  6: pw.FlexColumnWidth(1.3),
+                },
+                children: [
+                  pw.TableRow(
+                    decoration: const pw.BoxDecoration(color: _primary),
+                    children: [
+                      _headerCell('S.No.', baseBold, align: pw.TextAlign.center),
+                      _headerCell('Tile & SKU', baseBold),
+                      _headerCell('Size', baseBold),
+                      _headerCell(
+                        'Rate (sq.ft)',
+                        baseBold,
+                        align: pw.TextAlign.right,
+                      ),
+                      _headerCell(
+                        'Total Square Feet',
+                        baseBold,
+                        align: pw.TextAlign.right,
+                      ),
+                      _headerCell(
+                        'Qty',
+                        baseBold,
+                        align: pw.TextAlign.right,
+                      ),
+                      _headerCell(
+                        'Amount',
+                        baseBold,
+                        align: pw.TextAlign.right,
+                      ),
+                    ],
                   ),
-                  baseRegular,
-                  baseBold,
-                ),
-                pw.SizedBox(height: 4),
-                _summaryRow(
-                  'Tiles Subtotal',
-                  money(subtotal),
-                  baseRegular,
-                  baseBold,
-                ),
-                pw.SizedBox(height: 4),
-                _summaryRow(
-                  'Trade Discount ($discountPercent%)',
-                  '-${money(discountAmt)}',
-                  baseRegular,
-                  baseBold,
-                  valueColor: _success,
-                ),
-                pw.SizedBox(height: 4),
-                _summaryRow(
-                  'GST ($gstPercent%)',
-                  '+${money(gstAmt)}',
-                  baseRegular,
-                  baseBold,
-                ),
-              ],
+                  for (var i = 0; i < items.length; i++)
+                    _buildMaterialRow(
+                      serial: i + 1,
+                      item: items[i],
+                      isDealer: isDealer,
+                      shaded: i.isOdd,
+                      baseRegular: baseRegular,
+                      baseBold: baseBold,
+                      codeFont: codeFont,
+                      money: money,
+                      cleanText: cleanText,
+                    ),
+                ],
+              ),
             ),
           ),
+          pw.SizedBox(height: 14),
 
-          if (notes.trim().isNotEmpty) ...[
-            pw.SizedBox(height: 12),
+          // Bottom Grid: Business Bank Account + UPI QR (Left) | Summary + Grand Total (Right)
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                flex: 135,
+                child: pw.Container(
+                  padding: const pw.EdgeInsets.all(14),
+                  decoration: pw.BoxDecoration(
+                    color: _lowCard,
+                    borderRadius: pw.BorderRadius.circular(10),
+                    border: pw.Border.all(color: _border),
+                  ),
+                  child: pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
+                    children: [
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          mainAxisSize: pw.MainAxisSize.min,
+                          children: [
+                            pw.Row(
+                              children: [
+                                pw.SvgImage(
+                                  svg: _bankSvg,
+                                  width: 12,
+                                  height: 12,
+                                ),
+                                pw.SizedBox(width: 5),
+                                pw.Text(
+                                  'BUSINESS BANK ACCOUNT DETAILS',
+                                  style: pw.TextStyle(
+                                    font: baseBold,
+                                    fontSize: 8.5,
+                                    color: _ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            pw.SizedBox(height: 8),
+                            _bankRow(
+                              'Account Name',
+                              _bankAccountName,
+                              baseRegular,
+                              baseBold,
+                            ),
+                            _bankRow(
+                              'Bank Name',
+                              _bankName,
+                              baseRegular,
+                              baseBold,
+                            ),
+                            _bankRow(
+                              'Branch',
+                              _bankBranch,
+                              baseRegular,
+                              baseBold,
+                            ),
+                            _bankRow(
+                              'Account No.',
+                              _bankAccountNo,
+                              baseRegular,
+                              codeFont,
+                            ),
+                            _bankRow(
+                              'IFSC Code',
+                              _bankIfsc,
+                              baseRegular,
+                              codeFont,
+                            ),
+                            _bankRow(
+                              'UPI ID',
+                              _upiId,
+                              baseRegular,
+                              codeFont,
+                              valueColor: _primary,
+                              isLast: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                      pw.SizedBox(width: 12),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.all(8),
+                        decoration: pw.BoxDecoration(
+                          color: _whiteBg,
+                          borderRadius: pw.BorderRadius.circular(10),
+                          border: pw.Border.all(color: _border),
+                        ),
+                        child: pw.Column(
+                          mainAxisSize: pw.MainAxisSize.min,
+                          children: [
+                            pw.Container(
+                              padding: const pw.EdgeInsets.all(4),
+                              decoration: pw.BoxDecoration(
+                                color: _whiteBg,
+                                borderRadius: pw.BorderRadius.circular(6),
+                                border: pw.Border.all(
+                                  color: _tableBorder,
+                                  width: 0.7,
+                                ),
+                              ),
+                              child: pw.BarcodeWidget(
+                                barcode: pw.Barcode.qrCode(
+                                  errorCorrectLevel:
+                                      pw.BarcodeQRCorrectionLevel.medium,
+                                ),
+                                data: upiUri,
+                                width: 78,
+                                height: 78,
+                                drawText: false,
+                              ),
+                            ),
+                            pw.SizedBox(height: 5),
+                            pw.Text(
+                              'SCAN & PAY (UPI)',
+                              style: pw.TextStyle(
+                                font: baseBold,
+                                fontSize: 7,
+                                color: _primary,
+                              ),
+                            ),
+                            pw.SizedBox(height: 2),
+                            pw.Text(
+                              money(roundedGrandTotal, decimals: 0),
+                              style: pw.TextStyle(
+                                font: baseBold,
+                                fontSize: 11,
+                                color: _ink,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                flex: 100,
+                child: pw.Container(
+                  decoration: pw.BoxDecoration(
+                    color: _whiteBg,
+                    borderRadius: pw.BorderRadius.circular(10),
+                    border: pw.Border.all(color: _border),
+                  ),
+                  child: pw.ClipRRect(
+                    horizontalRadius: 10,
+                    verticalRadius: 10,
+                    child: pw.Column(
+                      mainAxisSize: pw.MainAxisSize.min,
+                      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                      children: [
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.fromLTRB(14, 14, 14, 16),
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                            children: [
+                              _summaryRow(
+                                'Tiles Subtotal',
+                                money(subtotal),
+                                baseRegular,
+                                baseBold,
+                              ),
+                              pw.SizedBox(height: 5),
+                              _summaryRow(
+                                'Trade Discount ($discountPercent%)',
+                                '-${money(discountAmt)}',
+                                baseRegular,
+                                baseBold,
+                                valueColor: _success,
+                              ),
+                              pw.SizedBox(height: 6),
+                              pw.Text(
+                                'GST',
+                                style: pw.TextStyle(
+                                  font: baseRegular,
+                                  fontSize: 9.5,
+                                  color: _muted,
+                                ),
+                              ),
+                              pw.SizedBox(height: 3),
+                              _summaryRow(
+                                'CGST ($halfGstLabel%)',
+                                '+${money(halfGstAmt)}',
+                                baseRegular,
+                                baseRegular,
+                                indent: 10,
+                                labelColor: _muted,
+                                valueColor: _muted,
+                                fontSize: 8.5,
+                              ),
+                              pw.SizedBox(height: 2),
+                              _summaryRow(
+                                'SGST ($halfGstLabel%)',
+                                '+${money(halfGstAmt)}',
+                                baseRegular,
+                                baseRegular,
+                                indent: 10,
+                                labelColor: _muted,
+                                valueColor: _muted,
+                                fontSize: 8.5,
+                              ),
+                            ],
+                          ),
+                        ),
+                        pw.Container(
+                          color: _primary,
+                          padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          child: pw.Row(
+                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: pw.CrossAxisAlignment.center,
+                            children: [
+                              pw.Text(
+                                'GRAND TOTAL',
+                                style: pw.TextStyle(
+                                  font: baseBold,
+                                  fontSize: 9,
+                                  color: _whiteBg,
+                                ),
+                              ),
+                              pw.Text(
+                                money(roundedGrandTotal, decimals: 0),
+                                style: pw.TextStyle(
+                                  font: baseBold,
+                                  fontSize: 22,
+                                  color: _whiteBg,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          if (extraNotes.isNotEmpty) ...[
+            pw.SizedBox(height: 10),
             pw.Container(
-              padding: const pw.EdgeInsets.all(10),
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
               decoration: pw.BoxDecoration(
-                color: _whiteBg,
+                color: _lowCard,
                 borderRadius: pw.BorderRadius.circular(8),
                 border: pw.Border.all(color: _border),
               ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    'DELIVERY & PROJECT NOTES',
-                    style: pw.TextStyle(
-                      font: baseBold,
-                      fontSize: 8,
-                      color: _primary,
-                    ),
-                  ),
-                  pw.SizedBox(height: 3),
-                  pw.Text(
-                    cleanText(notes.trim()),
-                    style: pw.TextStyle(fontSize: 9.5, color: _ink),
-                  ),
-                ],
+              child: pw.Text(
+                cleanText('Notes: $extraNotes'),
+                style: pw.TextStyle(
+                  font: baseRegular,
+                  fontSize: 8.5,
+                  color: _muted,
+                ),
               ),
             ),
           ],
@@ -475,26 +683,282 @@ class QuotePdfGenerator {
     return doc.save();
   }
 
-  static pw.Widget _tableHeaderCell(
+  static String _resolveCustomerAddress({
+    required String site,
+    required String notes,
+  }) {
+    if (site.trim().isNotEmpty) {
+      return site.trim();
+    }
+    for (final line in notes.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.toLowerCase().startsWith('site:')) {
+        final value = trimmed.substring(5).trim();
+        if (value.isNotEmpty) return value;
+      }
+    }
+    return 'Showroom Inquiry';
+  }
+
+  static String _extractExtraNotes({
+    required String site,
+    required String notes,
+  }) {
+    final cleaned = <String>[];
+    for (final line in notes.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty) continue;
+      if (trimmed.toLowerCase().startsWith('site:')) continue;
+      if (trimmed.toLowerCase().startsWith('discount ') &&
+          trimmed.toLowerCase().contains('gst ')) {
+        continue;
+      }
+      if (site.trim().isNotEmpty && trimmed == site.trim()) continue;
+      cleaned.add(trimmed);
+    }
+    return cleaned.join(' | ');
+  }
+
+  static pw.Widget _buildHeaderBand({
+    required pw.Font headingFont,
+    required pw.Font baseRegular,
+    required pw.Font baseBold,
+    required String dateStr,
+    required String dayStr,
+  }) {
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 12),
+      decoration: pw.BoxDecoration(
+        color: _lowCard,
+        borderRadius: const pw.BorderRadius.only(
+          topLeft: pw.Radius.circular(10),
+          topRight: pw.Radius.circular(10),
+        ),
+        border: pw.Border.all(color: _border),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          // Top Espresso & Sandstone Accent Bar
+          pw.Row(
+            children: [
+              pw.Expanded(child: pw.Container(height: 5, color: _primary)),
+              pw.Expanded(child: pw.Container(height: 5, color: _secondary)),
+              pw.Expanded(child: pw.Container(height: 5, color: _primary)),
+            ],
+          ),
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Row(
+                        children: [
+                          pw.Container(width: 16, height: 1.5, color: _primary),
+                          pw.SizedBox(width: 6),
+                          pw.Text(
+                            'QUOTATION',
+                            style: pw.TextStyle(
+                              font: baseBold,
+                              fontSize: 7.5,
+                              color: _primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        _companyName,
+                        style: pw.TextStyle(
+                          font: headingFont,
+                          fontSize: 25,
+                          color: _ink,
+                        ),
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        _companyAddress,
+                        style: pw.TextStyle(
+                          font: baseRegular,
+                          fontSize: 9.5,
+                          color: _muted,
+                        ),
+                      ),
+                      pw.SizedBox(height: 6),
+                      pw.Wrap(
+                        spacing: 14,
+                        runSpacing: 4,
+                        children: [
+                          pw.Row(
+                            mainAxisSize: pw.MainAxisSize.min,
+                            children: [
+                              pw.SvgImage(
+                                svg: _phoneSvg,
+                                width: 11,
+                                height: 11,
+                              ),
+                              pw.SizedBox(width: 4),
+                              pw.Text(
+                                'Phone: $_companyPhone',
+                                style: pw.TextStyle(
+                                  font: baseBold,
+                                  fontSize: 9.5,
+                                  color: _ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                          pw.Row(
+                            mainAxisSize: pw.MainAxisSize.min,
+                            children: [
+                              pw.SvgImage(
+                                svg: _mailSvg,
+                                width: 11,
+                                height: 11,
+                              ),
+                              pw.SizedBox(width: 4),
+                              pw.Text(
+                                'Email: $_companyEmail',
+                                style: pw.TextStyle(
+                                  font: baseBold,
+                                  fontSize: 9.5,
+                                  color: _ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                pw.SizedBox(width: 14),
+                // Date & Day Metadata Card
+                pw.Container(
+                  width: 178,
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    color: _whiteBg,
+                    borderRadius: pw.BorderRadius.circular(10),
+                    border: pw.Border.all(color: _border),
+                  ),
+                  child: pw.Column(
+                    children: [
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Text(
+                            'DATE',
+                            style: pw.TextStyle(
+                              font: baseBold,
+                              fontSize: 7.5,
+                              color: _muted,
+                            ),
+                          ),
+                          pw.Text(
+                            dateStr,
+                            style: pw.TextStyle(
+                              font: baseBold,
+                              fontSize: 10.5,
+                              color: _ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                      pw.SizedBox(height: 5),
+                      pw.Divider(color: _border, height: 1),
+                      pw.SizedBox(height: 5),
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Text(
+                            'DAY',
+                            style: pw.TextStyle(
+                              font: baseBold,
+                              fontSize: 7.5,
+                              color: _muted,
+                            ),
+                          ),
+                          pw.Text(
+                            dayStr,
+                            style: pw.TextStyle(
+                              font: baseBold,
+                              fontSize: 10.5,
+                              color: _ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _buildFooterBand({
+    required String quoteCode,
+    required String statusLabel,
+    required int pageNumber,
+    required int pagesCount,
+    required pw.Font baseRegular,
+    required String Function(String) cleanText,
+  }) {
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(top: 10),
+      padding: const pw.EdgeInsets.only(top: 8),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(top: pw.BorderSide(color: _border)),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text(
+            cleanText('Thank you for your business — JK Trading Co., Bengaluru'),
+            style: pw.TextStyle(font: baseRegular, fontSize: 8.5, color: _muted),
+          ),
+          pw.Text(
+            cleanText('Ref: $quoteCode · $statusLabel · Page $pageNumber of $pagesCount'),
+            style: pw.TextStyle(font: baseRegular, fontSize: 8, color: _muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _headerCell(
     String text,
     pw.Font boldFont, {
-    bool alignRight = false,
+    pw.TextAlign align = pw.TextAlign.left,
   }) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: pw.Text(
         text,
-        textAlign: alignRight ? pw.TextAlign.right : pw.TextAlign.left,
+        textAlign: align,
         style: pw.TextStyle(
           font: boldFont,
-          fontSize: 9,
+          fontSize: 8.5,
           color: _whiteBg,
         ),
       ),
     );
   }
 
-  static pw.TableRow _buildItemRow({
+  static pw.TableRow _buildMaterialRow({
+    required int serial,
     required InquiryItem item,
     required bool isDealer,
     required bool shaded,
@@ -506,90 +970,130 @@ class QuotePdfGenerator {
   }) {
     final rate = item.tile.priceForRole(isDealer: isDealer);
     final subtotal = item.estimatedCost(isDealer: isDealer);
-    final pcs = item.boxes * item.tile.tilesPerBox;
 
     return pw.TableRow(
       decoration: pw.BoxDecoration(color: shaded ? _lowCard : _whiteBg),
       children: [
         pw.Padding(
-          padding: const pw.EdgeInsets.all(8),
+          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: pw.Text(
+            '$serial',
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(font: baseBold, fontSize: 9.5, color: _ink),
+          ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
                 item.tile.name,
-                style: pw.TextStyle(font: baseBold, fontSize: 9.5, color: _ink),
+                style: pw.TextStyle(font: baseBold, fontSize: 10, color: _ink),
               ),
-              pw.SizedBox(height: 2),
-              pw.Text(
-                item.tile.sku,
-                style: pw.TextStyle(font: codeFont, fontSize: 8, color: _muted),
-              ),
-            ],
-          ),
-        ),
-        pw.Padding(
-          padding: const pw.EdgeInsets.all(8),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                cleanText(
-                  TerraFormat.dimensionsMm(
-                    item.tile.widthMm,
-                    item.tile.heightMm,
+              pw.SizedBox(height: 3),
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 2,
+                ),
+                decoration: pw.BoxDecoration(
+                  color: _lowCard,
+                  borderRadius: pw.BorderRadius.circular(3),
+                ),
+                child: pw.Text(
+                  item.tile.sku,
+                  style: pw.TextStyle(
+                    font: codeFont,
+                    fontSize: 7.5,
+                    color: _muted,
                   ),
                 ),
-                style: pw.TextStyle(fontSize: 8.5, color: _ink),
-              ),
-              pw.Text(
-                '${item.tile.finish.label} | ${item.tile.coverageSqFtPerBox.toStringAsFixed(2)} sq.ft/bx',
-                style: pw.TextStyle(fontSize: 8, color: _muted),
               ),
             ],
           ),
         ),
         pw.Padding(
-          padding: const pw.EdgeInsets.all(8),
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: pw.Text(
-            '${money(rate)}\n/sq.ft',
+            cleanText(
+              TerraFormat.dimensionsMm(item.tile.widthMm, item.tile.heightMm),
+            ),
+            style: pw.TextStyle(font: baseRegular, fontSize: 9, color: _ink),
+          ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: pw.Text(
+            money(rate),
             textAlign: pw.TextAlign.right,
-            style: pw.TextStyle(font: baseRegular, fontSize: 8.5, color: _ink),
+            style: pw.TextStyle(font: baseRegular, fontSize: 9, color: _ink),
           ),
         ),
         pw.Padding(
-          padding: const pw.EdgeInsets.all(8),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              pw.Text(
-                '${item.boxes} ${item.boxes == 1 ? 'box' : 'boxes'}',
-                style: pw.TextStyle(font: baseBold, fontSize: 9, color: _ink),
-              ),
-              pw.Text(
-                '$pcs pcs',
-                style: pw.TextStyle(fontSize: 8, color: _muted),
-              ),
-            ],
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: pw.Text(
+            TerraFormat.sqFt(item.totalSqFt),
+            textAlign: pw.TextAlign.right,
+            style: pw.TextStyle(font: baseBold, fontSize: 9.5, color: _ink),
           ),
         ),
         pw.Padding(
-          padding: const pw.EdgeInsets.all(8),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
-            children: [
-              pw.Text(
-                money(subtotal),
-                style: pw.TextStyle(font: baseBold, fontSize: 9.5, color: _ink),
-              ),
-              pw.Text(
-                TerraFormat.sqFt(item.totalSqFt),
-                style: pw.TextStyle(fontSize: 8, color: _muted),
-              ),
-            ],
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: pw.Text(
+            '${item.boxes} ${item.boxes == 1 ? 'box' : 'boxes'}',
+            textAlign: pw.TextAlign.right,
+            style: pw.TextStyle(font: baseBold, fontSize: 9.5, color: _ink),
+          ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: pw.Text(
+            money(subtotal),
+            textAlign: pw.TextAlign.right,
+            style: pw.TextStyle(font: baseBold, fontSize: 10, color: _ink),
           ),
         ),
       ],
+    );
+  }
+
+  static pw.Widget _bankRow(
+    String label,
+    String value,
+    pw.Font regularFont,
+    pw.Font valueFont, {
+    PdfColor? valueColor,
+    bool isLast = false,
+  }) {
+    return pw.Padding(
+      padding: pw.EdgeInsets.only(bottom: isLast ? 0 : 4),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.SizedBox(
+            width: 78,
+            child: pw.Text(
+              label,
+              style: pw.TextStyle(
+                font: regularFont,
+                fontSize: 8.5,
+                color: _muted,
+              ),
+            ),
+          ),
+          pw.Expanded(
+            child: pw.Text(
+              value,
+              style: pw.TextStyle(
+                font: valueFont,
+                fontSize: 8.5,
+                color: valueColor ?? _ink,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -597,21 +1101,31 @@ class QuotePdfGenerator {
     String label,
     String value,
     pw.Font regularFont,
-    pw.Font boldFont, {
+    pw.Font valueFont, {
+    double indent = 0,
+    PdfColor? labelColor,
     PdfColor? valueColor,
+    double fontSize = 9.5,
   }) {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
-        pw.Text(
-          label,
-          style: pw.TextStyle(font: regularFont, fontSize: 9.5, color: _muted),
+        pw.Padding(
+          padding: pw.EdgeInsets.only(left: indent),
+          child: pw.Text(
+            label,
+            style: pw.TextStyle(
+              font: regularFont,
+              fontSize: fontSize,
+              color: labelColor ?? _muted,
+            ),
+          ),
         ),
         pw.Text(
           value,
           style: pw.TextStyle(
-            font: boldFont,
-            fontSize: 9.5,
+            font: valueFont,
+            fontSize: fontSize,
             color: valueColor ?? _ink,
           ),
         ),
@@ -623,15 +1137,6 @@ class QuotePdfGenerator {
     try {
       final data = await rootBundle.load(assetPath);
       return pw.Font.ttf(data);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<pw.ImageProvider?> _tryLoadImage(String assetPath) async {
-    try {
-      final data = await rootBundle.load(assetPath);
-      return pw.MemoryImage(data.buffer.asUint8List());
     } catch (_) {
       return null;
     }
