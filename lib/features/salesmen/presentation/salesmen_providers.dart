@@ -5,7 +5,7 @@ import '../data/firestore_salesmen_repository.dart';
 import '../data/salesmen_repository.dart';
 import '../domain/salesman_models.dart';
 
-enum SalesmenRoleFilter { all, salesman, distributor }
+enum SalesmenStatusFilter { all, active, inactive }
 
 enum LedgerEntryFilter { all, sale, payment, returnCredit }
 
@@ -40,34 +40,32 @@ class _SearchQueryNotifier extends Notifier<String> {
   void setQuery(String value) => state = value;
 }
 
-final salesmenRoleFilterProvider =
-    NotifierProvider<_RoleFilterNotifier, SalesmenRoleFilter>(
-  _RoleFilterNotifier.new,
+final salesmenStatusFilterProvider =
+    NotifierProvider<_StatusFilterNotifier, SalesmenStatusFilter>(
+  _StatusFilterNotifier.new,
 );
 
-class _RoleFilterNotifier extends Notifier<SalesmenRoleFilter> {
+class _StatusFilterNotifier extends Notifier<SalesmenStatusFilter> {
   @override
-  SalesmenRoleFilter build() => SalesmenRoleFilter.all;
+  SalesmenStatusFilter build() => SalesmenStatusFilter.all;
 
-  void setFilter(SalesmenRoleFilter value) => state = value;
+  void setFilter(SalesmenStatusFilter value) => state = value;
 }
 
 final filteredSalesmenProvider =
     Provider<AsyncValue<List<SalesmanProfile>>>((ref) {
   final listAsync = ref.watch(salesmenListProvider);
   final query = ref.watch(salesmenSearchQueryProvider).trim().toLowerCase();
-  final filter = ref.watch(salesmenRoleFilterProvider);
+  final filter = ref.watch(salesmenStatusFilterProvider);
 
   return listAsync.whenData((salesmen) {
     return salesmen.where((person) {
-      final matchesRole = switch (filter) {
-        SalesmenRoleFilter.all => true,
-        SalesmenRoleFilter.salesman =>
-          person.roleType == SalesmanRoleType.salesman,
-        SalesmenRoleFilter.distributor =>
-          person.roleType == SalesmanRoleType.distributor,
+      final matchesStatus = switch (filter) {
+        SalesmenStatusFilter.all => true,
+        SalesmenStatusFilter.active => person.isActive,
+        SalesmenStatusFilter.inactive => !person.isActive,
       };
-      if (!matchesRole) return false;
+      if (!matchesStatus) return false;
       if (query.isEmpty) return true;
       return person.name.toLowerCase().contains(query) ||
           person.code.toLowerCase().contains(query) ||
@@ -80,14 +78,14 @@ final filteredSalesmenProvider =
 
 class SalesmenTeamTotals {
   const SalesmenTeamTotals({
-    required this.partnerCount,
+    required this.salesmenCount,
     required this.totalSalesInr,
     required this.totalCollectedInr,
     required this.totalBalanceDueInr,
     required this.totalBoxes,
   });
 
-  final int partnerCount;
+  final int salesmenCount;
   final double totalSalesInr;
   final double totalCollectedInr;
   final double totalBalanceDueInr;
@@ -113,7 +111,7 @@ final salesmenTeamTotalsProvider = Provider<SalesmenTeamTotals>((ref) {
   }
 
   return SalesmenTeamTotals(
-    partnerCount: salesmen.length,
+    salesmenCount: salesmen.length,
     totalSalesInr: sales,
     totalCollectedInr: collected,
     totalBalanceDueInr: due,

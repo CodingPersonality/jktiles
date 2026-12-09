@@ -39,7 +39,7 @@ String _formatLedgerDate(DateTime dt) {
   return '$day $month ${dt.year}';
 }
 
-/// Live sales ledger and statement screen for a specific Salesman or Distributor.
+/// Live sales ledger and statement screen for a specific Salesman.
 class SalesmanLedgerScreen extends ConsumerStatefulWidget {
   const SalesmanLedgerScreen({
     super.key,
@@ -104,7 +104,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
               ),
               const SizedBox(height: AppConstants.gutterSm),
               Text(
-                'Anyone can view live salesman & distributor ledgers. Please sign in with a team or dealer account to record new sales, payments, or returns.',
+                'Anyone can view live salesman ledgers. Please sign in with a team or dealer account to record new sales, payments, or returns.',
                 style: Theme.of(sheetCtx).textTheme.bodyMedium?.copyWith(
                   color: Theme.of(sheetCtx).colorScheme.onSurfaceVariant,
                 ),
@@ -152,11 +152,9 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
   ) async {
     final buf = StringBuffer()
       ..writeln('${AppConfig.appName} — Sales Ledger Statement')
-      ..writeln(
-        '${profile.name} (${profile.code}) · ${profile.roleType.label}',
-      );
+      ..writeln('${profile.name} (${profile.code}) · Salesman');
     if (profile.companyName.isNotEmpty) {
-      buf.writeln('Company: ${profile.companyName}');
+      buf.writeln('Showroom: ${profile.companyName}');
     }
     if (profile.territory.isNotEmpty) {
       buf.writeln('Territory: ${profile.territory}');
@@ -311,8 +309,8 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
         body: listAsync.isLoading
             ? const Center(child: CircularProgressIndicator())
             : const ErrorView(
-                title: 'Partner Not Found',
-                message: 'Salesman or distributor profile could not be found.',
+                title: 'Salesman Not Found',
+                message: 'Salesman profile could not be found.',
               ),
       );
     }
@@ -354,7 +352,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              '${profile.code} · ${profile.roleType.label} Ledger',
+              '${profile.code} · Salesman Ledger',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -569,7 +567,6 @@ class _ProfileDetailCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDistributor = profile.roleType == SalesmanRoleType.distributor;
 
     return TerraCard(
       child: Column(
@@ -579,16 +576,12 @@ class _ProfileDetailCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 24,
-                backgroundColor: isDistributor
-                    ? colorScheme.tertiaryContainer.withValues(alpha: 0.22)
-                    : colorScheme.secondaryContainer,
+                backgroundColor: colorScheme.secondaryContainer,
                 child: Text(
                   profile.initials,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: isDistributor
-                        ? colorScheme.tertiary
-                        : colorScheme.onSecondaryContainer,
+                    color: colorScheme.onSecondaryContainer,
                   ),
                 ),
               ),
@@ -609,11 +602,9 @@ class _ProfileDetailCard extends StatelessWidget {
                       runSpacing: AppConstants.gutterXs,
                       children: [
                         TerraMonoBadge(text: profile.code),
-                        TerraStatusPill(
-                          label: profile.roleType.label,
-                          tone: isDistributor
-                              ? TerraPillTone.tertiary
-                              : TerraPillTone.neutral,
+                        const TerraStatusPill(
+                          label: 'Salesman',
+                          tone: TerraPillTone.neutral,
                         ),
                         TerraStatusPill(
                           label: profile.isActive ? 'Active' : 'Inactive',

@@ -1,20 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum SalesmanRoleType {
-  salesman('salesman', 'Salesman'),
-  distributor('distributor', 'Distributor');
-
-  const SalesmanRoleType(this.firestoreValue, this.label);
-
-  final String firestoreValue;
-  final String label;
-
-  static SalesmanRoleType fromString(String? raw) {
-    if (raw == 'distributor') return SalesmanRoleType.distributor;
-    return SalesmanRoleType.salesman;
-  }
-}
-
 enum LedgerEntryType {
   sale('sale', 'Sale'),
   payment('payment', 'Payment'),
@@ -57,7 +42,6 @@ class SalesmanProfile {
     required this.id,
     required this.name,
     required this.code,
-    required this.roleType,
     required this.companyName,
     required this.phone,
     required this.territory,
@@ -67,10 +51,11 @@ class SalesmanProfile {
     required this.updatedAt,
   });
 
+  static const String roleTypeValue = 'salesman';
+
   final String id;
   final String name;
   final String code;
-  final SalesmanRoleType roleType;
   final String companyName;
   final String phone;
   final String territory;
@@ -96,7 +81,6 @@ class SalesmanProfile {
     String? id,
     String? name,
     String? code,
-    SalesmanRoleType? roleType,
     String? companyName,
     String? phone,
     String? territory,
@@ -109,7 +93,6 @@ class SalesmanProfile {
       id: id ?? this.id,
       name: name ?? this.name,
       code: code ?? this.code,
-      roleType: roleType ?? this.roleType,
       companyName: companyName ?? this.companyName,
       phone: phone ?? this.phone,
       territory: territory ?? this.territory,
@@ -124,7 +107,7 @@ class SalesmanProfile {
     return {
       'name': name.trim(),
       'code': code.trim(),
-      'roleType': roleType.firestoreValue,
+      'roleType': roleTypeValue,
       'companyName': companyName.trim(),
       'phone': phone.trim(),
       'territory': territory.trim(),
@@ -138,9 +121,8 @@ class SalesmanProfile {
   factory SalesmanProfile.fromMap(String id, Map<String, dynamic> map) {
     return SalesmanProfile(
       id: id,
-      name: (map['name'] as String?)?.trim() ?? 'Unnamed Partner',
+      name: (map['name'] as String?)?.trim() ?? 'Unnamed Salesman',
       code: (map['code'] as String?)?.trim() ?? 'JK-SLM-00',
-      roleType: SalesmanRoleType.fromString(map['roleType'] as String?),
       companyName: (map['companyName'] as String?)?.trim() ?? '',
       phone: (map['phone'] as String?)?.trim() ?? '',
       territory: (map['territory'] as String?)?.trim() ?? '',

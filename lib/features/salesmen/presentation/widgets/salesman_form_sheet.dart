@@ -40,7 +40,6 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
   late final TextEditingController _emailController;
   late final TextEditingController _targetController;
 
-  late SalesmanRoleType _roleType;
   late bool _isActive;
   bool _saving = false;
   String? _errorText;
@@ -64,7 +63,6 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
           ? p.monthlyTargetInr.toStringAsFixed(0)
           : '',
     );
-    _roleType = p?.roleType ?? SalesmanRoleType.salesman;
     _isActive = p?.isActive ?? true;
   }
 
@@ -92,7 +90,6 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
         id: widget.initial?.id ?? '',
         name: _nameController.text.trim(),
         code: _codeController.text.trim().toUpperCase(),
-        roleType: _roleType,
         companyName: _companyController.text.trim(),
         phone: _phoneController.text.trim(),
         territory: _territoryController.text.trim(),
@@ -136,9 +133,7 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                isEditing
-                    ? 'Edit Salesman / Distributor'
-                    : 'Add Salesman / Distributor',
+                isEditing ? 'Edit Salesman' : 'Add Salesman',
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontFamily: TerraTypography.displayFont,
                 ),
@@ -151,31 +146,12 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
                 ),
               ),
               const SizedBox(height: AppConstants.gutterMd),
-              SegmentedButton<SalesmanRoleType>(
-                segments: const [
-                  ButtonSegment(
-                    value: SalesmanRoleType.salesman,
-                    label: Text('Salesman'),
-                    icon: Icon(Icons.badge_outlined, size: 18),
-                  ),
-                  ButtonSegment(
-                    value: SalesmanRoleType.distributor,
-                    label: Text('Distributor'),
-                    icon: Icon(Icons.storefront_outlined, size: 18),
-                  ),
-                ],
-                selected: {_roleType},
-                onSelectionChanged: (selection) {
-                  setState(() => _roleType = selection.first);
-                },
-              ),
-              const SizedBox(height: AppConstants.gutterMd),
               TextFormField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  labelText: 'Full Name / Firm Name *',
-                  hintText: 'e.g. Arjun Rao or Kavitha Ceramics',
+                  labelText: 'Full Name *',
+                  hintText: 'e.g. Arjun Rao',
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
@@ -192,7 +168,7 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
                       controller: _codeController,
                       textCapitalization: TextCapitalization.characters,
                       decoration: const InputDecoration(
-                        labelText: 'Partner Code *',
+                        labelText: 'Salesman Code *',
                         hintText: 'JK-SLM-01',
                       ),
                       validator: (val) {
@@ -221,8 +197,8 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
                 controller: _companyController,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  labelText: 'Showroom / Company',
-                  hintText: 'JK Tiles Co. · Branch or Agency',
+                  labelText: 'Showroom / Branch',
+                  hintText: 'JK Tiles Co. · Branch',
                 ),
               ),
               const SizedBox(height: AppConstants.gutterSm),
@@ -265,7 +241,7 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
                 contentPadding: EdgeInsets.zero,
                 value: _isActive,
                 onChanged: (v) => setState(() => _isActive = v),
-                title: Text('Active Partner', style: theme.textTheme.titleSmall),
+                title: Text('Active Salesman', style: theme.textTheme.titleSmall),
                 subtitle: Text(
                   _isActive
                       ? 'Included in live field sales roster'

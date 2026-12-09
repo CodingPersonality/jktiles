@@ -1,10 +1,10 @@
 /**
- * One-time Cloud Firestore seeding script for Salesmen & Distributors + Live Ledgers
+ * One-time Cloud Firestore seeding script for Salesmen + Live Ledgers
  * in JK Tiles Co. (`jktiles-app-2026`).
  *
  * Usage (requires a Firebase Admin service account key JSON file):
  *   $env:GOOGLE_APPLICATION_CREDENTIALS="C:\path\to\serviceAccountKey.json"
- *   npx -y -p firebase-admin node tool/seed_salesmen.cjs
+ *   node tool/seed_salesmen.cjs
  */
 
 const { initializeApp, applicationDefault } = require('firebase-admin/app');
@@ -32,15 +32,15 @@ const seedSalesmen = [
     updatedAt: Timestamp.fromDate(new Date('2026-12-09T10:00:00Z')),
   },
   {
-    id: 'dst-kavitha',
-    name: 'Kavitha Ceramics',
-    code: 'JK-DST-02',
-    roleType: 'distributor',
-    companyName: 'Kavitha Tiles & Sanitary Pvt Ltd',
+    id: 'slm-vikram',
+    name: 'Vikram Nair',
+    code: 'JK-SLM-02',
+    roleType: 'salesman',
+    companyName: 'JK Tiles Co. · Whitefield',
     phone: '9880233445',
     territory: 'Whitefield & ITPL',
-    email: 'orders@kavithaceramics.example',
-    monthlyTargetInr: 800000,
+    email: 'vikram.nair@jktiles.example',
+    monthlyTargetInr: 600000,
     isActive: true,
     updatedAt: Timestamp.fromDate(new Date('2026-12-09T08:00:00Z')),
   },
@@ -58,15 +58,15 @@ const seedSalesmen = [
     updatedAt: Timestamp.fromDate(new Date('2026-12-09T05:00:00Z')),
   },
   {
-    id: 'dst-balaji',
-    name: 'Sri Balaji Agencies',
-    code: 'JK-DST-04',
-    roleType: 'distributor',
-    companyName: 'Balaji Building Materials',
+    id: 'slm-meera',
+    name: 'Meera Kulkarni',
+    code: 'JK-SLM-04',
+    roleType: 'salesman',
+    companyName: 'JK Tiles Co. · Electronic City',
     phone: '9900177889',
-    territory: 'Electronic City',
-    email: 'balaji.agencies@example.com',
-    monthlyTargetInr: 650000,
+    territory: 'South Bengaluru',
+    email: 'meera.kulkarni@jktiles.example',
+    monthlyTargetInr: 500000,
     isActive: true,
     updatedAt: Timestamp.fromDate(new Date('2026-12-08T10:00:00Z')),
   },
@@ -122,27 +122,27 @@ const seedLedgers = [
     createdAt: Timestamp.fromDate(new Date('2026-12-08T14:00:00Z')),
   },
   {
-    id: 'led-kav-1',
-    salesmanId: 'dst-kavitha',
+    id: 'led-vik-1',
+    salesmanId: 'slm-vikram',
     entryType: 'sale',
     referenceNo: 'INV-2026-820',
-    customerName: 'Whitefield Trade Stock',
+    customerName: 'Whitefield Trade Center',
     tileSummary: 'Nero Marquina Royale + Statuario',
     totalBoxes: 180,
     totalSqFt: 2790.0,
     amountInr: 342400.0,
-    paymentMode: 'Distributor Credit 30d',
-    notes: 'Monthly showroom replenishment pallet.',
+    paymentMode: 'Credit 30d',
+    notes: 'Monthly showroom project order.',
     createdByUid: 'seed-admin',
     entryDate: Timestamp.fromDate(new Date('2026-12-01T10:00:00Z')),
     createdAt: Timestamp.fromDate(new Date('2026-12-01T10:00:00Z')),
   },
   {
-    id: 'led-kav-2',
-    salesmanId: 'dst-kavitha',
+    id: 'led-vik-2',
+    salesmanId: 'slm-vikram',
     entryType: 'return',
     referenceNo: 'CRN-2026-019',
-    customerName: 'Whitefield Trade Stock',
+    customerName: 'Whitefield Trade Center',
     tileSummary: 'Damaged pallet return · Nero Marquina',
     totalBoxes: 6,
     totalSqFt: 93.0,
@@ -154,11 +154,11 @@ const seedLedgers = [
     createdAt: Timestamp.fromDate(new Date('2026-12-04T13:20:00Z')),
   },
   {
-    id: 'led-kav-3',
-    salesmanId: 'dst-kavitha',
+    id: 'led-vik-3',
+    salesmanId: 'slm-vikram',
     entryType: 'payment',
     referenceNo: 'RCP-2026-435',
-    customerName: 'Kavitha Ceramics HO',
+    customerName: 'Whitefield Trade Center',
     tileSummary: 'RTGS Clearing Batch #18',
     totalBoxes: 0,
     totalSqFt: 0,
@@ -202,8 +202,8 @@ const seedLedgers = [
     createdAt: Timestamp.fromDate(new Date('2026-12-08T11:00:00Z')),
   },
   {
-    id: 'led-bal-1',
-    salesmanId: 'dst-balaji',
+    id: 'led-mee-1',
+    salesmanId: 'slm-meera',
     entryType: 'sale',
     referenceNo: 'INV-2026-874',
     customerName: 'Neotown Commercial Plaza',
@@ -220,6 +220,21 @@ const seedLedgers = [
 ];
 
 async function run() {
+  // Remove any legacy non-salesman documents if present
+  const existingSnap = await db.collection('salesmen').get();
+  const seedIds = new Set(seedSalesmen.map((s) => s.id));
+  for (const doc of existingSnap.docs) {
+    if (!seedIds.has(doc.id)) {
+      const ledgerSnap = await doc.ref.collection('ledger').get();
+      const delBatch = db.batch();
+      for (const l of ledgerSnap.docs) {
+        delBatch.delete(l.ref);
+      }
+      delBatch.delete(doc.ref);
+      await delBatch.commit();
+    }
+  }
+
   const batch = db.batch();
   for (const person of seedSalesmen) {
     const { id, ...data } = person;
@@ -234,7 +249,7 @@ async function run() {
   }
   await batch.commit();
   console.log(
-    `Seeded ${seedSalesmen.length} salesmen/distributors and ${seedLedgers.length} ledger entries in Firestore.`,
+    `Seeded ${seedSalesmen.length} salesmen and ${seedLedgers.length} ledger entries in Firestore.`,
   );
 }
 

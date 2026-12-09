@@ -733,17 +733,26 @@ void main() {
       await tester.tap(find.text('Salesmen'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Sales & Distribution'), findsOneWidget);
       expect(find.text('LIVE TEAM OVERVIEW'), findsOneWidget);
       expect(find.text('Arjun Rao'), findsOneWidget);
-      expect(find.text('Kavitha Ceramics'), findsOneWidget);
+      expect(find.text('Meera Kulkarni'), findsOneWidget);
 
-      // Filter by Distributors
-      final distChip = find.text('Distributors');
-      await tester.ensureVisible(distChip);
-      await tester.tap(distChip);
+      // Search filters salesmen live
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Vikram',
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Kavitha Ceramics'), findsOneWidget);
+      expect(find.text('Vikram Nair'), findsOneWidget);
+      expect(find.text('Arjun Rao'), findsNothing);
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+
+      // Filter by Active / All
+      final inactiveChip = find.text('Inactive');
+      await tester.ensureVisible(inactiveChip);
+      await tester.tap(inactiveChip);
+      await tester.pumpAndSettle();
       expect(find.text('Arjun Rao'), findsNothing);
 
       // Back to All and open Arjun Rao's live ledger

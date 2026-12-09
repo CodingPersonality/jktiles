@@ -6,8 +6,8 @@ import 'salesmen_repository.dart';
 
 /// Live Cloud Firestore implementation of [SalesmenRepository].
 ///
-/// Open read access (`allow read: if true`) allows every consultant, salesman,
-/// and distributor to view live profiles and ledger activity across the team.
+/// Open read access (`allow read: if true`) allows every consultant and
+/// salesman to view live profiles and ledger activity across the team.
 class FirestoreSalesmenRepository implements SalesmenRepository {
   FirestoreSalesmenRepository({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -69,7 +69,7 @@ class FirestoreSalesmenRepository implements SalesmenRepository {
       await docRef.set(payload, SetOptions(merge: true));
     } on FirebaseException catch (e) {
       throw UnexpectedException(
-        e.message ?? 'Could not save salesman or distributor profile.',
+        e.message ?? 'Could not save salesman profile.',
         cause: e,
       );
     }

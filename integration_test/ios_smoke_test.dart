@@ -98,7 +98,8 @@ void main() {
     // 4. Salesmen tab: verify directory + open live ledger
     await tester.tap(find.text('Salesmen'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
-    expect(find.text('Sales & Distribution'), findsOneWidget);
+    expect(find.text('Salesmen'), findsAtLeastNWidgets(1));
+    expect(find.text('LIVE TEAM OVERVIEW'), findsOneWidget);
     await _capture(binding, '04b_salesmen_ios');
     final arjunCard = find.text('Arjun Rao');
     if (arjunCard.evaluate().isNotEmpty) {

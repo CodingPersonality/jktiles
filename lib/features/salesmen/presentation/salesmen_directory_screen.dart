@@ -15,8 +15,8 @@ import '../domain/salesman_models.dart';
 import 'salesmen_providers.dart';
 import 'widgets/salesman_form_sheet.dart';
 
-/// Team-wide live directory of all Salesmen & Distributors with instant access
-/// to each member's running sales ledger.
+/// Team-wide live directory of all Salesmen with instant access
+/// to each salesman's running sales ledger.
 class SalesmenDirectoryScreen extends ConsumerStatefulWidget {
   const SalesmenDirectoryScreen({super.key});
 
@@ -48,7 +48,7 @@ class _SalesmenDirectoryScreenState
         ref.watch(salesmenTeamSummariesProvider).value ??
         const <String, SalesmanLedgerSummary>{};
     final teamTotals = ref.watch(salesmenTeamTotalsProvider);
-    final activeFilter = ref.watch(salesmenRoleFilterProvider);
+    final activeFilter = ref.watch(salesmenStatusFilterProvider);
     final searchQuery = ref.watch(salesmenSearchQueryProvider);
 
     return Scaffold(
@@ -59,7 +59,7 @@ class _SalesmenDirectoryScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Sales & Distribution',
+              'Salesmen',
               style: theme.textTheme.titleLarge?.copyWith(
                 fontFamily: TerraTypography.displayFont,
               ),
@@ -67,7 +67,7 @@ class _SalesmenDirectoryScreenState
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              '${AppConfig.appName} · Live Team Ledgers',
+              '${AppConfig.appName} · Live Salesmen Ledgers',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -86,7 +86,7 @@ class _SalesmenDirectoryScreenState
                   if (saved && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Partner added to live directory'),
+                        content: Text('Salesman added to live directory'),
                       ),
                     );
                   }
@@ -127,7 +127,7 @@ class _SalesmenDirectoryScreenState
                             .setQuery(value);
                       },
                       decoration: InputDecoration(
-                        hintText: 'Search salesman, distributor, code, zone...',
+                        hintText: 'Search salesman, code, branch, zone...',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: searchQuery.isNotEmpty
                             ? IconButton(
@@ -148,30 +148,30 @@ class _SalesmenDirectoryScreenState
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          _RoleFilterChip(
-                            label: 'All (${teamTotals.partnerCount})',
-                            selected: activeFilter == SalesmenRoleFilter.all,
+                          _StatusFilterChip(
+                            label: 'All (${teamTotals.salesmenCount})',
+                            selected: activeFilter == SalesmenStatusFilter.all,
                             onTap: () => ref
-                                .read(salesmenRoleFilterProvider.notifier)
-                                .setFilter(SalesmenRoleFilter.all),
+                                .read(salesmenStatusFilterProvider.notifier)
+                                .setFilter(SalesmenStatusFilter.all),
                           ),
                           const SizedBox(width: AppConstants.gutterSm),
-                          _RoleFilterChip(
-                            label: 'Salesmen',
+                          _StatusFilterChip(
+                            label: 'Active',
                             selected:
-                                activeFilter == SalesmenRoleFilter.salesman,
+                                activeFilter == SalesmenStatusFilter.active,
                             onTap: () => ref
-                                .read(salesmenRoleFilterProvider.notifier)
-                                .setFilter(SalesmenRoleFilter.salesman),
+                                .read(salesmenStatusFilterProvider.notifier)
+                                .setFilter(SalesmenStatusFilter.active),
                           ),
                           const SizedBox(width: AppConstants.gutterSm),
-                          _RoleFilterChip(
-                            label: 'Distributors',
+                          _StatusFilterChip(
+                            label: 'Inactive',
                             selected:
-                                activeFilter == SalesmenRoleFilter.distributor,
+                                activeFilter == SalesmenStatusFilter.inactive,
                             onTap: () => ref
-                                .read(salesmenRoleFilterProvider.notifier)
-                                .setFilter(SalesmenRoleFilter.distributor),
+                                .read(salesmenStatusFilterProvider.notifier)
+                                .setFilter(SalesmenStatusFilter.inactive),
                           ),
                         ],
                       ),
@@ -196,18 +196,18 @@ class _SalesmenDirectoryScreenState
                             const SizedBox(height: AppConstants.gutterSm),
                             Text(
                               searchQuery.isNotEmpty
-                                  ? 'No matching salesman or distributor'
-                                  : 'No salesmen or distributors added yet',
+                                  ? 'No matching salesman'
+                                  : 'No salesmen added yet',
                               style: theme.textTheme.titleMedium,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: AppConstants.gutterXs),
                             Text(
                               searchQuery.isNotEmpty
-                                  ? 'Clear or adjust your search and role filter.'
+                                  ? 'Clear or adjust your search and filter.'
                                   : isAdmin
-                                      ? 'Tap Add above to register your first salesman or distributor.'
-                                      : 'Registered salesmen and distributors will appear here live.',
+                                      ? 'Tap Add above to register your first salesman.'
+                                      : 'Registered salesmen will appear here live.',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -296,7 +296,7 @@ class _TeamLiveSummaryCard extends StatelessWidget {
                 ),
               ),
               TerraStatusPill(
-                label: '${totals.partnerCount} Partners · ${totals.totalBoxes} Boxes',
+                label: '${totals.salesmenCount} Salesmen · ${totals.totalBoxes} Boxes',
                 tone: TerraPillTone.neutral,
               ),
             ],
@@ -352,7 +352,7 @@ class _TeamLiveSummaryCard extends StatelessWidget {
                 const SizedBox(width: AppConstants.gutterXs),
                 Expanded(
                   child: Text(
-                    'Shared team visibility — tap any salesman or distributor to inspect their live ledger.',
+                    'Shared team visibility — tap any salesman to inspect their live ledger.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -420,8 +420,8 @@ class _TeamKpiBlock extends StatelessWidget {
   }
 }
 
-class _RoleFilterChip extends StatelessWidget {
-  const _RoleFilterChip({
+class _StatusFilterChip extends StatelessWidget {
+  const _StatusFilterChip({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -487,7 +487,6 @@ class _SalesmanDirectoryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final semantic = context.terraColors;
-    final isDistributor = person.roleType == SalesmanRoleType.distributor;
     final targetPct = summary.targetPercent(person.monthlyTargetInr);
 
     return TerraMotionTap(
@@ -502,19 +501,13 @@ class _SalesmanDirectoryCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 22,
-                  backgroundColor: isDistributor
-                      ? colorScheme.tertiaryContainer.withValues(alpha: 0.22)
-                      : colorScheme.secondaryContainer,
-                  foregroundColor: isDistributor
-                      ? colorScheme.tertiary
-                      : colorScheme.onSecondaryContainer,
+                  backgroundColor: colorScheme.secondaryContainer,
+                  foregroundColor: colorScheme.onSecondaryContainer,
                   child: Text(
                     person.initials,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: isDistributor
-                          ? colorScheme.tertiary
-                          : colorScheme.onSecondaryContainer,
+                      color: colorScheme.onSecondaryContainer,
                     ),
                   ),
                 ),
@@ -537,10 +530,10 @@ class _SalesmanDirectoryCard extends StatelessWidget {
                           ),
                           const SizedBox(width: AppConstants.gutterXs),
                           TerraStatusPill(
-                            label: person.roleType.label,
-                            tone: isDistributor
-                                ? TerraPillTone.tertiary
-                                : TerraPillTone.neutral,
+                            label: person.isActive ? 'Active' : 'Inactive',
+                            tone: person.isActive
+                                ? TerraPillTone.success
+                                : TerraPillTone.warning,
                           ),
                         ],
                       ),
@@ -551,11 +544,6 @@ class _SalesmanDirectoryCard extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           TerraMonoBadge(text: person.code),
-                          if (!person.isActive)
-                            const TerraStatusPill(
-                              label: 'Inactive',
-                              tone: TerraPillTone.warning,
-                            ),
                           if (person.territory.isNotEmpty)
                             Text(
                               person.territory,

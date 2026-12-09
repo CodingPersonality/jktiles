@@ -77,7 +77,7 @@ rules_version = '2';
 // Fields:
 //   - name: string (required, 1..100 chars)
 //   - code: string (required, 1..30 chars)
-//   - roleType: string (required, 'salesman' | 'distributor')
+//   - roleType: string (required, 'salesman')
 //   - companyName: string (required, 0..150 chars)
 //   - phone: string (required, 1..30 chars)
 //   - territory: string (required, 0..120 chars)
@@ -86,8 +86,8 @@ rules_version = '2';
 //   - isActive: bool (required)
 //   - updatedAt: timestamp (required)
 //   - createdAt: timestamp (optional)
-//   - Intentionally publicly readable; creates, updates, and deletes allowed
-//     only for provisioned admins.
+//   - Public Salesmen Directory profile; intentionally publicly readable;
+//     creates, updates, and deletes allowed only for provisioned admins.
 //
 // Subcollection: salesmen/{salesmanId}/ledger
 // Document ID: {entryId}
@@ -105,9 +105,9 @@ rules_version = '2';
 //   - createdByUid: string (required, 1..128 chars, must equal request.auth.uid on create)
 //   - entryDate: timestamp (required)
 //   - createdAt: timestamp (required)
-//   - Intentionally publicly readable; non-anonymous authenticated users can
-//     create entries attributed to their own UID; updates and deletes allowed
-//     only for provisioned admins.
+//   - Public Salesmen Live Ledger entry; intentionally publicly readable;
+//     non-anonymous authenticated users can create entries attributed to
+//     their own UID; updates and deletes allowed only for provisioned admins.
 //
 // ===============================================================
 
@@ -336,7 +336,7 @@ service cloud.firestore {
              data.dealerPricePerSqFt >= 0;
     }
 
-    // Validate salesman/distributor directory profile schema (called on both create and update)
+    // Validate salesman directory profile schema (called on both create and update)
     function isValidSalesman(data) {
       let requiredFields = [
         'name',
@@ -372,7 +372,7 @@ service cloud.firestore {
              data.code.size() >= 1 &&
              data.code.size() <= 30 &&
              data.roleType is string &&
-             data.roleType in ['salesman', 'distributor'] &&
+             data.roleType == 'salesman' &&
              data.companyName is string &&
              data.companyName.size() <= 150 &&
              data.phone is string &&
@@ -389,7 +389,7 @@ service cloud.firestore {
              (!('createdAt' in data) || data.createdAt is timestamp);
     }
 
-    // Validate salesman/distributor live ledger entry schema (called on both create and update)
+    // Validate salesman live ledger entry schema (called on both create and update)
     function isValidLedgerEntry(data, salesmanId) {
       let ledgerFields = [
         'salesmanId',
@@ -497,14 +497,14 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Salesmen & Distributors Directory: intentionally public-readable, admin-only writes
+    // Public Salesmen Directory: intentionally public-readable, admin-only writes
     match /salesmen/{salesmanId} {
       allow read: if true;
       allow create, update: if isAdmin() &&
                                isValidSalesman(request.resource.data);
       allow delete: if isAdmin();
 
-      // Live ledger entries: intentionally public-readable, non-anonymous creates, admin updates/deletes
+      // Public Salesmen Live Ledger entries: intentionally public-readable, non-anonymous creates, admin updates/deletes
       match /ledger/{entryId} {
         allow read: if true;
         allow create: if isNonAnonymous() &&
