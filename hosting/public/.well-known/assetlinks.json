@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jktiles.jktiles",
+      "sha256_cert_fingerprints": [
+        "6A:E8:E4:AA:BA:FB:9C:2E:4F:4C:35:BC:C5:12:FA:F5:92:65:01:06:70:93:C0:27:2B:1E:5F:C4:7E:A9:53:2A"
+      ]
+    }
+  }
+]

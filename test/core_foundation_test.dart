@@ -13,6 +13,7 @@ import 'package:jktiles/core/utils/platform_utils.dart';
 import 'package:jktiles/core/utils/terra_format.dart';
 import 'package:jktiles/features/auth/data/auth_repository.dart';
 import 'package:jktiles/features/auth/domain/app_user.dart';
+import 'package:jktiles/routes/app_router.dart';
 import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
 import 'package:jktiles/features/calculator/presentation/calculator_providers.dart';
@@ -976,6 +977,48 @@ void main() {
       await tester.tap(find.text('Update Password'));
       await tester.pumpAndSettle();
       expect(find.text('Password Recovery'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Deep link /__/auth/action opens ResetPasswordScreen directly without login',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authGateEnabledProvider.overrideWithValue(true)],
+          child: const JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(JKtilesApp)),
+      );
+      container
+          .read(appRouterProvider)
+          .go('/__/auth/action?mode=resetPassword&oobCode=DEEP_RESET_99');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Set New Password'), findsOneWidget);
+      expect(find.text('Verified account: arjun.rao@jktiles.example'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'New Password *'),
+        'JkTiles2026',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Confirm New Password *'),
+        'JkTiles2026',
+      );
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ready to Sign In'), findsOneWidget);
     },
   );
 }

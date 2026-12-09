@@ -39,6 +39,8 @@ class AppConstants {
 
   // Named route paths
   static const String loginRoute = '/login';
+  static const String resetPasswordRoute = '/reset-password';
+  static const String firebaseAuthActionRoute = '/__/auth/action';
   static const String catalogRoute = '/';
   static const String tileDetailRoute = '/tile';
   static const String compareRoute = '/compare';

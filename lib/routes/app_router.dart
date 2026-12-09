@@ -6,6 +6,7 @@ import '../core/constants/app_constants.dart';
 import '../features/auth/presentation/account_screen.dart';
 import '../features/auth/presentation/admin_team_screen.dart';
 import '../features/auth/presentation/auth_providers.dart';
+import '../features/auth/presentation/reset_password_screen.dart';
 import '../features/auth/presentation/team_login_screen.dart';
 import '../features/calculator/presentation/calculator_screen.dart';
 import '../features/catalog/domain/tile_product.dart';
@@ -78,12 +79,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final user = ref.read(authControllerProvider);
       final isAuthorized =
           user != null && !user.isAnonymous && user.isActive;
-      final isOnLogin = state.matchedLocation == AppConstants.loginRoute;
+      final loc = state.matchedLocation;
+      final isPublicAuthRoute =
+          loc == AppConstants.loginRoute ||
+          loc == AppConstants.resetPasswordRoute ||
+          loc == AppConstants.firebaseAuthActionRoute ||
+          loc == '/auth-action' ||
+          loc == '/auth-action.html';
 
       if (!isAuthorized) {
-        return isOnLogin ? null : AppConstants.loginRoute;
+        return isPublicAuthRoute ? null : AppConstants.loginRoute;
       }
-      if (isOnLogin) {
+      if (loc == AppConstants.loginRoute) {
         return AppConstants.catalogRoute;
       }
       return null;
@@ -96,6 +103,42 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const TeamLoginScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppConstants.resetPasswordRoute,
+        name: 'resetPassword',
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: ResetPasswordScreen(rawUriOrCode: state.uri.toString()),
+        ),
+      ),
+      GoRoute(
+        path: AppConstants.firebaseAuthActionRoute,
+        name: 'firebaseAuthAction',
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: ResetPasswordScreen(rawUriOrCode: state.uri.toString()),
+        ),
+      ),
+      GoRoute(
+        path: '/auth-action',
+        name: 'authAction',
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: ResetPasswordScreen(rawUriOrCode: state.uri.toString()),
+        ),
+      ),
+      GoRoute(
+        path: '/auth-action.html',
+        name: 'authActionHtml',
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: ResetPasswordScreen(rawUriOrCode: state.uri.toString()),
         ),
       ),
       StatefulShellRoute.indexedStack(

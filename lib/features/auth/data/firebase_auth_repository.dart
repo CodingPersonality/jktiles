@@ -158,7 +158,7 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   static const String _resetActionUrl =
-      'https://jktiles-app-2026.web.app/auth-action.html';
+      'https://jktiles-app-2026.web.app/?action=recoveryDone';
 
   @override
   Future<void> sendPasswordReset(String email) async {
