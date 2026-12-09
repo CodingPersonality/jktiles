@@ -11,6 +11,7 @@ import 'package:jktiles/core/theme/app_colors.dart';
 import 'package:jktiles/core/theme/app_theme.dart';
 import 'package:jktiles/core/utils/platform_utils.dart';
 import 'package:jktiles/core/utils/terra_format.dart';
+import 'package:jktiles/features/auth/data/auth_repository.dart';
 import 'package:jktiles/features/auth/domain/app_user.dart';
 import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
@@ -901,6 +902,80 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Kiran Deshmukh'), findsOneWidget);
+    },
+  );
+
+  test('PreviewAuthRepository.extractResetCode handles raw codes, &amp; corruption, and scanner wrappers', () {
+    expect(PreviewAuthRepository.extractResetCode('RAW_CODE_99'), 'RAW_CODE_99');
+    expect(
+      PreviewAuthRepository.extractResetCode(
+        'https://jktiles-app-2026.web.app/auth-action.html?mode=resetPassword&oobCode=CODE_WEB_1&apiKey=k',
+      ),
+      'CODE_WEB_1',
+    );
+    expect(
+      PreviewAuthRepository.extractResetCode(
+        'https://jktiles-app-2026.firebaseapp.com/__/auth/action?mode=resetPassword&amp;oobCode=CODE_AMP_2&amp;apiKey=k',
+      ),
+      'CODE_AMP_2',
+    );
+    expect(
+      PreviewAuthRepository.extractResetCode(
+        'https://scanner.example/redirect?url=https%3A%2F%2Fjktiles-app-2026.web.app%2Fauth-action.html%3Fmode%3DresetPassword%26oobCode%3DCODE_WRAP_3',
+      ),
+      'CODE_WRAP_3',
+    );
+  });
+
+  testWidgets(
+    'Password Recovery sheet supports sending reset email and in-app link/code reset on 390px phone',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authGateEnabledProvider.overrideWithValue(true)],
+          child: const JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Forgot Password?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Password Recovery'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Registered Team Email ID'),
+        'arjun.rao@jktiles.example',
+      );
+      await tester.tap(find.text('Send Reset Link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset Link Sent'), findsOneWidget);
+
+      await tester.tap(find.text('Reset In App With Link / Code'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Email Reset Link or Code'),
+        'https://jktiles-app-2026.web.app/auth-action.html?mode=resetPassword&oobCode=TEST_OOB_123',
+      );
+      await tester.tap(find.text('Verify Link / Code'));
+      await tester.pumpAndSettle();
+      expect(find.text('Verified account: arjun.rao@jktiles.example'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New Password (8+ chars)'),
+        'JkTiles2026',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Confirm New Password'),
+        'JkTiles2026',
+      );
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(find.text('Password Recovery'), findsNothing);
     },
   );
 }

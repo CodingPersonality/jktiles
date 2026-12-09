@@ -157,6 +157,9 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  static const String _resetActionUrl =
+      'https://jktiles-app-2026.web.app/auth-action.html';
+
   @override
   Future<void> sendPasswordReset(String email) async {
     final cleanEmail = email.trim().toLowerCase();
@@ -164,7 +167,51 @@ class FirebaseAuthRepository implements AuthRepository {
       throw const AuthException('Enter a valid team email address first.');
     }
     try {
-      await _auth.sendPasswordResetEmail(email: cleanEmail);
+      await _auth.sendPasswordResetEmail(
+        email: cleanEmail,
+        actionCodeSettings: ActionCodeSettings(
+          url: _resetActionUrl,
+          handleCodeInApp: false,
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(_mapAuthError(e), cause: e);
+    }
+  }
+
+  @override
+  Future<String> verifyPasswordResetCode(String linkOrCode) async {
+    final code = PreviewAuthRepository.extractResetCode(linkOrCode);
+    if (code.isEmpty) {
+      throw const AuthException(
+        'Paste the full reset link from your email or the reset code.',
+      );
+    }
+    try {
+      return await _auth.verifyPasswordResetCode(code);
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(_mapAuthError(e), cause: e);
+    }
+  }
+
+  @override
+  Future<void> confirmPasswordReset({
+    required String linkOrCode,
+    required String newPassword,
+  }) async {
+    final code = PreviewAuthRepository.extractResetCode(linkOrCode);
+    if (code.isEmpty) {
+      throw const AuthException('Missing or invalid password reset code.');
+    }
+    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(newPassword);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(newPassword);
+    if (newPassword.length < 8 || !hasLetter || !hasDigit) {
+      throw const AuthException(
+        'Password must be at least 8 characters with both letters and numbers.',
+      );
+    }
+    try {
+      await _auth.confirmPasswordReset(code: code, newPassword: newPassword);
     } on FirebaseAuthException catch (e) {
       throw AuthException(_mapAuthError(e), cause: e);
     }
@@ -449,6 +496,10 @@ class FirebaseAuthRepository implements AuthRepository {
         'An account already exists with this email address.',
       'weak-password' =>
         'Password is too weak (use at least 8 characters with letters and numbers).',
+      'expired-action-code' =>
+        'This password reset link has expired. Request a new one from Team Sign In.',
+      'invalid-action-code' =>
+        'This password reset link is invalid or has already been used.',
       'requires-recent-login' =>
         'Please re-enter your current password to continue.',
       'network-request-failed' =>

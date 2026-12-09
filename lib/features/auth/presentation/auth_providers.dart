@@ -62,6 +62,20 @@ class AuthController extends Notifier<AppUser?> {
     return ref.read(authRepositoryProvider).sendPasswordReset(email);
   }
 
+  Future<String> verifyPasswordResetCode(String linkOrCode) {
+    return ref.read(authRepositoryProvider).verifyPasswordResetCode(linkOrCode);
+  }
+
+  Future<void> confirmPasswordReset({
+    required String linkOrCode,
+    required String newPassword,
+  }) {
+    return ref.read(authRepositoryProvider).confirmPasswordReset(
+      linkOrCode: linkOrCode,
+      newPassword: newPassword,
+    );
+  }
+
   Future<void> changeOwnPassword({
     required String currentPassword,
     required String newPassword,

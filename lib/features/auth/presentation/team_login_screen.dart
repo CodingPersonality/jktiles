@@ -68,35 +68,19 @@ class _TeamLoginScreenState extends ConsumerState<TeamLoginScreen> {
     }
   }
 
-  Future<void> _forgotPassword() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter your team email above, then tap Forgot Password.'),
-        ),
-      );
-      return;
-    }
-
-    try {
-      await ref.read(authControllerProvider.notifier).sendPasswordReset(email);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'If that team email is registered, a password reset link has been sent.',
-            ),
-          ),
-        );
-      }
-    } on AppException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
-      }
-    }
+  Future<void> _openPasswordRecoverySheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _PasswordRecoverySheet(
+        initialEmail: _emailController.text.trim(),
+        onEmailResetCompleted: (email) {
+          _emailController.text = email;
+        },
+      ),
+    );
   }
 
   @override
@@ -227,7 +211,7 @@ class _TeamLoginScreenState extends ConsumerState<TeamLoginScreen> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
-                      onPressed: _isSubmitting ? null : _forgotPassword,
+                      onPressed: _isSubmitting ? null : _openPasswordRecoverySheet,
                       child: const Text('Forgot Password?'),
                     ),
                   ),
@@ -303,6 +287,336 @@ class _TeamLoginScreenState extends ConsumerState<TeamLoginScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+enum _RecoveryTab { sendEmail, pasteLink }
+
+class _PasswordRecoverySheet extends ConsumerStatefulWidget {
+  const _PasswordRecoverySheet({
+    required this.initialEmail,
+    required this.onEmailResetCompleted,
+  });
+
+  final String initialEmail;
+  final ValueChanged<String> onEmailResetCompleted;
+
+  @override
+  ConsumerState<_PasswordRecoverySheet> createState() =>
+      _PasswordRecoverySheetState();
+}
+
+class _PasswordRecoverySheetState
+    extends ConsumerState<_PasswordRecoverySheet> {
+  late final TextEditingController _emailController;
+  final _linkOrCodeController = TextEditingController();
+  final _newPassController = TextEditingController();
+  final _confirmPassController = TextEditingController();
+
+  _RecoveryTab _tab = _RecoveryTab.sendEmail;
+  bool _busy = false;
+  bool _emailSent = false;
+  String? _verifiedEmail;
+  bool _obscurePass = true;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _linkOrCodeController.dispose();
+    _newPassController.dispose();
+    _confirmPassController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendEmail() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _errorText = 'Enter a valid team email address.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _errorText = null;
+    });
+    try {
+      await ref.read(authControllerProvider.notifier).sendPasswordReset(email);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _emailSent = true;
+        });
+      }
+    } on AppException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _errorText = e.message;
+        });
+      }
+    }
+  }
+
+  Future<void> _verifyLinkOrCode() async {
+    final raw = _linkOrCodeController.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _errorText = 'Paste the reset link or code from your email.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _errorText = null;
+    });
+    try {
+      final email = await ref
+          .read(authControllerProvider.notifier)
+          .verifyPasswordResetCode(raw);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _verifiedEmail = email;
+        });
+      }
+    } on AppException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _errorText = e.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _errorText = 'Invalid or expired reset link/code.';
+        });
+      }
+    }
+  }
+
+  Future<void> _confirmReset() async {
+    final p1 = _newPassController.text;
+    final p2 = _confirmPassController.text;
+    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(p1);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(p1);
+    if (p1.length < 8 || !hasLetter || !hasDigit) {
+      setState(
+        () => _errorText =
+            'Password must be at least 8 characters with letters and numbers.',
+      );
+      return;
+    }
+    if (p1 != p2) {
+      setState(() => _errorText = 'Passwords do not match.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _errorText = null;
+    });
+    try {
+      await ref.read(authControllerProvider.notifier).confirmPasswordReset(
+            linkOrCode: _linkOrCodeController.text.trim(),
+            newPassword: p1,
+          );
+      if (_verifiedEmail != null && _verifiedEmail!.isNotEmpty) {
+        widget.onEmailResetCompleted(_verifiedEmail!);
+      }
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Password reset successful. Sign in with your new password.'),
+          ),
+        );
+      }
+    } on AppException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _errorText = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppConstants.pageMargin,
+        0,
+        AppConstants.pageMargin,
+        AppConstants.gutterLg + bottomInset,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Password Recovery',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontFamily: TerraTypography.displayFont,
+              ),
+            ),
+            const SizedBox(height: AppConstants.gutterXs),
+            Text(
+              'Request a reset link or complete password reset directly inside the app.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppConstants.gutterMd),
+            SegmentedButton<_RecoveryTab>(
+              segments: const [
+                ButtonSegment(
+                  value: _RecoveryTab.sendEmail,
+                  label: Text('Send Reset Email'),
+                ),
+                ButtonSegment(
+                  value: _RecoveryTab.pasteLink,
+                  label: Text('Use Link / Code'),
+                ),
+              ],
+              selected: {_tab},
+              onSelectionChanged: (sel) => setState(() {
+                _tab = sel.first;
+                _errorText = null;
+              }),
+            ),
+            const SizedBox(height: AppConstants.gutterMd),
+            if (_errorText != null) ...[
+              Container(
+                padding: const EdgeInsets.all(AppConstants.gutterMd),
+                decoration: BoxDecoration(
+                  color: colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(
+                    AppConstants.radiusDefault,
+                  ),
+                ),
+                child: Text(
+                  _errorText!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onErrorContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppConstants.gutterMd),
+            ],
+            if (_tab == _RecoveryTab.sendEmail) ...[
+              if (_emailSent) ...[
+                const TerraStatusPill(
+                  label: 'Reset Link Sent',
+                  tone: TerraPillTone.success,
+                  icon: Icons.mark_email_read_outlined,
+                ),
+                const SizedBox(height: AppConstants.gutterSm),
+                Text(
+                  'If this team email is active, check your inbox (and spam folder) and open the JK Tiles Co. recovery link — or paste the link/code under "Use Link / Code".',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                OutlinedButton(
+                  onPressed: () => setState(() => _tab = _RecoveryTab.pasteLink),
+                  child: const Text('Reset In App With Link / Code'),
+                ),
+              ] else ...[
+                TextField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Registered Team Email ID',
+                    hintText: 'salesman@company.com',
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _sendEmail,
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: Text(_busy ? 'Sending...' : 'Send Reset Link'),
+                ),
+              ],
+            ] else ...[
+              if (_verifiedEmail == null) ...[
+                TextField(
+                  controller: _linkOrCodeController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Email Reset Link or Code',
+                    hintText: 'Paste https://jktiles-app-2026.web.app/... or code',
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _verifyLinkOrCode,
+                  icon: const Icon(Icons.verified_outlined, size: 18),
+                  label: Text(_busy ? 'Verifying...' : 'Verify Link / Code'),
+                ),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.all(AppConstants.gutterSm),
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(
+                      AppConstants.radiusDefault,
+                    ),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: Text(
+                    'Verified account: $_verifiedEmail',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                TextField(
+                  controller: _newPassController,
+                  obscureText: _obscurePass,
+                  decoration: InputDecoration(
+                    labelText: 'New Password (8+ chars)',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => _obscurePass = !_obscurePass),
+                      icon: Icon(
+                        _obscurePass
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterSm),
+                TextField(
+                  controller: _confirmPassController,
+                  obscureText: _obscurePass,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm New Password',
+                  ),
+                ),
+                const SizedBox(height: AppConstants.gutterMd),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _confirmReset,
+                  icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                  label: Text(_busy ? 'Updating...' : 'Update Password'),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

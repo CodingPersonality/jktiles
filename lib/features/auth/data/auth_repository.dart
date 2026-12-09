@@ -15,6 +15,13 @@ abstract interface class AuthRepository {
 
   Future<void> sendPasswordReset(String email);
 
+  Future<String> verifyPasswordResetCode(String linkOrCode);
+
+  Future<void> confirmPasswordReset({
+    required String linkOrCode,
+    required String newPassword,
+  });
+
   Future<void> changeOwnPassword({
     required String currentPassword,
     required String newPassword,
@@ -123,6 +130,56 @@ class PreviewAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<String> verifyPasswordResetCode(String linkOrCode) async {
+    final code = extractResetCode(linkOrCode);
+    if (code.isEmpty) {
+      throw StateError('Invalid or missing reset code.');
+    }
+    return 'arjun.rao@jktiles.example';
+  }
+
+  @override
+  Future<void> confirmPasswordReset({
+    required String linkOrCode,
+    required String newPassword,
+  }) async {
+    final code = extractResetCode(linkOrCode);
+    if (code.isEmpty || newPassword.length < 8) {
+      throw StateError('Invalid code or weak password.');
+    }
+  }
+
+  /// Extracts a Firebase `oobCode` from either a raw code or full URL.
+  static String extractResetCode(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return '';
+    if (!trimmed.startsWith('http') &&
+        !trimmed.contains('?') &&
+        !trimmed.contains('&')) {
+      return trimmed;
+    }
+    final normalized = trimmed.replaceAll('&amp;', '&');
+    final uri = Uri.tryParse(normalized);
+    if (uri != null) {
+      for (final key in ['oobCode', 'oobcode']) {
+        final direct = uri.queryParameters[key]?.trim();
+        if (direct != null && direct.isNotEmpty) return direct;
+      }
+      for (final wrapper in ['url', 'link', 'q', 'redirect', 'continueUrl']) {
+        final nestedRaw = uri.queryParameters[wrapper];
+        if (nestedRaw != null && nestedRaw.contains('oobCode')) {
+          final nested = Uri.tryParse(nestedRaw.replaceAll('&amp;', '&'));
+          final code = nested?.queryParameters['oobCode']?.trim();
+          if (code != null && code.isNotEmpty) return code;
+        }
+      }
+    }
+    final match = RegExp(r'oobCode=([^&#]+)', caseSensitive: false)
+        .firstMatch(normalized);
+    return match != null ? Uri.decodeComponent(match.group(1)!) : '';
+  }
 
   @override
   Future<void> changeOwnPassword({

@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>JK Tiles Co. — Account Recovery</title>
+  <style>
+    :root {
+      --bg: #F7F3EE;
+      --card: #FFFFFF;
+      --soft: #FAF6F1;
+      --ink: #1E1B19;
+      --muted: #4F453D;
+      --primary: #604630;
+      --primary-hover: #7A5E46;
+      --outline: #DDD3C8;
+      --success-bg: #DCF0E2;
+      --success-fg: #164227;
+      --error-bg: #FFDAD6;
+      --error-fg: #93000A;
+      --warn-bg: #FAEBCD;
+      --warn-fg: #59360B;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .brand {
+      text-align: center;
+      padding: 6px 0;
+    }
+    .brand-title {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .brand-sub {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #EAE3DA;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--outline);
+      border-radius: 16px;
+      padding: 24px 20px;
+    }
+    h2 {
+      margin: 0 0 6px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      color: var(--ink);
+    }
+    p.desc {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .email-chip {
+      background: var(--soft);
+      border: 1px solid var(--outline);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--ink);
+      margin-bottom: 16px;
+      word-break: break-word;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      min-height: 46px;
+      padding: 11px 64px 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--outline);
+      background: var(--soft);
+      color: var(--ink);
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus {
+      border-color: var(--primary);
+      background: #FFFFFF;
+    }
+    .toggle-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: 0;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px;
+      cursor: pointer;
+    }
+    .rules {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--soft);
+      border: 1px solid var(--outline);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .alert {
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+    .alert.error { background: var(--error-bg); color: var(--error-fg); }
+    .alert.success { background: var(--success-bg); color: var(--success-fg); }
+    .alert.warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .hidden { display: none !important; }
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid var(--outline);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 8px auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .footer-note {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <h1 class="brand-title">JK Tiles Co.</h1>
+      <span class="brand-sub">Salesmen &amp; Team Security</span>
+    </header>
+
+    <!-- Loading Panel -->
+    <section id="panel-loading" class="card">
+      <div class="spinner" aria-hidden="true"></div>
+      <h2 style="text-align:center;">Verifying Security Link</h2>
+      <p class="desc" style="text-align:center; margin-bottom:0;">
+        Checking your one-time token with JK Tiles Co. authentication servers...
+      </p>
+    </section>
+
+    <!-- Reset Password Form Panel -->
+    <section id="panel-reset" class="card hidden">
+      <h2>Set New Password</h2>
+      <p class="desc">Create a strong password for your JK Tiles Co. account.</p>
+
+      <div id="verified-email-box" class="email-chip hidden">
+        Account: <strong id="verified-email"></strong>
+      </div>
+
+      <div id="reset-error" class="alert error hidden"></div>
+
+      <form id="reset-form" novalidate>
+        <div class="field">
+          <label for="new-pass">New Password</label>
+          <div class="input-wrap">
+            <input id="new-pass" type="password" autocomplete="new-password" required placeholder="At least 8 characters">
+            <button type="button" class="toggle-btn" data-target="new-pass">Show</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="confirm-pass">Confirm New Password</label>
+          <div class="input-wrap">
+            <input id="confirm-pass" type="password" autocomplete="new-password" required placeholder="Re-enter password">
+            <button type="button" class="toggle-btn" data-target="confirm-pass">Show</button>
+          </div>
+        </div>
+
+        <div class="rules">
+          Password requirements:
+          <div id="rule-len">&#8226; Minimum 8 characters</div>
+          <div id="rule-mix">&#8226; Must include at least 1 letter and 1 number</div>
+          <div id="rule-match">&#8226; Both fields match</div>
+        </div>
+
+        <button id="submit-btn" type="submit" class="btn-primary">Update Password</button>
+      </form>
+    </section>
+
+    <!-- Success Panel -->
+    <section id="panel-success" class="card hidden">
+      <div class="alert success" id="success-banner">Password updated securely.</div>
+      <h2 id="success-title">Password Reset Complete</h2>
+      <p class="desc" id="success-desc" style="margin-bottom:0;">
+        Return to the <strong>JK Tiles Co.</strong> mobile app and sign in using your email and your new password. You can now close this window.
+      </p>
+    </section>
+
+    <!-- Error / Manual Code Fallback Panel -->
+    <section id="panel-error" class="card hidden">
+      <h2>Link Could Not Be Verified</h2>
+      <div id="fatal-error" class="alert error"></div>
+      <p class="desc">
+        If your email client altered the link, paste the full reset URL or reset code below, or tap <strong>Forgot Password?</strong> inside the JK Tiles Co. app to request a fresh link.
+      </p>
+      <form id="manual-form" novalidate>
+        <div class="field">
+          <label for="manual-input">Paste Reset Link or Code</label>
+          <input id="manual-input" type="text" placeholder="Paste https://... or reset code">
+        </div>
+        <button type="submit" class="btn-primary">Verify Code</button>
+      </form>
+    </section>
+
+    <p class="footer-note">JK Tiles Co. · Encrypted Single-Use Recovery</p>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Always use the pinned project Web API key (never accept an untrusted apiKey query param).
+      var PINNED_API_KEY = 'AIzaSyC3TCA-K4kYdtTf7N5no08PqPwgPABXVWA';
+      var ENDPOINT_RESET = 'https://identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=' + encodeURIComponent(PINNED_API_KEY);
+      var ENDPOINT_APPLY_OOB = 'https://identitytoolkit.googleapis.com/v1/accounts:update?key=' + encodeURIComponent(PINNED_API_KEY);
+
+      var panels = {
+        loading: document.getElementById('panel-loading'),
+        reset: document.getElementById('panel-reset'),
+        success: document.getElementById('panel-success'),
+        error: document.getElementById('panel-error')
+      };
+
+      function showPanel(name) {
+        Object.keys(panels).forEach(function (k) {
+          if (k === name) {
+            panels[k].classList.remove('hidden');
+          } else {
+            panels[k].classList.add('hidden');
+          }
+        });
+      }
+
+      function normalizeQueryParams(rawUrl) {
+        var cleaned = String(rawUrl || '').replace(/&amp;/gi, '&');
+        var qIndex = cleaned.indexOf('?');
+        var hIndex = cleaned.indexOf('#');
+        var combined = '';
+        if (qIndex >= 0) {
+          var end = hIndex > qIndex ? hIndex : cleaned.length;
+          combined = cleaned.slice(qIndex + 1, end);
+        } else if (hIndex >= 0) {
+          combined = cleaned.slice(hIndex + 1);
+        }
+        return new URLSearchParams(combined);
+      }
+
+      function getParamCaseInsensitive(params, targetName) {
+        var lower = targetName.toLowerCase();
+        var value = null;
+        params.forEach(function (v, k) {
+          if (value === null && k.toLowerCase() === lower && v) {
+            value = v.trim();
+          }
+        });
+        return value;
+      }
+
+      function extractActionFromUrl(rawInput) {
+        var trimmed = String(rawInput || '').trim();
+        if (!trimmed) return { mode: '', oobCode: '' };
+
+        // Direct raw code pasted manually (no URL delimiters)
+        if (trimmed.indexOf('http') !== 0 && trimmed.indexOf('?') === -1 && trimmed.indexOf('&') === -1) {
+          return { mode: 'resetPassword', oobCode: trimmed };
+        }
+
+        var params = normalizeQueryParams(trimmed);
+        // Unwrap nested email-gateway redirect wrappers (url=, link=, q=, redirect=)
+        var wrapperKeys = ['url', 'link', 'q', 'redirect', 'continueUrl'];
+        for (var i = 0; i < wrapperKeys.length; i++) {
+          var wrapped = getParamCaseInsensitive(params, wrapperKeys[i]);
+          if (wrapped && wrapped.indexOf('oobCode') !== -1) {
+            var nested = normalizeQueryParams(wrapped);
+            var nestedCode = getParamCaseInsensitive(nested, 'oobCode');
+            var nestedMode = getParamCaseInsensitive(nested, 'mode');
+            if (nestedCode) {
+              return { mode: nestedMode || 'resetPassword', oobCode: nestedCode };
+            }
+          }
+        }
+
+        var oobCode = getParamCaseInsensitive(params, 'oobCode');
+        var mode = getParamCaseInsensitive(params, 'mode');
+        if (!mode && oobCode) {
+          mode = 'resetPassword';
+        }
+        return { mode: mode || '', oobCode: oobCode || '' };
+      }
+
+      function mapFirebaseError(code) {
+        switch (code) {
+          case 'EXPIRED_OOB_CODE':
+            return 'This password reset link has expired. Request a new one from the JK Tiles Co. login screen.';
+          case 'INVALID_OOB_CODE':
+            return 'This password reset link is invalid or has already been used. Request a fresh link.';
+          case 'USER_DISABLED':
+            return 'This account has been deactivated by JK Tiles Co. Admin.';
+          case 'USER_NOT_FOUND':
+            return 'No active team account matches this recovery link.';
+          case 'WEAK_PASSWORD':
+            return 'Password is too weak. Use at least 8 characters with letters and numbers.';
+          case 'TOO_MANY_ATTEMPTS_TRY_LATER':
+            return 'Too many attempts. Please wait a few minutes and try again.';
+          default:
+            return 'Verification failed (' + (code || 'UNKNOWN_ERROR') + '). Please request a new reset link.';
+        }
+      }
+
+      var activeOobCode = '';
+
+      async function verifyResetCode(oobCode) {
+        showPanel('loading');
+        try {
+          var res = await fetch(ENDPOINT_RESET, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ oobCode: oobCode })
+          });
+          var data = await res.json();
+          if (!res.ok) {
+            var errCode = data && data.error && data.error.message ? data.error.message : '';
+            throw new Error(mapFirebaseError(errCode));
+          }
+          activeOobCode = oobCode;
+          // Remove one-time token from visible URL bar immediately after verification.
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
+          if (data.email) {
+            document.getElementById('verified-email').textContent = data.email;
+            document.getElementById('verified-email-box').classList.remove('hidden');
+          }
+          showPanel('reset');
+        } catch (err) {
+          document.getElementById('fatal-error').textContent = err.message || 'Could not verify reset link.';
+          showPanel('error');
+        }
+      }
+
+      async function handleAction(mode, oobCode) {
+        if (!oobCode) {
+          document.getElementById('fatal-error').textContent =
+            'No password reset code was found in this link.';
+          showPanel('error');
+          return;
+        }
+
+        if (mode === 'verifyEmail') {
+          showPanel('loading');
+          try {
+            var res = await fetch(ENDPOINT_APPLY_OOB, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ oobCode: oobCode })
+            });
+            var data = await res.json();
+            if (!res.ok) {
+              var errCode = data && data.error && data.error.message ? data.error.message : '';
+              throw new Error(mapFirebaseError(errCode));
+            }
+            document.getElementById('success-banner').textContent = 'Email verified.';
+            document.getElementById('success-title').textContent = 'Verification Complete';
+            document.getElementById('success-desc').textContent =
+              'Your team email is verified. Return to the JK Tiles Co. app to continue.';
+            showPanel('success');
+          } catch (err) {
+            document.getElementById('fatal-error').textContent = err.message || 'Verification failed.';
+            showPanel('error');
+          }
+          return;
+        }
+
+        // Default & resetPassword mode
+        if (mode === 'resetPassword' || mode === 'recoverEmail' || !mode) {
+          await verifyResetCode(oobCode);
+          return;
+        }
+
+        document.getElementById('fatal-error').textContent =
+          'Unsupported link action (' + mode + ').';
+        showPanel('error');
+      }
+
+      // Wire password visibility toggles
+      document.querySelectorAll('.toggle-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = document.getElementById(btn.getAttribute('data-target'));
+          if (!target) return;
+          var nextType = target.type === 'password' ? 'text' : 'password';
+          target.type = nextType;
+          btn.textContent = nextType === 'password' ? 'Show' : 'Hide';
+        });
+      });
+
+      var newPassEl = document.getElementById('new-pass');
+      var confirmPassEl = document.getElementById('confirm-pass');
+      var resetErrEl = document.getElementById('reset-error');
+      var submitBtn = document.getElementById('submit-btn');
+
+      function checkPasswordRules() {
+        var p1 = newPassEl.value;
+        var p2 = confirmPassEl.value;
+        var okLen = p1.length >= 8;
+        var okMix = /[A-Za-z]/.test(p1) && /[0-9]/.test(p1);
+        var okMatch = p1.length > 0 && p1 === p2;
+
+        document.getElementById('rule-len').style.color = okLen ? '#164227' : '#4F453D';
+        document.getElementById('rule-mix').style.color = okMix ? '#164227' : '#4F453D';
+        document.getElementById('rule-match').style.color = okMatch ? '#164227' : '#4F453D';
+        return okLen && okMix && okMatch;
+      }
+
+      newPassEl.addEventListener('input', checkPasswordRules);
+      confirmPassEl.addEventListener('input', checkPasswordRules);
+
+      document.getElementById('reset-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        resetErrEl.classList.add('hidden');
+        var p1 = newPassEl.value;
+        var p2 = confirmPassEl.value;
+
+        if (p1.length < 8 || !/[A-Za-z]/.test(p1) || !/[0-9]/.test(p1)) {
+          resetErrEl.textContent = 'Password must be at least 8 characters and include both letters and numbers.';
+          resetErrEl.classList.remove('hidden');
+          return;
+        }
+        if (p1 !== p2) {
+          resetErrEl.textContent = 'Passwords do not match. Please re-enter carefully.';
+          resetErrEl.classList.remove('hidden');
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Updating Password...';
+        try {
+          var res = await fetch(ENDPOINT_RESET, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ oobCode: activeOobCode, newPassword: p1 })
+          });
+          var data = await res.json();
+          if (!res.ok) {
+            var errCode = data && data.error && data.error.message ? data.error.message : '';
+            throw new Error(mapFirebaseError(errCode));
+          }
+          showPanel('success');
+        } catch (err) {
+          resetErrEl.textContent = err.message || 'Could not update password. Please try again.';
+          resetErrEl.classList.remove('hidden');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Update Password';
+        }
+      });
+
+      document.getElementById('manual-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var raw = document.getElementById('manual-input').value;
+        var parsed = extractActionFromUrl(raw);
+        handleAction(parsed.mode, parsed.oobCode);
+      });
+
+      var initial = extractActionFromUrl(window.location.href);
+      handleAction(initial.mode, initial.oobCode);
+    })();
+  </script>
+</body>
+</html>
