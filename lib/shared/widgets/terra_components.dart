@@ -115,9 +115,13 @@ class TerraStatusPill extends StatelessWidget {
             Icon(icon, size: 12, color: fg),
             const SizedBox(width: AppConstants.gutterXs),
           ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
+            ),
           ),
         ],
       ),

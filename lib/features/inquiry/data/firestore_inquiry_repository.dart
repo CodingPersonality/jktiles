@@ -36,9 +36,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
         final createdAt = data['createdAt'] is Timestamp
             ? (data['createdAt'] as Timestamp).toDate()
             : DateTime.now();
-        final role = data['role'] == UserRole.dealer.name
-            ? UserRole.dealer
-            : UserRole.customer;
+        final role = UserRole.fromString(data['role'] as String?);
         final rawItems = data['items'] as List<dynamic>? ?? const [];
         final items = rawItems.whereType<Map<String, dynamic>>().map((m) {
           final tileId = m['tileId'] as String? ?? '';
@@ -103,18 +101,15 @@ class FirestoreInquiryRepository implements InquiryRepository {
 
   @override
   Future<InquirySubmission> submitInquiry(InquirySubmission inquiry) async {
-    var user = _auth.currentUser;
-    if (user == null) {
-      final cred = await _auth.signInAnonymously();
-      user = cred.user;
-    }
-    if (user == null) {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
       throw const NetworkException(
-        'Please sign in before submitting an inquiry.',
+        'Please sign in with your team account before submitting an inquiry.',
       );
     }
 
-    final isDealer = inquiry.role == UserRole.dealer;
+    final isDealer =
+        inquiry.role == UserRole.dealer || inquiry.role == UserRole.team;
     final payload = {
       'userId': user.uid,
       'contactName': inquiry.contactName,

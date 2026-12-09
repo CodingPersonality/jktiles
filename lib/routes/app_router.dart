@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_constants.dart';
 import '../features/auth/presentation/account_screen.dart';
+import '../features/auth/presentation/admin_team_screen.dart';
+import '../features/auth/presentation/auth_providers.dart';
+import '../features/auth/presentation/team_login_screen.dart';
 import '../features/calculator/presentation/calculator_screen.dart';
 import '../features/catalog/domain/tile_product.dart';
 import '../features/catalog/presentation/admin_catalog_screen.dart';
@@ -53,11 +56,48 @@ CustomTransitionPage<void> _terraPage({
   );
 }
 
+class _RouterAuthNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
 /// Provides the application's [GoRouter] instance via Riverpod.
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final authNotifier = _RouterAuthNotifier();
+  ref.listen(authControllerProvider, (previous, next) {
+    authNotifier.refresh();
+  });
+  ref.onDispose(authNotifier.dispose);
+
   return GoRouter(
     initialLocation: AppConstants.catalogRoute,
+    refreshListenable: authNotifier,
+    redirect: (context, state) {
+      final gateEnabled = ref.read(authGateEnabledProvider);
+      if (!gateEnabled) return null;
+
+      final user = ref.read(authControllerProvider);
+      final isAuthorized =
+          user != null && !user.isAnonymous && user.isActive;
+      final isOnLogin = state.matchedLocation == AppConstants.loginRoute;
+
+      if (!isAuthorized) {
+        return isOnLogin ? null : AppConstants.loginRoute;
+      }
+      if (isOnLogin) {
+        return AppConstants.catalogRoute;
+      }
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: AppConstants.loginRoute,
+        name: 'login',
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: const TeamLoginScreen(),
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
@@ -169,6 +209,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             child: AdminTileFormScreen(existingTile: existingTile),
           );
         },
+      ),
+      GoRoute(
+        path: AppConstants.adminTeamRoute,
+        name: 'adminTeam',
+        pageBuilder: (context, state) => _terraPage(
+          context: context,
+          state: state,
+          child: const AdminTeamScreen(),
+        ),
       ),
       GoRoute(
         path: AppConstants.statusRoute,

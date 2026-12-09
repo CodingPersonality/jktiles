@@ -38,11 +38,13 @@ class AppConstants {
   static const double maxContentWidth = 1040.0;
 
   // Named route paths
+  static const String loginRoute = '/login';
   static const String catalogRoute = '/';
   static const String tileDetailRoute = '/tile';
   static const String compareRoute = '/compare';
   static const String adminCatalogRoute = '/admin-catalog';
   static const String adminTileFormRoute = '/admin-catalog/edit';
+  static const String adminTeamRoute = '/admin-team';
   static const String calculatorRoute = '/calculator';
   static const String inquiryRoute = '/inquiry';
   static const String salesmenRoute = '/salesmen';

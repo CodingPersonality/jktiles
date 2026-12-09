@@ -10,19 +10,29 @@ rules_version = '2';
 // Collection: users
 // Document ID: {userId} (matches Firebase Auth request.auth.uid)
 // Fields:
-//   - uid: string (required, immutable, must equal userId / request.auth.uid)
+//   - uid: string (required, immutable, 1..128 chars, must equal {userId})
 //   - name: string (required, 1..100 chars)
-//   - email: string (required, immutable, valid email format, <= 150 chars)
-//   - role: string (required, immutable, 'customer' or 'dealer')
+//   - email: string (required, immutable, valid email format, 1..150 chars)
+//   - role: string (required, 'salesman' | 'team' | 'dealer', immutable for non-admins)
 //   - companyName: string | null (optional, <= 150 chars when string)
+//   - isActive: bool (required, immutable for non-admins)
+//   - mustChangePassword: bool (optional)
+//   - salesmanCode: string | null (optional, <= 40 chars when string, admin-managed)
+//   - territory: string | null (optional, <= 100 chars when string, admin-managed)
+//   - phone: string | null (optional, <= 30 chars when string, admin-managed)
+//   - createdByUid: string | null (optional, <= 128 chars when string, immutable for non-admins)
 //   - createdAt: timestamp (required, immutable)
 //   - updatedAt: timestamp (optional on update only)
+//   - Admin-only account provisioning and deletion (no self-registration).
+//     Readable by owner or provisioned admin. Active team member owners
+//     may update only name, companyName, mustChangePassword, and updatedAt.
 //
 // Subcollection: users/{userId}/favorites
 // Document ID: {tileId}
 // Fields:
 //   - tileId: string (required, 1..100 chars, must equal document ID {tileId})
 //   - savedAt: timestamp (required)
+//   - Readable/writable only by the owner when active via isTeamMember().
 //
 // Collection: admins
 // Document ID: {userId} (matches Firebase Auth request.auth.uid)
@@ -50,14 +60,15 @@ rules_version = '2';
 //   - primaryColorHex: int (required)
 //   - veinColorHex: int (required)
 //   - description: string (required, 0..500 chars)
-//   - Publicly readable; creates, updates, and deletes allowed only for admins
-//     provisioned in admins/{uid}.
+//   - Readable only by active company team members & admins (isTeamMember());
+//     creates, updates, and deletes allowed only for provisioned admins.
 //
 // Collection: dealer_prices
 // Document ID: {tileId}
 // Fields:
 //   - dealerPricePerSqFt: number (required, >= 0)
-//   - Readable by verified non-anonymous dealers and provisioned admins.
+//   - Readable by verified active non-anonymous dealers/team members and
+//     provisioned admins.
 //   - Creates, updates, and deletes allowed only for provisioned admins.
 //
 // Collection: inquiries
@@ -66,11 +77,14 @@ rules_version = '2';
 //   - userId: string (required, immutable, must equal request.auth.uid)
 //   - contactName: string (required, 1..100 chars)
 //   - phone: string (required, 1..30 chars)
-//   - role: string (required, 'customer' or 'dealer')
+//   - role: string (required, 'salesman' | 'team' | 'dealer' | 'customer')
 //   - notes: string (required, 0..500 chars)
 //   - items: list (required, 1..50 items)
 //   - totalBoxes: int (required, 1..100000)
 //   - createdAt: timestamp (required)
+//   - Readable by active team members for their own inquiries or by admins;
+//     creatable only by active team members attributed to their own UID;
+//     immutable after creation.
 //
 // Collection: salesmen
 // Document ID: {salesmanId}
@@ -86,8 +100,9 @@ rules_version = '2';
 //   - isActive: bool (required)
 //   - updatedAt: timestamp (required)
 //   - createdAt: timestamp (optional)
-//   - Public Salesmen Directory profile; intentionally publicly readable;
-//     creates, updates, and deletes allowed only for provisioned admins.
+//   - Company Salesmen Directory profile; readable only by active team members
+//     & admins (isTeamMember()); creates, updates, and deletes allowed only for
+//     provisioned admins.
 //
 // Subcollection: salesmen/{salesmanId}/ledger
 // Document ID: {entryId}
@@ -105,9 +120,10 @@ rules_version = '2';
 //   - createdByUid: string (required, 1..128 chars, must equal request.auth.uid on create)
 //   - entryDate: timestamp (required)
 //   - createdAt: timestamp (required)
-//   - Public Salesmen Live Ledger entry; intentionally publicly readable;
-//     non-anonymous authenticated users can create entries attributed to
-//     their own UID; updates and deletes allowed only for provisioned admins.
+//   - Company Salesmen Live Ledger entry; readable only by active team members
+//     & admins (isTeamMember()); active team members can create entries
+//     attributed to their own UID; updates and deletes allowed only for
+//     provisioned admins.
 //
 // ===============================================================
 
@@ -136,17 +152,33 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Check if user is an authenticated non-anonymous dealer via their user profile
-    function isDealer() {
-      return isNonAnonymous() &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'dealer';
-    }
-
     // Check if user is a provisioned non-anonymous admin via admins/{uid}
     function isAdmin() {
       return isNonAnonymous() &&
              exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Check if user is an active non-anonymous company team member or admin
+    function isTeamMember() {
+      return isNonAnonymous() &&
+             (
+               exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+               (
+                 exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                 get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['salesman', 'team', 'dealer'] &&
+                 (!('isActive' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+                  get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isActive == true)
+               )
+             );
+    }
+
+    // Check if user is an active non-anonymous dealer or company team member via their user profile
+    function isDealer() {
+      return isNonAnonymous() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['dealer', 'team'] &&
+             (!('isActive' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) ||
+              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isActive == true);
     }
 
     // Verify UID hasn't been tampered with on create
@@ -188,11 +220,35 @@ service cloud.firestore {
 
     // Validate user profile schema (called on both create and update)
     function isValidUser(data, userId) {
-      return hasRequiredFields(['uid', 'name', 'email', 'role', 'createdAt']) &&
-             hasOnlyAllowedFields(['uid', 'name', 'email', 'role', 'companyName', 'createdAt', 'updatedAt']) &&
+      let requiredFields = [
+        'uid',
+        'name',
+        'email',
+        'role',
+        'isActive',
+        'createdAt'
+      ];
+      let allowedFields = [
+        'uid',
+        'name',
+        'email',
+        'role',
+        'companyName',
+        'isActive',
+        'mustChangePassword',
+        'salesmanCode',
+        'territory',
+        'phone',
+        'createdByUid',
+        'createdAt',
+        'updatedAt'
+      ];
+      return hasRequiredFields(requiredFields) &&
+             hasOnlyAllowedFields(allowedFields) &&
              data.uid is string &&
+             data.uid.size() > 0 &&
+             data.uid.size() <= 128 &&
              data.uid == userId &&
-             uidUnchanged() &&
              data.name is string &&
              data.name.size() > 0 &&
              data.name.size() <= 100 &&
@@ -201,10 +257,25 @@ service cloud.firestore {
              data.email.size() <= 150 &&
              isValidEmail(data.email) &&
              data.role is string &&
-             data.role in ['customer', 'dealer'] &&
+             data.role in ['salesman', 'team', 'dealer'] &&
+             data.isActive is bool &&
              (!('companyName' in data) ||
               data.companyName == null ||
               (data.companyName is string && data.companyName.size() <= 150)) &&
+             (!('mustChangePassword' in data) ||
+              data.mustChangePassword is bool) &&
+             (!('salesmanCode' in data) ||
+              data.salesmanCode == null ||
+              (data.salesmanCode is string && data.salesmanCode.size() <= 40)) &&
+             (!('territory' in data) ||
+              data.territory == null ||
+              (data.territory is string && data.territory.size() <= 100)) &&
+             (!('phone' in data) ||
+              data.phone == null ||
+              (data.phone is string && data.phone.size() <= 30)) &&
+             (!('createdByUid' in data) ||
+              data.createdByUid == null ||
+              (data.createdByUid is string && data.createdByUid.size() <= 128)) &&
              data.createdAt is timestamp &&
              (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -251,7 +322,7 @@ service cloud.firestore {
              data.phone.size() > 0 &&
              data.phone.size() <= 30 &&
              data.role is string &&
-             data.role in ['customer', 'dealer'] &&
+             data.role in ['salesman', 'team', 'dealer', 'customer'] &&
              data.notes is string &&
              data.notes.size() <= 500 &&
              data.items is list &&
@@ -443,25 +514,31 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // User profiles: strict owner-only access with immutable role/identity fields
+    // User profiles: admin-only provisioning/deletion; owner or admin read;
+    // admin full validated update or active team member limited profile update
     match /users/{userId} {
-      allow read: if isOwner(userId);
-      allow create: if isOwner(userId) &&
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAdmin() &&
                        isValidUser(request.resource.data, userId) &&
                        !('updatedAt' in request.resource.data);
-      allow update: if isOwner(userId) &&
-                       isValidUser(request.resource.data, userId) &&
-                       uidNotModified() &&
-                       areImmutableFieldsUnchanged(['uid', 'email', 'role', 'createdAt']) &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'companyName', 'updatedAt']);
-      allow delete: if false;
+      allow update: if (isAdmin() &&
+                        isValidUser(request.resource.data, userId) &&
+                        areImmutableFieldsUnchanged(['uid', 'email', 'createdAt'])) ||
+                       (isOwner(userId) &&
+                        isTeamMember() &&
+                        isValidUser(request.resource.data, userId) &&
+                        uidNotModified() &&
+                        areImmutableFieldsUnchanged(['uid', 'email', 'role', 'isActive', 'createdByUid', 'createdAt']) &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'companyName', 'mustChangePassword', 'updatedAt']));
+      allow delete: if isAdmin();
 
-      // User's saved favorite tiles: strict owner-only CRUD with schema validation
+      // User's saved favorite tiles: owner + active team member CRUD with schema validation
       match /favorites/{tileId} {
-        allow read: if isOwner(userId);
+        allow read: if isOwner(userId) && isTeamMember();
         allow create, update: if isOwner(userId) &&
+                                 isTeamMember() &&
                                  isValidFavorite(request.resource.data, tileId);
-        allow delete: if isOwner(userId);
+        allow delete: if isOwner(userId) && isTeamMember();
       }
     }
 
@@ -471,15 +548,15 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Public tile catalog: publicly readable, admin-only validated writes
+    // Company tile catalog: active team member read-only, admin-only validated writes
     match /tiles/{tileId} {
-      allow read: if true;
+      allow read: if isTeamMember();
       allow create, update: if isAdmin() &&
                                isValidTile(request.resource.data);
       allow delete: if isAdmin();
     }
 
-    // Dealer pricing: readable by dealers and admins, admin-only validated writes
+    // Dealer pricing: readable by active dealers/team members and admins, admin-only validated writes
     match /dealer_prices/{tileId} {
       allow read: if isDealer() || isAdmin();
       allow create, update: if isAdmin() &&
@@ -487,27 +564,26 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Quote/order inquiries: owner-only create & read, immutable after creation
+    // Quote/order inquiries: active team member create & own read (or admin read), immutable after creation
     match /inquiries/{inquiryId} {
-      allow read: if isAuthenticated() &&
-                     resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated() &&
+      allow read: if isTeamMember() &&
+                     (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isTeamMember() &&
                        isValidInquiry(request.resource.data);
-      allow update: if false;
-      allow delete: if false;
+      allow update, delete: if false;
     }
 
-    // Public Salesmen Directory: intentionally public-readable, admin-only writes
+    // Company Salesmen Directory: active team member read-only, admin-only validated writes
     match /salesmen/{salesmanId} {
-      allow read: if true;
+      allow read: if isTeamMember();
       allow create, update: if isAdmin() &&
                                isValidSalesman(request.resource.data);
       allow delete: if isAdmin();
 
-      // Public Salesmen Live Ledger entries: intentionally public-readable, non-anonymous creates, admin updates/deletes
+      // Company Salesmen Live Ledger entries: active team member read & attributed create, admin updates/deletes
       match /ledger/{entryId} {
-        allow read: if true;
-        allow create: if isNonAnonymous() &&
+        allow read: if isTeamMember();
+        allow create: if isTeamMember() &&
                          isValidLedgerEntry(request.resource.data, salesmanId) &&
                          request.resource.data.createdByUid == request.auth.uid;
         allow update: if isAdmin() &&

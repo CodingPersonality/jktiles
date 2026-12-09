@@ -77,7 +77,12 @@ class _SalesmenDirectoryScreenState
           ],
         ),
         actions: [
-          if (isAdmin)
+          if (isAdmin) ...[
+            IconButton(
+              tooltip: 'Team & Salesman Logins',
+              onPressed: () => context.push(AppConstants.adminTeamRoute),
+              icon: const Icon(Icons.manage_accounts_outlined),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: AppConstants.gutterSm),
               child: FilledButton.tonalIcon(
@@ -94,8 +99,8 @@ class _SalesmenDirectoryScreenState
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
                 label: const Text('Add'),
               ),
-            )
-          else
+            ),
+          ] else
             Padding(
               padding: const EdgeInsets.only(right: AppConstants.pageMargin),
               child: const TerraStatusPill(

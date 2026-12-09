@@ -798,4 +798,109 @@ void main() {
       expect(find.text('Babusapalya Project'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Invite-only auth gate blocks unauthenticated users, forbids self-register/guest, and unlocks after team sign-in',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authGateEnabledProvider.overrideWithValue(true)],
+          child: const JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Entry gate lands on TeamLoginScreen with no public register or guest bypass
+      expect(find.text('Salesmen & Team Portal'), findsOneWidget);
+      expect(find.text('Team Sign In'), findsOneWidget);
+      expect(find.text('Register'), findsNothing);
+      expect(find.text('Create Account'), findsNothing);
+      expect(find.text('Continue as Guest Customer'), findsNothing);
+      expect(find.text('Calacatta Aurelia Gold'), findsNothing);
+
+      // Sign in with an Admin-provisioned salesman account
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Team Email ID'),
+        'arjun.rao@jktiles.example',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Password'),
+        'Pass@1234',
+      );
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+
+      // App unlocks Catalog and Salesmen tabs; non-admin does not see Admin team editor
+      expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Arjun Rao'), findsOneWidget);
+      expect(find.text('Team & Salesman Logins'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Admin can provision a new Salesman login without leaving Admin session on 390px viewport',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(JKtilesApp)),
+      );
+      container
+          .read(authControllerProvider.notifier)
+          .enterPreviewRole(UserRole.team, isAdmin: true);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+
+      final manageTile = find.text('Team & Salesman Logins');
+      await tester.ensureVisible(manageTile);
+      await tester.tap(manageTile);
+      await tester.pumpAndSettle();
+
+      expect(find.text('ACCESS CONTROL'), findsOneWidget);
+      expect(find.text('Arjun Rao'), findsOneWidget);
+
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create Team Login'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Full Name *'),
+        'Kiran Deshmukh',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email ID *'),
+        'kiran@jktiles.example',
+      );
+      final submitBtn = find.widgetWithText(FilledButton, 'Create Account');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Account Created'), findsOneWidget);
+      expect(find.text('Copy Details'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kiran Deshmukh'), findsOneWidget);
+    },
+  );
 }

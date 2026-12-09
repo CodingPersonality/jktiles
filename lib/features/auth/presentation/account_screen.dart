@@ -10,7 +10,7 @@ import '../../../shared/widgets/terra_components.dart';
 import '../domain/app_user.dart';
 import 'auth_providers.dart';
 
-/// Customer & Dealer account screen connected to Firebase Auth & Firestore.
+/// Team Member & Admin Account screen connected to Firebase Auth & Firestore.
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
 
@@ -19,20 +19,14 @@ class AccountScreen extends ConsumerStatefulWidget {
 }
 
 class _AccountScreenState extends ConsumerState<AccountScreen> {
-  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _companyController = TextEditingController();
-  bool _isRegister = false;
   bool _isSubmitting = false;
-  UserRole _selectedRole = UserRole.customer;
 
   @override
   void dispose() {
-    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
-    _companyController.dispose();
     super.dispose();
   }
 
@@ -63,36 +57,131 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _submitAuth() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-    if (email.isEmpty || !email.contains('@') || password.length < 6) {
+    if (email.isEmpty || !email.contains('@') || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter a valid email and a password of 6+ characters.'),
+          content: Text('Enter your team email and password.'),
         ),
       );
       return;
     }
 
     await _runAuthAction(() async {
-      final notifier = ref.read(authControllerProvider.notifier);
-      if (_isRegister) {
-        await notifier.register(
-          name: _nameController.text.trim().isEmpty
-              ? email.split('@').first
-              : _nameController.text.trim(),
-          email: email,
-          password: password,
-          role: _selectedRole,
-          companyName: _companyController.text,
-        );
-      } else {
-        await notifier.signIn(
-          email: email,
-          password: password,
-          role: _selectedRole,
-          companyName: _companyController.text,
-        );
-      }
+      await ref.read(authControllerProvider.notifier).signIn(
+            email: email,
+            password: password,
+          );
     });
+  }
+
+  Future<void> _openChangePasswordDialog(BuildContext context) async {
+    final currentController = TextEditingController();
+    final nextController = TextEditingController();
+    final confirmController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) {
+        var saving = false;
+        String? err;
+        return StatefulBuilder(
+          builder: (dlgCtx, setDlgState) => AlertDialog(
+            title: const Text('Update Password'),
+            content: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: currentController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Current Password',
+                    ),
+                    validator: (v) =>
+                        (v ?? '').isEmpty ? 'Current password required' : null,
+                  ),
+                  const SizedBox(height: AppConstants.gutterSm),
+                  TextFormField(
+                    controller: nextController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'New Password (8+ chars)',
+                    ),
+                    validator: (v) => (v ?? '').length < 8
+                        ? 'Use at least 8 characters'
+                        : null,
+                  ),
+                  const SizedBox(height: AppConstants.gutterSm),
+                  TextFormField(
+                    controller: confirmController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm New Password',
+                    ),
+                    validator: (v) => v != nextController.text
+                        ? 'Passwords do not match'
+                        : null,
+                  ),
+                  if (err != null) ...[
+                    const SizedBox(height: AppConstants.gutterSm),
+                    Text(
+                      err!,
+                      style: Theme.of(dlgCtx).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(dlgCtx).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.of(dlgCtx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        setDlgState(() {
+                          saving = true;
+                          err = null;
+                        });
+                        try {
+                          await ref
+                              .read(authControllerProvider.notifier)
+                              .changeOwnPassword(
+                                currentPassword: currentController.text,
+                                newPassword: nextController.text,
+                              );
+                          if (dlgCtx.mounted) Navigator.of(dlgCtx).pop(true);
+                        } on AppException catch (e) {
+                          setDlgState(() {
+                            saving = false;
+                            err = e.message;
+                          });
+                        }
+                      },
+                child: Text(saving ? 'Updating...' : 'Save Password'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    currentController.dispose();
+    nextController.dispose();
+    confirmController.dispose();
+
+    if (changed == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password updated securely')),
+      );
+    }
   }
 
   @override
@@ -132,7 +221,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
               subtitle: Text(
                 firebaseConnected
-                    ? 'Synced with jktiles-app-2026 (Auth & Cloud Firestore).'
+                    ? 'Synced with jktiles-app-2026 (Company Team Access).'
                     : 'Running with local catalog & session auth.',
               ),
               trailing: TerraStatusPill(
@@ -145,6 +234,39 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
           const SizedBox(height: AppConstants.gutterLg),
           if (user != null) ...[
+            if (user.mustChangePassword) ...[
+              TerraCard(
+                tone: TerraCardTone.container,
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_reset_rounded, color: colorScheme.primary),
+                    const SizedBox(width: AppConstants.gutterSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Temporary Password Active',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          Text(
+                            'Set a personal password for your account security.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _openChangePasswordDialog(context),
+                      child: const Text('Update'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppConstants.gutterMd),
+            ],
             TerraCard(
               tone: TerraCardTone.secondary,
               padding: const EdgeInsets.all(AppConstants.gutterXl),
@@ -159,8 +281,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         foregroundColor: colorScheme.onPrimary,
                         child: Icon(
                           user.isDealer
-                              ? Icons.storefront_rounded
-                              : Icons.person_rounded,
+                              ? Icons.business_center_rounded
+                              : Icons.badge_rounded,
                         ),
                       ),
                       const SizedBox(width: AppConstants.gutterLg),
@@ -174,7 +296,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                             ),
                             Text(
                               user.email.isEmpty
-                                  ? 'Guest Session'
+                                  ? 'Preview Session'
                                   : user.email,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
@@ -203,6 +325,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                           tone: TerraPillTone.success,
                           icon: Icons.admin_panel_settings_outlined,
                         ),
+                      if (user.salesmanCode != null &&
+                          user.salesmanCode!.isNotEmpty)
+                        TerraMonoBadge(text: user.salesmanCode!),
                       if (user.companyName != null &&
                           user.companyName!.isNotEmpty)
                         TerraStatusPill(
@@ -214,8 +339,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   const SizedBox(height: AppConstants.gutterLg),
                   Text(
                     user.isDealer
-                        ? 'Dealer trade pricing is active across the Catalog, Calculator, and Inquiry screens.'
-                        : 'Customer MRP pricing is active across the Catalog, Calculator, and Inquiry screens.',
+                        ? 'Company team / trade pricing is active across the Catalog, Calculator, and Inquiry screens.'
+                        : 'Showroom MRP pricing and live Salesmen Ledger access are active.',
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: AppConstants.gutterLg),
@@ -238,6 +363,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                                   ? 'Switch to Customer'
                                   : 'Switch to Dealer',
                             ),
+                          ),
+                        ),
+                        const SizedBox(width: AppConstants.gutterSm),
+                      ] else ...[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _isSubmitting
+                                ? null
+                                : () => _openChangePasswordDialog(context),
+                            icon: const Icon(Icons.key_outlined, size: 16),
+                            label: const Text('Password'),
                           ),
                         ),
                         const SizedBox(width: AppConstants.gutterSm),
@@ -265,49 +401,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Sign In')),
-                      ButtonSegment(value: true, label: Text('Register')),
-                    ],
-                    selected: {_isRegister},
-                    onSelectionChanged: (sel) =>
-                        setState(() => _isRegister = sel.first),
-                  ),
-                  const SizedBox(height: AppConstants.gutterLg),
                   Text(
-                    'Account Type',
-                    style: theme.textTheme.labelLarge,
+                    'Team Sign In',
+                    style: theme.textTheme.headlineMedium,
                   ),
-                  const SizedBox(height: AppConstants.gutterSm),
-                  SegmentedButton<UserRole>(
-                    segments: [
-                      for (final role in UserRole.values)
-                        ButtonSegment(value: role, label: Text(role.label)),
-                    ],
-                    selected: {_selectedRole},
-                    onSelectionChanged: (sel) =>
-                        setState(() => _selectedRole = sel.first),
+                  const SizedBox(height: AppConstants.gutterXs),
+                  Text(
+                    'Accounts are created exclusively by JK Tiles Co. Admin.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: AppConstants.gutterLg),
-                  if (_isRegister) ...[
-                    TextField(
-                      controller: _nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Full Name',
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.gutterSm),
-                  ],
-                  if (_selectedRole == UserRole.dealer) ...[
-                    TextField(
-                      controller: _companyController,
-                      decoration: const InputDecoration(
-                        labelText: 'Firm / Showroom Name',
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.gutterSm),
-                  ],
                   TextField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -330,32 +435,20 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                               strokeWidth: 2,
                             ),
                           )
-                        : Text(_isRegister ? 'Create Account' : 'Sign In'),
+                        : const Text('Sign In'),
                   ),
-                  const SizedBox(height: AppConstants.gutterMd),
-                  const Divider(),
-                  const SizedBox(height: AppConstants.gutterMd),
-                  if (firebaseConnected)
-                    OutlinedButton.icon(
-                      onPressed: _isSubmitting
-                          ? null
-                          : () => _runAuthAction(
-                                () => ref
-                                    .read(authControllerProvider.notifier)
-                                    .signInAsGuest(),
-                              ),
-                      icon: const Icon(Icons.person_outline_rounded),
-                      label: const Text('Continue as Guest Customer'),
-                    )
-                  else
+                  if (!firebaseConnected) ...[
+                    const SizedBox(height: AppConstants.gutterMd),
+                    const Divider(),
+                    const SizedBox(height: AppConstants.gutterMd),
                     Row(
                       children: [
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => ref
                                 .read(authControllerProvider.notifier)
-                                .enterPreviewRole(UserRole.customer),
-                            child: const Text('Guest Customer'),
+                                .enterPreviewRole(UserRole.salesman),
+                            child: const Text('Salesman Preview'),
                           ),
                         ),
                         const SizedBox(width: AppConstants.gutterSm),
@@ -369,12 +462,29 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         ),
                       ],
                     ),
+                  ],
                 ],
               ),
             ),
           ],
           const SizedBox(height: AppConstants.gutterLg),
           if (user?.isAdmin ?? false) ...[
+            TerraCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(
+                  Icons.manage_accounts_rounded,
+                  color: colorScheme.primary,
+                ),
+                title: const Text('Team & Salesman Logins'),
+                subtitle: const Text(
+                  'Create salesman/team accounts & manage login access',
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push(AppConstants.adminTeamRoute),
+              ),
+            ),
+            const SizedBox(height: AppConstants.gutterMd),
             TerraCard(
               padding: EdgeInsets.zero,
               child: ListTile(

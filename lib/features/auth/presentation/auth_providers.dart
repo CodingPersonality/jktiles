@@ -10,12 +10,21 @@ import '../domain/app_user.dart';
 /// Indicates whether Firebase is initialized in the active runtime.
 bool get isFirebaseAvailable => Firebase.apps.isNotEmpty;
 
+/// Controls whether unauthenticated visitors are redirected to `/login`.
+/// Enabled automatically in live Firebase builds; overridable in tests.
+final authGateEnabledProvider = Provider<bool>((ref) => isFirebaseAvailable);
+
 /// Repository provider using Firebase Auth when initialized, else preview mode.
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   if (isFirebaseAvailable) {
     return FirebaseAuthRepository();
   }
   return PreviewAuthRepository();
+});
+
+/// Admin-only live stream of provisioned team & salesman accounts.
+final teamAccountsProvider = StreamProvider<List<AppUser>>((ref) {
+  return ref.watch(authRepositoryProvider).watchTeamAccounts();
 });
 
 /// Holds the active signed-in (or preview) [AppUser].
@@ -36,43 +45,70 @@ class AuthController extends Notifier<AppUser?> {
 
   Future<void> _hydrateProfile(AuthRepository repo) async {
     final profile = await repo.loadCurrentUserProfile();
-    if (profile != null) {
-      state = profile;
-    }
+    state = profile;
   }
 
   Future<void> signIn({
     required String email,
     required String password,
-    required UserRole role,
-    String? companyName,
   }) async {
     state = await ref.read(authRepositoryProvider).signIn(
-          email: email,
-          password: password,
-          role: role,
-          companyName: companyName,
-        );
+      email: email,
+      password: password,
+    );
   }
 
-  Future<void> register({
+  Future<void> sendPasswordReset(String email) {
+    return ref.read(authRepositoryProvider).sendPasswordReset(email);
+  }
+
+  Future<void> changeOwnPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await ref.read(authRepositoryProvider).changeOwnPassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+    if (state != null) {
+      state = state!.copyWith(mustChangePassword: false);
+    }
+  }
+
+  Future<AppUser> createTeamAccount({
     required String name,
     required String email,
-    required String password,
+    required String temporaryPassword,
     required UserRole role,
     String? companyName,
-  }) async {
-    state = await ref.read(authRepositoryProvider).register(
-          name: name,
-          email: email,
-          password: password,
-          role: role,
-          companyName: companyName,
-        );
+    String? salesmanCode,
+    String? phone,
+    String? territory,
+    double monthlyTargetInr = 0,
+    bool linkSalesmanLedger = true,
+  }) {
+    return ref.read(authRepositoryProvider).createTeamAccount(
+      name: name,
+      email: email,
+      temporaryPassword: temporaryPassword,
+      role: role,
+      companyName: companyName,
+      salesmanCode: salesmanCode,
+      phone: phone,
+      territory: territory,
+      monthlyTargetInr: monthlyTargetInr,
+      linkSalesmanLedger: linkSalesmanLedger,
+    );
   }
 
-  Future<void> signInAsGuest() async {
-    state = await ref.read(authRepositoryProvider).signInAsGuest();
+  Future<void> setTeamAccountActive({
+    required String uid,
+    required bool isActive,
+  }) {
+    return ref.read(authRepositoryProvider).setTeamAccountActive(
+      uid: uid,
+      isActive: isActive,
+    );
   }
 
   /// Quick preview switcher used in offline tests / unconfigured preview mode.
@@ -80,17 +116,26 @@ class AuthController extends Notifier<AppUser?> {
     state = AppUser(
       id: 'preview-${role.name}',
       name: isAdmin
-          ? 'JKtiles Admin'
-          : (role == UserRole.dealer ? 'JK Partner Studio' : 'Guest Customer'),
+          ? 'JK Tiles Co. Admin'
+          : (role == UserRole.dealer
+                ? 'JK Partner Studio'
+                : (role == UserRole.team
+                      ? 'Suresh Iyer'
+                      : 'Arjun Rao')),
       email: isAdmin
           ? 'admin@jktiles.example'
           : (role == UserRole.dealer
-              ? 'dealer@jktiles.example'
-              : 'customer@jktiles.example'),
+                ? 'dealer@jktiles.example'
+                : (role == UserRole.team
+                      ? 'team@jktiles.example'
+                      : 'arjun.rao@jktiles.example')),
       role: role,
-      companyName: role == UserRole.dealer ? 'Apex Builders & Interiors' : null,
+      companyName: (role == UserRole.dealer || role == UserRole.team)
+          ? 'JK Tiles Co. · Team'
+          : 'JK Tiles Co. · Salesman',
       isPreviewSession: true,
       isAdmin: isAdmin,
+      isActive: true,
     );
   }
 

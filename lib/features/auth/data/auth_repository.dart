@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import '../domain/app_user.dart';
 
-/// Contract for user authentication (Firebase Auth in live app, preview in tests).
+/// Contract for company authentication & Admin-only account provisioning.
 abstract interface class AuthRepository {
   AppUser? get currentUser;
 
@@ -9,19 +11,37 @@ abstract interface class AuthRepository {
   Future<AppUser> signIn({
     required String email,
     required String password,
-    required UserRole role,
-    String? companyName,
   });
 
-  Future<AppUser> register({
+  Future<void> sendPasswordReset(String email);
+
+  Future<void> changeOwnPassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  /// Admin-only stream of provisioned company team & salesman accounts.
+  Stream<List<AppUser>> watchTeamAccounts();
+
+  /// Admin-only provisioning of a new salesman or company team login.
+  Future<AppUser> createTeamAccount({
     required String name,
     required String email,
-    required String password,
+    required String temporaryPassword,
     required UserRole role,
     String? companyName,
+    String? salesmanCode,
+    String? phone,
+    String? territory,
+    double monthlyTargetInr = 0,
+    bool linkSalesmanLedger = true,
   });
 
-  Future<AppUser> signInAsGuest();
+  /// Admin-only activation / deactivation of an existing account.
+  Future<void> setTeamAccountActive({
+    required String uid,
+    required bool isActive,
+  });
 
   Future<void> signOut();
 }
@@ -29,6 +49,38 @@ abstract interface class AuthRepository {
 /// Local preview implementation used in offline widget tests.
 class PreviewAuthRepository implements AuthRepository {
   AppUser? _currentUser;
+  final List<AppUser> _teamAccounts = [
+    const AppUser(
+      id: 'slm-arjun',
+      name: 'Arjun Rao',
+      email: 'arjun.rao@jktiles.example',
+      role: UserRole.salesman,
+      companyName: 'JK Tiles Co. · Indiranagar',
+      salesmanCode: 'JK-SLM-01',
+      territory: 'East Bengaluru',
+      phone: '9845011223',
+      isPreviewSession: true,
+      isActive: true,
+    ),
+    const AppUser(
+      id: 'team-office',
+      name: 'Suresh Iyer',
+      email: 'suresh.office@jktiles.example',
+      role: UserRole.team,
+      companyName: 'JK Tiles Co. · HQ',
+      territory: 'Bengaluru HQ',
+      phone: '9620052112',
+      isPreviewSession: true,
+      isActive: true,
+    ),
+  ];
+  final _teamController = StreamController<List<AppUser>>.broadcast();
+
+  void _emitTeam() {
+    if (!_teamController.isClosed) {
+      _teamController.add(List<AppUser>.unmodifiable(_teamAccounts));
+    }
+  }
 
   @override
   AppUser? get currentUser => _currentUser;
@@ -40,54 +92,96 @@ class PreviewAuthRepository implements AuthRepository {
   Future<AppUser> signIn({
     required String email,
     required String password,
-    required UserRole role,
-    String? companyName,
   }) async {
-    final trimmedEmail = email.trim();
+    final trimmedEmail = email.trim().toLowerCase();
+    final matched = _teamAccounts.cast<AppUser?>().firstWhere(
+      (u) => u?.email.toLowerCase() == trimmedEmail,
+      orElse: () => null,
+    );
+    if (matched != null) {
+      if (!matched.isActive) {
+        throw StateError('Account deactivated');
+      }
+      _currentUser = matched;
+      return matched;
+    }
+
     final derivedName = trimmedEmail.contains('@')
         ? trimmedEmail.split('@').first
         : trimmedEmail;
     _currentUser = AppUser(
-      id: 'preview-${role.name}',
-      name: derivedName.isEmpty ? role.label : derivedName,
+      id: 'preview-salesman',
+      name: derivedName.isEmpty ? 'Salesman' : derivedName,
       email: trimmedEmail,
-      role: role,
-      companyName: role == UserRole.dealer ? companyName?.trim() : null,
+      role: UserRole.salesman,
+      companyName: 'JK Tiles Co.',
       isPreviewSession: true,
+      isActive: true,
     );
     return _currentUser!;
   }
 
   @override
-  Future<AppUser> register({
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> changeOwnPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (_currentUser != null) {
+      _currentUser = _currentUser!.copyWith(mustChangePassword: false);
+    }
+  }
+
+  @override
+  Stream<List<AppUser>> watchTeamAccounts() async* {
+    yield List<AppUser>.unmodifiable(_teamAccounts);
+    yield* _teamController.stream;
+  }
+
+  @override
+  Future<AppUser> createTeamAccount({
     required String name,
     required String email,
-    required String password,
+    required String temporaryPassword,
     required UserRole role,
     String? companyName,
+    String? salesmanCode,
+    String? phone,
+    String? territory,
+    double monthlyTargetInr = 0,
+    bool linkSalesmanLedger = true,
   }) async {
-    _currentUser = AppUser(
-      id: 'preview-${role.name}',
+    final created = AppUser(
+      id: 'preview-${DateTime.now().microsecondsSinceEpoch}',
       name: name.trim(),
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       role: role,
-      companyName: role == UserRole.dealer ? companyName?.trim() : null,
+      companyName: companyName?.trim(),
+      salesmanCode: salesmanCode?.trim(),
+      phone: phone?.trim(),
+      territory: territory?.trim(),
       isPreviewSession: true,
+      isActive: true,
+      mustChangePassword: true,
+      createdByUid: _currentUser?.id ?? 'preview-admin',
     );
-    return _currentUser!;
+    _teamAccounts.add(created);
+    _emitTeam();
+    return created;
   }
 
   @override
-  Future<AppUser> signInAsGuest() async {
-    _currentUser = const AppUser(
-      id: 'preview-guest',
-      name: 'Guest Customer',
-      email: '',
-      role: UserRole.customer,
-      isPreviewSession: true,
-      isAnonymous: true,
-    );
-    return _currentUser!;
+  Future<void> setTeamAccountActive({
+    required String uid,
+    required bool isActive,
+  }) async {
+    final idx = _teamAccounts.indexWhere((u) => u.id == uid);
+    if (idx >= 0) {
+      _teamAccounts[idx] = _teamAccounts[idx].copyWith(isActive: isActive);
+      _emitTeam();
+    }
   }
 
   @override

@@ -28,6 +28,18 @@ void main() {
     await app.main();
     await tester.pumpAndSettle(const Duration(seconds: 3));
 
+    // When connected to live Firebase without an active team login, the app
+    // must gate access strictly behind the invite-only Team Login screen.
+    if (find.text('Team Sign In').evaluate().isNotEmpty) {
+      expect(find.text('JK Tiles Co.'), findsOneWidget);
+      expect(find.text('Salesmen & Team Portal'), findsOneWidget);
+      expect(find.text('Register'), findsNothing);
+      expect(find.text('Create Account'), findsNothing);
+      expect(find.text('Continue as Guest Customer'), findsNothing);
+      await _capture(binding, '01_team_login_ios');
+      return;
+    }
+
     // 1. Catalog tab renders cleanly
     expect(find.text('JK Tiles Co.'), findsOneWidget);
     await _capture(binding, '01_catalog_ios');
