@@ -142,7 +142,21 @@ class QuotePdfGenerator {
     final displayPhone =
         phone.trim().isEmpty ? 'Not provided' : phone.trim();
     final displayAddress = _resolveCustomerAddress(site: site, notes: notes);
-    final extraNotes = _extractExtraNotes(site: site, notes: notes);
+
+    final itemChunks = <({int startIndex, List<InquiryItem> rows})>[];
+    if (items.isEmpty) {
+      itemChunks.add((startIndex: 0, rows: const []));
+    } else {
+      const firstPageMaxRows = 6;
+      const nextPageMaxRows = 9;
+      var cursor = 0;
+      while (cursor < items.length) {
+        final limit = cursor == 0 ? firstPageMaxRows : nextPageMaxRows;
+        final end = (cursor + limit).clamp(0, items.length);
+        itemChunks.add((startIndex: cursor, rows: items.sublist(cursor, end)));
+        cursor = end;
+      }
+    }
 
     final effectiveStatus =
         isSampleQuotation && statusLabel == 'Estimate'
@@ -163,7 +177,7 @@ class QuotePdfGenerator {
       pw.MultiPage(
         pageTheme: pw.PageTheme(
           pageFormat: PdfPageFormat.a4.landscape,
-          margin: const pw.EdgeInsets.fromLTRB(34, 16, 34, 16),
+          margin: const pw.EdgeInsets.fromLTRB(16, 16, 16, 16),
           theme: pw.ThemeData.withFont(
             base: baseRegular,
             bold: baseBold,
@@ -222,8 +236,10 @@ class QuotePdfGenerator {
           cleanText: cleanText,
         ),
         build: (context) => [
-          if (isSampleQuotation) ...[
-                  pw.Container(
+          if (isSampleQuotation)
+            pw.Padding(
+              padding: const pw.EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: pw.Container(
                     padding: const pw.EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 8,
@@ -268,10 +284,11 @@ class QuotePdfGenerator {
                       ],
                     ),
                   ),
-                  pw.SizedBox(height: 10),
-                ],
-                // Customer Name & Customer Address Strip
-                pw.Row(
+            ),
+          // Customer Name & Customer Address Strip
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 20),
+            child: pw.Row(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Expanded(
@@ -406,10 +423,13 @@ class QuotePdfGenerator {
                     ),
                   ],
                 ),
-                pw.SizedBox(height: 14),
+          ),
+          pw.SizedBox(height: 14),
 
-                // Materials Section Title
-                pw.Row(
+          // Materials Section Title
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 20),
+            child: pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
@@ -431,11 +451,27 @@ class QuotePdfGenerator {
                     ),
                   ],
                 ),
-                pw.SizedBox(height: 6),
+          ),
+          pw.SizedBox(height: 6),
 
-                // 7-Column Materials Schedule Table (directly top-level so MultiPage splits rows cleanly across pages)
-                pw.Table(
-                  border: pw.TableBorder.all(color: _tableBorder, width: 0.8),
+          // 7-Column Materials Schedule Table (chunked so rounded sheet borders work cleanly across 1 or more pages)
+          for (var c = 0; c < itemChunks.length; c++) ...[
+            if (c > 0) pw.SizedBox(height: 10),
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 20),
+              child: pw.Container(
+                decoration: pw.BoxDecoration(
+                  color: _whiteBg,
+                  borderRadius: pw.BorderRadius.circular(8),
+                  border: pw.Border.all(color: _tableBorder, width: 0.8),
+                ),
+                child: pw.Table(
+                  border: pw.TableBorder(
+                    horizontalInside:
+                        pw.BorderSide(color: _border, width: 0.7),
+                    verticalInside:
+                        pw.BorderSide(color: _border, width: 0.6),
+                  ),
                   columnWidths: const {
                     0: pw.FlexColumnWidth(0.65),
                     1: pw.FlexColumnWidth(2.6),
@@ -447,7 +483,6 @@ class QuotePdfGenerator {
                   },
                   children: [
                     pw.TableRow(
-                      repeat: true,
                       decoration: const pw.BoxDecoration(color: _primary),
                       children: [
                         _headerCell(
@@ -479,11 +514,11 @@ class QuotePdfGenerator {
                         ),
                       ],
                     ),
-                    for (var i = 0; i < items.length; i++)
+                    for (var i = 0; i < itemChunks[c].rows.length; i++)
                       _buildMaterialRow(
-                        serial: i + 1,
-                        item: items[i],
-                        shaded: i.isOdd,
+                        serial: itemChunks[c].startIndex + i + 1,
+                        item: itemChunks[c].rows[i],
+                        shaded: (itemChunks[c].startIndex + i).isOdd,
                         baseRegular: baseRegular,
                         baseBold: baseBold,
                         codeFont: codeFont,
@@ -492,10 +527,15 @@ class QuotePdfGenerator {
                       ),
                   ],
                 ),
-                pw.SizedBox(height: 14),
+              ),
+            ),
+          ],
+          pw.SizedBox(height: 14),
 
-                // Bottom Grid: Business Bank Account + UPI QR (Left) | Summary + Grand Total (Right)
-                pw.Row(
+          // Bottom Grid: Business Bank Account + UPI QR (Left) | Summary + Grand Total (Right)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 20),
+            child: pw.Row(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Expanded(
@@ -733,29 +773,7 @@ class QuotePdfGenerator {
                     ),
                   ],
                 ),
-
-                if (extraNotes.isNotEmpty) ...[
-                  pw.SizedBox(height: 10),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: pw.BoxDecoration(
-                      color: _lowCard,
-                      borderRadius: pw.BorderRadius.circular(6),
-                      border: pw.Border.all(color: _border),
-                    ),
-                    child: pw.Text(
-                      cleanText('Notes: $extraNotes'),
-                      style: pw.TextStyle(
-                        font: baseRegular,
-                        fontSize: 8.5,
-                        color: _muted,
-                      ),
-                    ),
-                  ),
-                ],
+          ),
         ],
       ),
     );
@@ -772,31 +790,14 @@ class QuotePdfGenerator {
     }
     for (final line in notes.split('\n')) {
       final trimmed = line.trim();
-      if (trimmed.toLowerCase().startsWith('site:')) {
-        final value = trimmed.substring(5).trim();
+      final lower = trimmed.toLowerCase();
+      if (lower.startsWith('site:') || lower.startsWith('address:')) {
+        final colonIdx = trimmed.indexOf(':');
+        final value = trimmed.substring(colonIdx + 1).trim();
         if (value.isNotEmpty) return value;
       }
     }
     return 'Showroom Inquiry';
-  }
-
-  static String _extractExtraNotes({
-    required String site,
-    required String notes,
-  }) {
-    final cleaned = <String>[];
-    for (final line in notes.split('\n')) {
-      final trimmed = line.trim();
-      if (trimmed.isEmpty) continue;
-      if (trimmed.toLowerCase().startsWith('site:')) continue;
-      if (trimmed.toLowerCase().startsWith('discount ') &&
-          trimmed.toLowerCase().contains('gst ')) {
-        continue;
-      }
-      if (site.trim().isNotEmpty && trimmed == site.trim()) continue;
-      cleaned.add(trimmed);
-    }
-    return cleaned.join(' | ');
   }
 
   static pw.Widget _buildHeaderBand({
@@ -808,32 +809,32 @@ class QuotePdfGenerator {
   }) {
     return pw.Container(
       margin: const pw.EdgeInsets.fromLTRB(0, 4, 0, 14),
-      decoration: pw.BoxDecoration(
+      decoration: const pw.BoxDecoration(
         color: _headerBg,
-        borderRadius: pw.BorderRadius.circular(8),
-        border: pw.Border.all(color: _border, width: 0.8),
+        border: pw.Border(bottom: pw.BorderSide(color: _border, width: 0.8)),
       ),
-      padding: const pw.EdgeInsets.fromLTRB(16, 12, 16, 14),
+      padding: const pw.EdgeInsets.fromLTRB(20, 12, 20, 14),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Center(
+            // Note: Keep borderRadius <= height/2 in `pdf` package so Bezier corners never bleed.
             child: pw.Container(
               padding: const pw.EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 5,
+                horizontal: 18,
+                vertical: 4,
               ),
               decoration: pw.BoxDecoration(
                 color: _primary,
-                borderRadius: pw.BorderRadius.circular(999),
+                borderRadius: pw.BorderRadius.circular(6),
               ),
               child: pw.Text(
                 'QUOTATION',
                 style: pw.TextStyle(
                   font: headingFont,
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: pw.FontWeight.bold,
-                  letterSpacing: 3.0,
+                  letterSpacing: 2.5,
                   color: _whiteBg,
                 ),
               ),
@@ -992,7 +993,7 @@ class QuotePdfGenerator {
     required String Function(String) cleanText,
   }) {
     return pw.Container(
-      margin: const pw.EdgeInsets.fromLTRB(0, 10, 0, 6),
+      margin: const pw.EdgeInsets.fromLTRB(20, 10, 20, 6),
       padding: const pw.EdgeInsets.only(top: 8),
       decoration: const pw.BoxDecoration(
         border: pw.Border(top: pw.BorderSide(color: _border)),

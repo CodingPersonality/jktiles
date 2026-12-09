@@ -602,39 +602,73 @@ class _LineItemCardState extends ConsumerState<_LineItemCard> {
                           ),
                         ),
                         const SizedBox(width: AppConstants.gutterSm),
-                        InkWell(
-                          onTap: () => _showEditLineItemDialog(context),
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusSm,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 2,
+                        Tooltip(
+                          message: 'Edit',
+                          child: Material(
+                            color: colorScheme.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusSm,
                             ),
-                            child: Text(
-                              'Edit',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colorScheme.primary,
+                            child: InkWell(
+                              onTap: () => _showEditLineItemDialog(context),
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusSm,
+                              ),
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(
+                                    AppConstants.radiusSm,
+                                  ),
+                                  border: Border.all(
+                                    color: colorScheme.primary.withValues(
+                                      alpha: 0.22,
+                                    ),
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.edit_outlined,
+                                  size: 17,
+                                  color: colorScheme.primary,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppConstants.gutterXs),
-                        InkWell(
-                          onTap: () => notifier.removeTile(item.tile.id),
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusSm,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 2,
+                        const SizedBox(width: AppConstants.gutterSm),
+                        Tooltip(
+                          message: 'Remove',
+                          child: Material(
+                            color: colorScheme.errorContainer.withValues(
+                              alpha: 0.55,
                             ),
-                            child: Text(
-                              'Remove',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colorScheme.error,
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusSm,
+                            ),
+                            child: InkWell(
+                              onTap: () => notifier.removeTile(item.tile.id),
+                              borderRadius: BorderRadius.circular(
+                                AppConstants.radiusSm,
+                              ),
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(
+                                    AppConstants.radiusSm,
+                                  ),
+                                  border: Border.all(
+                                    color: colorScheme.error.withValues(
+                                      alpha: 0.22,
+                                    ),
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 17,
+                                  color: colorScheme.error,
+                                ),
                               ),
                             ),
                           ),

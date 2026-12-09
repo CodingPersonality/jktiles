@@ -495,8 +495,8 @@ void main() {
     expect(find.text('CGST (9%)'), findsOneWidget);
     expect(find.text('SGST (9%)'), findsOneWidget);
 
-    // Edit button on line item lets user customize sq.ft at the end
-    final editItemBtn = find.text('Edit').last;
+    // Edit icon button on line item lets user customize sq.ft at the end
+    final editItemBtn = find.byTooltip('Edit').last;
     await tester.ensureVisible(editItemBtn);
     await tester.pumpAndSettle();
     await tester.tap(editItemBtn);
@@ -561,8 +561,8 @@ void main() {
       items: items,
       contactName: 'Aarav Mehta',
       phone: '9876543210',
-      site: 'Mercury Residency',
-      notes: 'Ground floor unloading',
+      site: '',
+      notes: 'Address: 14 MG Road, Bengaluru',
       discountPercent: 5,
       gstPercent: 18,
       statusLabel: 'Estimate',
