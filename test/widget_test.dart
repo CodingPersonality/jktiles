@@ -5,7 +5,7 @@ import 'package:jktiles/app.dart';
 import 'package:jktiles/core/theme/responsive.dart';
 
 void main() {
-  testWidgets('Catalog loads and navigates across Calculator, Inquiry, and Account tabs', (
+  testWidgets('Catalog loads and navigates across Tile Detail Calculator, Inquiry, and Account', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -15,15 +15,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Catalog tab renders seeded tiles
+    // Catalog tab renders seeded tiles without a separate Calculator tab
     expect(find.text('JK Tiles Co.'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
+    expect(find.text('Calculator'), findsNothing);
 
-    // Navigate to Calculator tab
-    await tester.tap(find.text('Calculator'));
+    // Tap product to view details and integrated Box Calculator on same page
+    await tester.tap(find.text('Calacatta Aurelia Gold'));
     await tester.pumpAndSettle();
-    expect(find.text('Tile & Box Calculator'), findsOneWidget);
+    expect(find.text('Box Calculator'), findsOneWidget);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     // Navigate to Inquiry tab
     await tester.tap(find.text('Inquiry'));
@@ -38,7 +42,7 @@ void main() {
     expect(find.text('Cloud Sync: Preview Mode'), findsOneWidget);
   });
 
-  testWidgets('Dealer Preview updates catalog pricing from MRP to Dealer Rates', (
+  testWidgets('App removes Customer MRP and Dealer Rate labels across Catalog and Account', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -48,21 +52,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Catalog defaults to Customer MRP pricing (no struck-through MRP)
+    expect(find.text('Customer MRP'), findsNothing);
+    expect(find.text('Dealer Rates'), findsNothing);
     expect(find.textContaining('MRP ₹'), findsNothing);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
 
-    final dealerBtn = find.text('Dealer Preview');
-    await tester.ensureVisible(dealerBtn);
-    await tester.tap(dealerBtn);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Catalog'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('MRP ₹'), findsAtLeastNWidgets(1));
+    expect(find.text('Dealer Preview'), findsNothing);
+    expect(find.text('Salesman Preview'), findsOneWidget);
   });
 
   test('Responsive sizeClassForWidth classifies breakpoints accurately', () {

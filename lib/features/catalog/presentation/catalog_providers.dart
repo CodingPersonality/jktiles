@@ -2,7 +2,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../auth/presentation/auth_providers.dart';
 import '../../favorites/presentation/favorites_providers.dart';
 import '../data/firestore_tile_catalog_repository.dart';
 import '../data/tile_catalog_repository.dart';
@@ -16,14 +15,9 @@ final tileCatalogRepositoryProvider = Provider<TileCatalogRepository>((ref) {
   return LocalSeedTileCatalogRepository();
 });
 
-/// Loads the tile catalog, including dealer trade rates for dealer/admin accounts.
+/// Loads the tile catalog.
 final catalogTilesProvider = FutureProvider<List<TileProduct>>((ref) async {
-  final user = ref.watch(authControllerProvider);
-  final includeDealerRates =
-      (user?.isDealer ?? false) || (user?.isAdmin ?? false);
-  return ref
-      .read(tileCatalogRepositoryProvider)
-      .fetchTiles(includeDealerPrices: includeDealerRates);
+  return ref.read(tileCatalogRepositoryProvider).fetchTiles();
 });
 
 @immutable

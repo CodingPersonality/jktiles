@@ -27,18 +27,40 @@ class InquiryItemsNotifier extends Notifier<List<InquiryItem>> {
   @override
   List<InquiryItem> build() => const [];
 
-  void addTile(TileProduct tile, {int boxes = 1}) {
+  void addTile(TileProduct tile, {int boxes = 1, double? customRatePerSqFt}) {
     final safeBoxes = boxes < 1 ? 1 : boxes;
+    final sanitizedRate = customRatePerSqFt != null && customRatePerSqFt >= 0
+        ? customRatePerSqFt
+        : null;
     final index = state.indexWhere((item) => item.tile.id == tile.id);
     if (index == -1) {
-      state = [...state, InquiryItem(tile: tile, boxes: safeBoxes)];
+      state = [
+        ...state,
+        InquiryItem(
+          tile: tile,
+          boxes: safeBoxes,
+          customRatePerSqFt: sanitizedRate,
+        ),
+      ];
     } else {
       final updated = [...state];
       updated[index] = updated[index].copyWith(
         boxes: updated[index].boxes + safeBoxes,
+        customRatePerSqFt: sanitizedRate ?? updated[index].customRatePerSqFt,
       );
       state = updated;
     }
+  }
+
+  void updateRate(String tileId, double ratePerSqFt) {
+    final safeRate = ratePerSqFt < 0 || ratePerSqFt.isNaN ? 0.0 : ratePerSqFt;
+    state = [
+      for (final item in state)
+        if (item.tile.id == tileId)
+          item.copyWith(customRatePerSqFt: safeRate)
+        else
+          item,
+    ];
   }
 
   void updateBoxes(String tileId, int boxes) {
@@ -152,10 +174,10 @@ class InquiryDraft {
 
   int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
 
-  double grandTotal({required bool isDealer}) {
+  double grandTotal() {
     final subtotal = items.fold<double>(
       0.0,
-      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+      (sum, item) => sum + item.estimatedCost,
     );
     return InquiryTaxDiscountState(
       discountPercent: discountPercent,
@@ -269,9 +291,8 @@ final inquiryTotalBoxesProvider = Provider<int>((ref) {
 
 final inquiryEstimatedTotalProvider = Provider<double>((ref) {
   final items = ref.watch(inquiryItemsProvider);
-  final isDealer = ref.watch(authControllerProvider)?.isDealer ?? false;
   return items.fold(
     0.0,
-    (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+    (sum, item) => sum + item.estimatedCost,
   );
 });

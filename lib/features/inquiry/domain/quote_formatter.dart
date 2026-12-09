@@ -1,14 +1,13 @@
 import '../../../core/utils/terra_format.dart';
 import 'inquiry_item.dart';
 
-/// Pure Dart formatters for sharing quotes as text or dealer CSV spreadsheets
+/// Pure Dart formatters for sharing quotes as text or CSV spreadsheets
 /// following the Terra Atelier precision numbering standard.
 class QuoteFormatter {
   const QuoteFormatter._();
 
   static String formatTextSummary({
     required List<InquiryItem> items,
-    required bool isDealer,
     required double total,
     String contactName = '',
     String phone = '',
@@ -16,8 +15,7 @@ class QuoteFormatter {
     int discountPercent = 0,
     int gstPercent = 0,
   }) {
-    final buffer = StringBuffer()
-      ..writeln('JK Tiles Co. Quote Summary (${isDealer ? 'Dealer' : 'Customer'})');
+    final buffer = StringBuffer()..writeln('JK Tiles Co. Quote Summary');
     if (contactName.trim().isNotEmpty) {
       buffer.writeln('Contact: ${contactName.trim()}');
     }
@@ -27,11 +25,11 @@ class QuoteFormatter {
     buffer.writeln('---');
     final subtotal = items.fold<double>(
       0.0,
-      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+      (sum, item) => sum + item.estimatedCost,
     );
     for (final item in items) {
-      final rate = item.tile.priceForRole(isDealer: isDealer);
-      final itemSubtotal = item.estimatedCost(isDealer: isDealer);
+      final rate = item.effectiveRatePerSqFt;
+      final itemSubtotal = item.estimatedCost;
       buffer.writeln(
         '- ${item.tile.name} (${item.tile.sku}, '
         '${TerraFormat.dimensionsMm(item.tile.widthMm, item.tile.heightMm)}): '
@@ -68,15 +66,14 @@ class QuoteFormatter {
 
   static String formatCsv({
     required List<InquiryItem> items,
-    required bool isDealer,
   }) {
     final buffer = StringBuffer()
       ..writeln(
         'SKU,Tile Name,Size,Finish,Boxes,SqFt Per Box,Total SqFt,Rate Per SqFt (INR),Estimated Subtotal (INR)',
       );
     for (final item in items) {
-      final rate = item.tile.priceForRole(isDealer: isDealer);
-      final subtotal = item.estimatedCost(isDealer: isDealer);
+      final rate = item.effectiveRatePerSqFt;
+      final subtotal = item.estimatedCost;
       buffer.writeln(
         [
           _csvEscape(item.tile.sku),

@@ -51,8 +51,7 @@ class TileProduct {
     required this.coverageSqFtPerBox,
     required this.finish,
     required this.colorName,
-    required this.customerPricePerSqFt,
-    required this.dealerPricePerSqFt,
+    required this.ratePerSqFt,
     required this.inStock,
     required this.primaryColorHex,
     required this.veinColorHex,
@@ -71,13 +70,9 @@ class TileProduct {
   final double coverageSqFtPerBox;
   final TileFinish finish;
   final String colorName;
-  final double customerPricePerSqFt;
-  final double dealerPricePerSqFt;
+  final double ratePerSqFt;
   final bool inStock;
   final int primaryColorHex;
   final int veinColorHex;
   final String description;
-
-  double priceForRole({required bool isDealer}) =>
-      isDealer ? dealerPricePerSqFt : customerPricePerSqFt;
 }

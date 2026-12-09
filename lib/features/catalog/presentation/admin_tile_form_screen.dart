@@ -48,8 +48,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
   late final TextEditingController _heightController;
   late final TextEditingController _tilesPerBoxController;
   late final TextEditingController _coverageController;
-  late final TextEditingController _customerPriceController;
-  late final TextEditingController _dealerPriceController;
+  late final TextEditingController _rateController;
   late final TextEditingController _descriptionController;
 
   late TileCategory _category;
@@ -73,11 +72,8 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
         TextEditingController(text: '${t?.tilesPerBox ?? 2}');
     _coverageController =
         TextEditingController(text: '${t?.coverageSqFtPerBox ?? 15.5}');
-    _customerPriceController = TextEditingController(
-      text: t != null ? t.customerPricePerSqFt.toStringAsFixed(0) : '120',
-    );
-    _dealerPriceController = TextEditingController(
-      text: t != null ? t.dealerPricePerSqFt.toStringAsFixed(0) : '98',
+    _rateController = TextEditingController(
+      text: t != null ? t.ratePerSqFt.toStringAsFixed(0) : '120',
     );
     _descriptionController = TextEditingController(text: t?.description ?? '');
 
@@ -98,8 +94,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     _heightController.dispose();
     _tilesPerBoxController.dispose();
     _coverageController.dispose();
-    _customerPriceController.dispose();
-    _dealerPriceController.dispose();
+    _rateController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -125,10 +120,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
           double.tryParse(_coverageController.text.trim()) ?? 15.5,
       finish: _finish,
       colorName: _colorName,
-      customerPricePerSqFt:
-          double.tryParse(_customerPriceController.text.trim()) ?? 0,
-      dealerPricePerSqFt:
-          double.tryParse(_dealerPriceController.text.trim()) ?? 0,
+      ratePerSqFt: double.tryParse(_rateController.text.trim()) ?? 0,
       inStock: _inStock,
       primaryColorHex: _primaryHex,
       veinColorHex: _veinHex,
@@ -336,34 +328,15 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
               ],
             ),
             const SizedBox(height: AppConstants.spaceSm),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _customerPriceController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Customer MRP (₹/sq.ft)',
-                    ),
-                    validator: (v) =>
-                        (double.tryParse(v ?? '') ?? -1) < 0 ? 'Invalid' : null,
-                  ),
-                ),
-                const SizedBox(width: AppConstants.spaceSm),
-                Expanded(
-                  child: TextFormField(
-                    controller: _dealerPriceController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Dealer Rate (₹/sq.ft)',
-                    ),
-                    validator: (v) =>
-                        (double.tryParse(v ?? '') ?? -1) < 0 ? 'Invalid' : null,
-                  ),
-                ),
-              ],
+            TextFormField(
+              controller: _rateController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Default Rate (₹/sq.ft)',
+              ),
+              validator: (v) =>
+                  (double.tryParse(v ?? '') ?? -1) < 0 ? 'Invalid' : null,
             ),
             const SizedBox(height: AppConstants.spaceSm),
             SwitchListTile.adaptive(

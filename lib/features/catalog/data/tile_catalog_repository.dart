@@ -2,12 +2,12 @@ import '../domain/tile_product.dart';
 
 /// Catalog data contract (Cloud Firestore in live app, local seed fallback).
 abstract interface class TileCatalogRepository {
-  Future<List<TileProduct>> fetchTiles({bool includeDealerPrices = false});
+  Future<List<TileProduct>> fetchTiles();
   Future<void> saveTile(TileProduct tile);
   Future<void> deleteTile(String tileId);
 }
 
-/// Curated sample catalog for JKtiles offline preview and testing.
+/// Curated sample catalog for JK Tiles Co. offline preview and testing.
 class LocalSeedTileCatalogRepository implements TileCatalogRepository {
   LocalSeedTileCatalogRepository();
 
@@ -25,8 +25,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 15.5,
       finish: TileFinish.glossy,
       colorName: 'Ivory Gold',
-      customerPricePerSqFt: 145,
-      dealerPricePerSqFt: 118,
+      ratePerSqFt: 145,
       inStock: true,
       primaryColorHex: 0xFFF3EFE6,
       veinColorHex: 0xFFC59B27,
@@ -46,8 +45,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 15.5,
       finish: TileFinish.satin,
       colorName: 'Charcoal',
-      customerPricePerSqFt: 158,
-      dealerPricePerSqFt: 129,
+      ratePerSqFt: 158,
       inStock: true,
       primaryColorHex: 0xFF1E1F24,
       veinColorHex: 0xFFD4AF37,
@@ -67,8 +65,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 27.55,
       finish: TileFinish.carving,
       colorName: 'Warm Beige',
-      customerPricePerSqFt: 185,
-      dealerPricePerSqFt: 152,
+      ratePerSqFt: 185,
       inStock: true,
       primaryColorHex: 0xFFD8CAB4,
       veinColorHex: 0xFFA68B67,
@@ -88,8 +85,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 15.5,
       finish: TileFinish.matte,
       colorName: 'Slate Grey',
-      customerPricePerSqFt: 88,
-      dealerPricePerSqFt: 71,
+      ratePerSqFt: 88,
       inStock: true,
       primaryColorHex: 0xFF5D6168,
       veinColorHex: 0xFFD5D7DB,
@@ -109,8 +105,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 11.62,
       finish: TileFinish.glossy,
       colorName: 'Pearl White',
-      customerPricePerSqFt: 72,
-      dealerPricePerSqFt: 58,
+      ratePerSqFt: 72,
       inStock: true,
       primaryColorHex: 0xFFEDEAE4,
       veinColorHex: 0xFF8A8E94,
@@ -130,8 +125,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 15.5,
       finish: TileFinish.rustic,
       colorName: 'Basalt Dark',
-      customerPricePerSqFt: 110,
-      dealerPricePerSqFt: 89,
+      ratePerSqFt: 110,
       inStock: true,
       primaryColorHex: 0xFF34373D,
       veinColorHex: 0xFF666A73,
@@ -151,8 +145,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 9.69,
       finish: TileFinish.rustic,
       colorName: 'Terracotta',
-      customerPricePerSqFt: 96,
-      dealerPricePerSqFt: 78,
+      ratePerSqFt: 96,
       inStock: true,
       primaryColorHex: 0xFF9C543E,
       veinColorHex: 0xFF5A2E22,
@@ -172,8 +165,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 15.5,
       finish: TileFinish.glossy,
       colorName: 'Emerald',
-      customerPricePerSqFt: 172,
-      dealerPricePerSqFt: 140,
+      ratePerSqFt: 172,
       inStock: false,
       primaryColorHex: 0xFF1E483E,
       veinColorHex: 0xFFD4AF37,
@@ -193,8 +185,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 11.62,
       finish: TileFinish.satin,
       colorName: 'Ivory',
-      customerPricePerSqFt: 68,
-      dealerPricePerSqFt: 54,
+      ratePerSqFt: 68,
       inStock: true,
       primaryColorHex: 0xFFEAE2D3,
       veinColorHex: 0xFFC8BEAC,
@@ -214,8 +205,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
       coverageSqFtPerBox: 27.55,
       finish: TileFinish.matte,
       colorName: 'Warm Grey',
-      customerPricePerSqFt: 165,
-      dealerPricePerSqFt: 135,
+      ratePerSqFt: 165,
       inStock: true,
       primaryColorHex: 0xFF9C968D,
       veinColorHex: 0xFF6B665F,
@@ -227,8 +217,7 @@ class LocalSeedTileCatalogRepository implements TileCatalogRepository {
   final List<TileProduct> _tiles = List<TileProduct>.of(seedTiles);
 
   @override
-  Future<List<TileProduct>> fetchTiles({bool includeDealerPrices = false}) async =>
-      List.unmodifiable(_tiles);
+  Future<List<TileProduct>> fetchTiles() async => List.unmodifiable(_tiles);
 
   @override
   Future<void> saveTile(TileProduct tile) async {

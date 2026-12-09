@@ -43,6 +43,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
           final matchedTile = LocalSeedTileCatalogRepository.seedTiles
               .cast<TileProduct?>()
               .firstWhere((t) => t?.id == tileId, orElse: () => null);
+          final unitRate = (m['unitPricePerSqFt'] as num?)?.toDouble();
           final tile = matchedTile ??
               TileProduct(
                 id: tileId,
@@ -58,10 +59,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
                     (m['coverageSqFtPerBox'] as num?)?.toDouble() ?? 15.5,
                 finish: TileFinish.matte,
                 colorName: '',
-                customerPricePerSqFt:
-                    (m['unitPricePerSqFt'] as num?)?.toDouble() ?? 0,
-                dealerPricePerSqFt:
-                    (m['unitPricePerSqFt'] as num?)?.toDouble() ?? 0,
+                ratePerSqFt: unitRate ?? 0,
                 inStock: true,
                 primaryColorHex: 0xFF34373D,
                 veinColorHex: 0xFFD4AF37,
@@ -70,6 +68,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
           return InquiryItem(
             tile: tile,
             boxes: (m['boxes'] as num?)?.toInt() ?? 1,
+            customRatePerSqFt: unitRate,
           );
         }).toList();
 
@@ -108,8 +107,6 @@ class FirestoreInquiryRepository implements InquiryRepository {
       );
     }
 
-    final isDealer =
-        inquiry.role == UserRole.dealer || inquiry.role == UserRole.team;
     final payload = {
       'userId': user.uid,
       'contactName': inquiry.contactName,
@@ -126,7 +123,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
               'sizeLabel': item.tile.sizeLabel,
               'boxes': item.boxes,
               'coverageSqFtPerBox': item.tile.coverageSqFtPerBox,
-              'unitPricePerSqFt': item.tile.priceForRole(isDealer: isDealer),
+              'unitPricePerSqFt': item.effectiveRatePerSqFt,
             },
           )
           .toList(),

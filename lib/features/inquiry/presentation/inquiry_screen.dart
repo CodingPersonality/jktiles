@@ -52,10 +52,10 @@ class _SavedQuoteEntry {
 
   int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
 
-  double totalAmount({required bool isDealer}) {
+  double totalAmount() {
     final subtotal = items.fold<double>(
       0.0,
-      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+      (sum, item) => sum + item.estimatedCost,
     );
     return InquiryTaxDiscountState(
       discountPercent: discountPercent,
@@ -168,16 +168,12 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
       return;
     }
 
-    final isDealer = ref.read(authControllerProvider)?.isDealer ?? false;
     final chosen = await showModalBottomSheet<TileProduct>(
       context: context,
       useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (sheetContext) => _CatalogTilePickerSheet(
-        tiles: tiles,
-        isDealer: isDealer,
-      ),
+      builder: (sheetContext) => _CatalogTilePickerSheet(tiles: tiles),
     );
 
     if (chosen != null) {
@@ -274,8 +270,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
   }
 
   void _shareSavedEntry(BuildContext context, _SavedQuoteEntry entry) {
-    final isDealer = entry.role == UserRole.dealer;
-    final total = entry.totalAmount(isDealer: isDealer);
+    final total = entry.totalAmount();
     final noteLines = [
       if (entry.site.trim().isNotEmpty) 'Site: ${entry.site.trim()}',
       if (entry.notes.trim().isNotEmpty) entry.notes.trim(),
@@ -283,7 +278,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
 
     final summaryText = QuoteFormatter.formatTextSummary(
       items: entry.items,
-      isDealer: isDealer,
       total: total,
       contactName: entry.contactName,
       phone: entry.phone,
@@ -291,15 +285,11 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
       discountPercent: entry.discountPercent,
       gstPercent: entry.gstPercent,
     );
-    final csvText = QuoteFormatter.formatCsv(
-      items: entry.items,
-      isDealer: isDealer,
-    );
+    final csvText = QuoteFormatter.formatCsv(items: entry.items);
     _showQuotePreview(
       context,
       quoteCode: entry.code,
       items: entry.items,
-      isDealer: isDealer,
       contactName: entry.contactName,
       phone: entry.phone,
       site: entry.site,
@@ -337,7 +327,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     BuildContext context, {
     required String quoteCode,
     required List<InquiryItem> items,
-    required bool isDealer,
     required String contactName,
     required String phone,
     required String site,
@@ -353,7 +342,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     final pdfFuture = QuotePdfGenerator.generate(
       quoteCode: quoteCode,
       items: items,
-      isDealer: isDealer,
       contactName: contactName,
       phone: phone,
       site: site,
@@ -598,7 +586,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     final subtotal = ref.watch(inquiryEstimatedTotalProvider);
     final taxState = ref.watch(inquiryTaxDiscountProvider);
     final user = ref.watch(authControllerProvider);
-    final isDealer = user?.isDealer ?? false;
     final history = ref.watch(inquiryHistoryProvider);
 
     if (!_didPrefillUser &&
@@ -649,11 +636,11 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                   if (items.isEmpty)
                     const _EmptyInquiryCard()
                   else ...[
-                    for (var i = 0; i < items.length; i++) ...[
+                      for (var i = 0; i < items.length; i++) ...[
                       if (i > 0) const SizedBox(height: AppConstants.gutterMd),
                       _LineItemCard(
+                        key: ValueKey(items[i].tile.id),
                         item: items[i],
-                        isDealer: isDealer,
                       ),
                     ],
                     const SizedBox(height: AppConstants.gutterLg),
@@ -680,7 +667,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                       onShareQuote: () {
                         final text = QuoteFormatter.formatTextSummary(
                           items: items,
-                          isDealer: isDealer,
                           total: grandTotal,
                           contactName: _nameController.text,
                           phone: _phoneController.text,
@@ -688,16 +674,12 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                           discountPercent: taxState.discountPercent,
                           gstPercent: taxState.gstPercent,
                         );
-                        final csv = QuoteFormatter.formatCsv(
-                          items: items,
-                          isDealer: isDealer,
-                        );
+                        final csv = QuoteFormatter.formatCsv(items: items);
                         final now = DateTime.now();
                         _showQuotePreview(
                           context,
                           quoteCode: 'QT-${now.year}-EST',
                           items: items,
-                          isDealer: isDealer,
                           contactName: _nameController.text,
                           phone: _phoneController.text,
                           site: _siteController.text,
@@ -725,7 +707,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                         const SizedBox(height: AppConstants.gutterMd),
                       _SavedQuoteCard(
                         entry: savedEntries[i],
-                        isDealer: isDealer,
                         formattedDate:
                             _formatShortDate(savedEntries[i].createdAt),
                         onLoad: () => _loadSavedEntry(savedEntries[i]),
@@ -994,22 +975,64 @@ class _EmptyInquiryCard extends StatelessWidget {
   }
 }
 
-class _LineItemCard extends ConsumerWidget {
+class _LineItemCard extends ConsumerStatefulWidget {
   const _LineItemCard({
+    super.key,
     required this.item,
-    required this.isDealer,
   });
 
   final InquiryItem item;
-  final bool isDealer;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_LineItemCard> createState() => _LineItemCardState();
+}
+
+class _LineItemCardState extends ConsumerState<_LineItemCard> {
+  late final TextEditingController _rateController;
+
+  @override
+  void initState() {
+    super.initState();
+    _rateController = TextEditingController(
+      text: _fmtNum(widget.item.effectiveRatePerSqFt),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _LineItemCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextRate = widget.item.effectiveRatePerSqFt;
+    if (oldWidget.item.effectiveRatePerSqFt != nextRate &&
+        _parse(_rateController.text) != nextRate) {
+      _rateController.text = _fmtNum(nextRate);
+    }
+  }
+
+  @override
+  void dispose() {
+    _rateController.dispose();
+    super.dispose();
+  }
+
+  String _fmtNum(double v) {
+    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
+    return double.parse(v.toStringAsFixed(2)).toString();
+  }
+
+  double _parse(String raw) {
+    final parsed = double.tryParse(raw.trim());
+    if (parsed == null || parsed.isNaN || parsed < 0) return 0.0;
+    return parsed;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final notifier = ref.read(inquiryItemsProvider.notifier);
-    final rate = item.tile.priceForRole(isDealer: isDealer);
-    final subtotal = item.estimatedCost(isDealer: isDealer);
+    final item = widget.item;
+    final rate = item.effectiveRatePerSqFt;
+    final subtotal = item.estimatedCost;
     final pcsCount = item.boxes * item.tile.tilesPerBox;
     final roomTag = item.tile.rooms.isNotEmpty
         ? '${item.tile.rooms.first.label} · ${item.tile.category.label}'
@@ -1109,6 +1132,49 @@ class _LineItemCard extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Custom Rate (₹/sq.ft)',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppConstants.gutterSm),
+              SizedBox(
+                width: 112,
+                child: TextField(
+                  controller: _rateController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                  ],
+                  style: TerraTypography.tabular(
+                    theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: colorScheme.surfaceContainerLow,
+                    prefixText: '₹ ',
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                  ),
+                  onChanged: (raw) =>
+                      notifier.updateRate(item.tile.id, _parse(raw)),
                 ),
               ),
             ],
@@ -1578,7 +1644,6 @@ class _SummaryMetricRow extends StatelessWidget {
 class _SavedQuoteCard extends StatelessWidget {
   const _SavedQuoteCard({
     required this.entry,
-    required this.isDealer,
     required this.formattedDate,
     required this.onLoad,
     required this.onShare,
@@ -1586,7 +1651,6 @@ class _SavedQuoteCard extends StatelessWidget {
   });
 
   final _SavedQuoteEntry entry;
-  final bool isDealer;
   final String formattedDate;
   final VoidCallback onLoad;
   final VoidCallback onShare;
@@ -1596,9 +1660,7 @@ class _SavedQuoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final total = entry.totalAmount(
-      isDealer: entry.role == UserRole.dealer || isDealer,
-    );
+    final total = entry.totalAmount();
 
     return TerraCard(
       tone: TerraCardTone.lowest,
@@ -1724,11 +1786,9 @@ class _SmallActionPill extends StatelessWidget {
 class _CatalogTilePickerSheet extends StatefulWidget {
   const _CatalogTilePickerSheet({
     required this.tiles,
-    required this.isDealer,
   });
 
   final List<TileProduct> tiles;
-  final bool isDealer;
 
   @override
   State<_CatalogTilePickerSheet> createState() =>
@@ -1825,7 +1885,7 @@ class _CatalogTilePickerSheetState extends State<_CatalogTilePickerSheet> {
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final tile = filtered[index];
-                        final rate = tile.priceForRole(isDealer: widget.isDealer);
+                        final rate = tile.ratePerSqFt;
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: SizedBox(

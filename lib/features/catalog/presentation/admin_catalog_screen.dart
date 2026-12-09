@@ -45,8 +45,7 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
       coverageSqFtPerBox: tile.coverageSqFtPerBox,
       finish: tile.finish,
       colorName: tile.colorName,
-      customerPricePerSqFt: tile.customerPricePerSqFt,
-      dealerPricePerSqFt: tile.dealerPricePerSqFt,
+      ratePerSqFt: tile.ratePerSqFt,
       inStock: inStock,
       primaryColorHex: tile.primaryColorHex,
       veinColorHex: tile.veinColorHex,
@@ -227,7 +226,7 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                                       children: [
                                         TerraMonoBadge(text: tile.sku),
                                         Text(
-                                          'MRP ${TerraFormat.inr(tile.customerPricePerSqFt)} • Dealer ${TerraFormat.inr(tile.dealerPricePerSqFt)}',
+                                          '${TerraFormat.inr(tile.ratePerSqFt)}/sq.ft',
                                           style: TerraTypography.tabular(
                                             theme.textTheme.bodySmall,
                                           ),

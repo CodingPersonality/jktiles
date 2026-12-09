@@ -70,7 +70,6 @@ class QuotePdfGenerator {
   static Future<Uint8List> generate({
     required String quoteCode,
     required List<InquiryItem> items,
-    required bool isDealer,
     required String contactName,
     required String phone,
     String site = '',
@@ -123,7 +122,7 @@ class QuotePdfGenerator {
 
     final subtotal = items.fold<double>(
       0.0,
-      (sum, item) => sum + item.estimatedCost(isDealer: isDealer),
+      (sum, item) => sum + item.estimatedCost,
     );
     final taxState = InquiryTaxDiscountState(
       discountPercent: discountPercent,
@@ -506,7 +505,6 @@ class QuotePdfGenerator {
                         _buildMaterialRow(
                           serial: i + 1,
                           item: items[i],
-                          isDealer: isDealer,
                           shaded: i.isOdd,
                           baseRegular: baseRegular,
                           baseBold: baseBold,
@@ -1059,7 +1057,6 @@ class QuotePdfGenerator {
   static pw.TableRow _buildMaterialRow({
     required int serial,
     required InquiryItem item,
-    required bool isDealer,
     required bool shaded,
     required pw.Font baseRegular,
     required pw.Font baseBold,
@@ -1067,8 +1064,8 @@ class QuotePdfGenerator {
     required String Function(double, {int decimals}) money,
     required String Function(String) cleanText,
   }) {
-    final rate = item.tile.priceForRole(isDealer: isDealer);
-    final subtotal = item.estimatedCost(isDealer: isDealer);
+    final rate = item.effectiveRatePerSqFt;
+    final subtotal = item.estimatedCost;
 
     return pw.TableRow(
       decoration: pw.BoxDecoration(color: shaded ? _lowCard : _whiteBg),

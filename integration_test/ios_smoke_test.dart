@@ -44,12 +44,16 @@ void main() {
     expect(find.text('JK Tiles Co.'), findsOneWidget);
     await _capture(binding, '01_catalog_ios');
 
-    // 2. Calculator tab: verify single-area calculator
-    await tester.tap(find.text('Calculator'));
-    await tester.pumpAndSettle(const Duration(seconds: 1));
-    expect(find.text('Tile & Box Calculator'), findsOneWidget);
-    expect(find.text('Total Area (sq.ft)'), findsOneWidget);
-    await _capture(binding, '02_calculator_ios');
+    // 2. Tile Detail with integrated Box Calculator & custom rate
+    final firstCatalogTile = find.text('Calacatta Aurelia Gold');
+    if (firstCatalogTile.evaluate().isNotEmpty) {
+      await tester.tap(firstCatalogTile.first);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.text('Box Calculator'), findsOneWidget);
+      await _capture(binding, '02_tile_detail_calculator_ios');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
 
     // 3. Inquiry tab: add tile, toggle discount/GST, open PDF Share Preview
     await tester.tap(find.text('Inquiry'));

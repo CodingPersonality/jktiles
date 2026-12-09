@@ -272,11 +272,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                         radius: 26,
                         backgroundColor: colorScheme.primary,
                         foregroundColor: colorScheme.onPrimary,
-                        child: Icon(
-                          user.isDealer
-                              ? Icons.business_center_rounded
-                              : Icons.badge_rounded,
-                        ),
+                        child: const Icon(Icons.badge_rounded),
                       ),
                       const SizedBox(width: AppConstants.gutterLg),
                       Expanded(
@@ -307,9 +303,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     children: [
                       TerraStatusPill(
                         label: user.role.label,
-                        tone: user.isDealer
-                            ? TerraPillTone.tertiary
-                            : TerraPillTone.neutral,
+                        tone: TerraPillTone.neutral,
                         icon: Icons.verified_user_outlined,
                       ),
                       if (user.isAdmin)
@@ -331,35 +325,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   ),
                   const SizedBox(height: AppConstants.gutterLg),
                   Text(
-                    user.isDealer
-                        ? 'Company team / trade pricing is active across the Catalog, Calculator, and Inquiry screens.'
-                        : 'Showroom MRP pricing and live Salesmen Ledger access are active.',
+                    'Custom quote pricing and live Salesmen Ledger access are active.',
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: AppConstants.gutterLg),
                   Row(
                     children: [
-                      if (!firebaseConnected) ...[
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              ref
-                                  .read(authControllerProvider.notifier)
-                                  .enterPreviewRole(
-                                    user.isDealer
-                                        ? UserRole.customer
-                                        : UserRole.dealer,
-                                  );
-                            },
-                            child: Text(
-                              user.isDealer
-                                  ? 'Switch to Customer'
-                                  : 'Switch to Dealer',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppConstants.gutterSm),
-                      ] else ...[
+                      if (firebaseConnected) ...[
                         Expanded(
                           child: OutlinedButton.icon(
                             onPressed: _isSubmitting
@@ -434,26 +406,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     const SizedBox(height: AppConstants.gutterMd),
                     const Divider(),
                     const SizedBox(height: AppConstants.gutterMd),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => ref
-                                .read(authControllerProvider.notifier)
-                                .enterPreviewRole(UserRole.salesman),
-                            child: const Text('Salesman Preview'),
-                          ),
-                        ),
-                        const SizedBox(width: AppConstants.gutterSm),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => ref
-                                .read(authControllerProvider.notifier)
-                                .enterPreviewRole(UserRole.dealer),
-                            child: const Text('Dealer Preview'),
-                          ),
-                        ),
-                      ],
+                    OutlinedButton(
+                      onPressed: () => ref
+                          .read(authControllerProvider.notifier)
+                          .enterPreviewRole(UserRole.salesman),
+                      child: const Text('Salesman Preview'),
                     ),
                   ],
                 ],

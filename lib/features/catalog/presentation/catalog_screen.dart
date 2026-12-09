@@ -39,7 +39,6 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final user = ref.watch(authControllerProvider);
-    final isDealer = user?.isDealer ?? false;
     final filter = ref.watch(catalogFilterProvider);
     final tilesAsync = ref.watch(filteredTilesProvider);
     final sizes = ref.watch(availableTileSizesProvider);
@@ -208,7 +207,6 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                                             child: start + col < tiles.length
                                                 ? _TileProductCard(
                                                     tile: tiles[start + col],
-                                                    isDealer: isDealer,
                                                   )
                                                 : const SizedBox.shrink(),
                                           ),
@@ -321,17 +319,14 @@ class _FilterStrip extends ConsumerWidget {
 class _TileProductCard extends ConsumerWidget {
   const _TileProductCard({
     required this.tile,
-    required this.isDealer,
   });
 
   final TileProduct tile;
-  final bool isDealer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final activePrice = tile.priceForRole(isDealer: isDealer);
     final isFavorite = ref.watch(favoritesProvider).contains(tile.id);
 
     return TerraCard(
@@ -390,39 +385,23 @@ class _TileProductCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.gutterMd),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppConstants.gutterSm,
-            runSpacing: AppConstants.gutterXs,
-            children: [
-              Text.rich(
+          Text.rich(
+            TextSpan(
+              children: [
                 TextSpan(
-                  children: [
-                    TextSpan(
-                      text: TerraFormat.inr(activePrice),
-                      style: TerraTypography.tabular(
-                        theme.textTheme.headlineMedium?.copyWith(
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    TextSpan(
-                      text: ' /sq.ft',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              if (isDealer)
-                Text(
-                  'MRP ${TerraFormat.inr(tile.customerPricePerSqFt)}',
+                  text: TerraFormat.inr(tile.ratePerSqFt),
                   style: TerraTypography.tabular(
-                    theme.textTheme.bodySmall?.copyWith(
-                      decoration: TextDecoration.lineThrough,
+                    theme.textTheme.headlineMedium?.copyWith(
+                      color: colorScheme.primary,
                     ),
                   ),
                 ),
-            ],
+                TextSpan(
+                  text: ' /sq.ft',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
         ],
       ),

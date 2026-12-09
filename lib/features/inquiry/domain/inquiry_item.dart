@@ -3,29 +3,36 @@ import 'package:flutter/foundation.dart';
 import '../../auth/domain/app_user.dart';
 import '../../catalog/domain/tile_product.dart';
 
-/// A single tile SKU and box quantity inside the user's quote/order inquiry.
+/// A single tile SKU, box quantity, and customizable rate inside a quote.
 @immutable
 class InquiryItem {
   const InquiryItem({
     required this.tile,
     required this.boxes,
+    this.customRatePerSqFt,
   });
 
   final TileProduct tile;
   final int boxes;
+  final double? customRatePerSqFt;
+
+  double get effectiveRatePerSqFt => customRatePerSqFt ?? tile.ratePerSqFt;
 
   double get totalSqFt => boxes * tile.coverageSqFtPerBox;
 
-  double estimatedCost({required bool isDealer}) =>
-      totalSqFt * tile.priceForRole(isDealer: isDealer);
+  double get estimatedCost => totalSqFt * effectiveRatePerSqFt;
 
-  InquiryItem copyWith({int? boxes}) => InquiryItem(
-        tile: tile,
-        boxes: boxes ?? this.boxes,
-      );
+  InquiryItem copyWith({
+    int? boxes,
+    double? customRatePerSqFt,
+  }) => InquiryItem(
+    tile: tile,
+    boxes: boxes ?? this.boxes,
+    customRatePerSqFt: customRatePerSqFt ?? this.customRatePerSqFt,
+  );
 }
 
-/// Submitted customer or dealer inquiry record.
+/// Submitted team quote / inquiry record.
 @immutable
 class InquirySubmission {
   const InquirySubmission({

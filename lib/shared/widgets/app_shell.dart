@@ -62,11 +62,6 @@ class AppShell extends ConsumerWidget {
                     selectedIcon: Icon(Icons.grid_view_rounded),
                     label: Text('Catalog'),
                   ),
-                  const NavigationRailDestination(
-                    icon: Icon(Icons.calculate_outlined),
-                    selectedIcon: Icon(Icons.calculate_rounded),
-                    label: Text('Calculator'),
-                  ),
                   NavigationRailDestination(
                     icon: inquiryIcon,
                     selectedIcon: selectedInquiryIcon,
@@ -108,11 +103,6 @@ class AppShell extends ConsumerWidget {
               icon: Icon(Icons.grid_view_outlined),
               selectedIcon: Icon(Icons.grid_view_rounded),
               label: 'Catalog',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.calculate_outlined),
-              selectedIcon: Icon(Icons.calculate_rounded),
-              label: 'Calculator',
             ),
             NavigationDestination(
               icon: inquiryIcon,

@@ -8,7 +8,6 @@ import '../features/auth/presentation/admin_team_screen.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/auth/presentation/reset_password_screen.dart';
 import '../features/auth/presentation/team_login_screen.dart';
-import '../features/calculator/presentation/calculator_screen.dart';
 import '../features/catalog/domain/tile_product.dart';
 import '../features/catalog/presentation/admin_catalog_screen.dart';
 import '../features/catalog/presentation/admin_tile_form_screen.dart';
@@ -150,15 +149,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppConstants.catalogRoute,
                 name: 'catalog',
                 builder: (context, state) => const CatalogScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppConstants.calculatorRoute,
-                name: 'calculator',
-                builder: (context, state) => const CalculatorScreen(),
               ),
             ],
           ),

@@ -16,7 +16,6 @@ import 'package:jktiles/features/auth/domain/app_user.dart';
 import 'package:jktiles/routes/app_router.dart';
 import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
-import 'package:jktiles/features/calculator/presentation/calculator_providers.dart';
 import 'package:jktiles/features/catalog/data/tile_catalog_repository.dart';
 import 'package:jktiles/features/catalog/domain/tile_product.dart';
 import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
@@ -132,26 +131,28 @@ void main() {
     expect(favOnly.map((t) => t.id), ['jk-001', 'jk-003']);
   });
 
-  test('QuoteFormatter generates text summary and valid CSV output', () {
+  test('QuoteFormatter generates text summary and valid CSV output with custom rate', () {
     final tile = LocalSeedTileCatalogRepository.seedTiles.first;
-    final items = [InquiryItem(tile: tile, boxes: 4)];
+    final items = [InquiryItem(tile: tile, boxes: 4, customRatePerSqFt: 110)];
 
     final text = QuoteFormatter.formatTextSummary(
       items: items,
-      isDealer: true,
-      total: 4 * tile.coverageSqFtPerBox * tile.dealerPricePerSqFt,
+      total: 4 * tile.coverageSqFtPerBox * 110,
       contactName: 'Apex Studio',
     );
-    expect(text, contains('JK Tiles Co. Quote Summary (Dealer)'));
+    expect(text, contains('JK Tiles Co. Quote Summary'));
+    expect(text, isNot(contains('(Dealer)')));
     expect(text, contains(tile.sku));
+    expect(text, contains('110.00/sq.ft'));
     expect(text, contains('4 boxes'));
 
-    final csv = QuoteFormatter.formatCsv(items: items, isDealer: false);
+    final csv = QuoteFormatter.formatCsv(items: items);
     expect(csv, contains('SKU,Tile Name,Size,Finish,Boxes'));
     expect(csv, contains(tile.sku));
+    expect(csv, contains('110.00'));
   });
 
-  testWidgets('Catalog shows clean minimal cards and moves actions/details to Tile Detail', (
+  testWidgets('Catalog shows clean minimal cards and integrates Calculator in Tile Detail', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -161,10 +162,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Minimal Catalog card: no Calculate, + Inquire, Compare, or badges on images/cards
+    // Minimal Catalog card: no Calculate, + Inquire, Compare, MRP, or badges on cards
     expect(find.byTooltip('Compare tile'), findsNothing);
     expect(find.text('Calculate'), findsNothing);
     expect(find.text('+ Inquire'), findsNothing);
+    expect(find.text('Customer MRP'), findsNothing);
+    expect(find.text('Dealer Rates'), findsNothing);
+    expect(find.text('Calculator'), findsNothing);
     // Only the top "In Stock" FilterChip exists; zero stock badges on cards/images
     expect(find.text('In Stock'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
@@ -181,42 +185,12 @@ void main() {
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
     expect(find.text('Nero Marquina Royale'), findsNothing);
 
-    // Tapping card opens Tile Detail with stock status, Calculate Boxes & Add to Inquiry
+    // Tapping card opens Tile Detail with stock status, integrated Box Calculator & Add to Inquiry
     await tester.tap(find.text('Calacatta Aurelia Gold'));
     await tester.pumpAndSettle();
     expect(find.text('In Stock'), findsOneWidget);
-    expect(find.text('Calculate Boxes'), findsOneWidget);
-    expect(find.text('Add to Inquiry'), findsOneWidget);
-  });
-
-  testWidgets('Calculator Total Area updates box count live with single area input', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: JKtilesApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Calculator'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Multi-Room'), findsNothing);
-    expect(find.text('Add Room'), findsNothing);
-    expect(find.text('Pick Tile'), findsNothing);
-    expect(find.text('Cutting & Breakage Wastage: 10%'), findsNothing);
-    expect(find.text('L × W'), findsNothing);
-    expect(find.text('m / sq.m'), findsNothing);
-
-    // Update Total Area (120 -> 320)
-    final areaField = find.widgetWithText(TextField, '120');
-    await tester.enterText(areaField, '320');
-    await tester.pumpAndSettle();
-
-    // 320 / 15.5 sq.ft/box => ceil(20.645) = 21 boxes
-    expect(find.text('21'), findsOneWidget);
-    expect(find.text('320.00 sq.ft'), findsOneWidget);
+    expect(find.text('Box Calculator'), findsOneWidget);
+    expect(find.text('Share Sample Quotation'), findsOneWidget);
   });
 
   testWidgets('Admin Catalog Editor blocks non-admin and adds tile for admin', (
@@ -239,7 +213,7 @@ void main() {
     // Grant preview admin role
     container
         .read(authControllerProvider.notifier)
-        .enterPreviewRole(UserRole.dealer, isAdmin: true);
+        .enterPreviewRole(UserRole.team, isAdmin: true);
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Admin Catalog Editor'), findsOneWidget);
@@ -303,7 +277,7 @@ void main() {
     expect(dark.extension<TerraSemanticColors>(), isNotNull);
   });
 
-  testWidgets('390px mobile-first viewport renders Catalog, Detail, Calculator, and Account without overflow', (
+  testWidgets('390px mobile-first viewport renders Catalog, Detail Calculator, Inquiry, and Account without overflow', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -322,43 +296,31 @@ void main() {
 
     await tester.tap(find.text('Calacatta Aurelia Gold'));
     await tester.pumpAndSettle();
-    expect(find.text('Calculate Boxes'), findsOneWidget);
-
-    final calcBtn = find.text('Calculate Boxes');
-    await tester.ensureVisible(calcBtn);
-    await tester.tap(calcBtn);
-    await tester.pumpAndSettle();
+    expect(find.text('Box Calculator'), findsOneWidget);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
-    expect(find.text('Total Area'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(find.text('Dark Atelier Appearance'), findsOneWidget);
   });
 
-  test('CalculatorController updates single sq.ft area and boxes accurately', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-
-    final notifier = container.read(calculatorControllerProvider.notifier);
-    final initial = container.read(calculatorControllerProvider);
-    expect(initial.areaSqFt, 120.0);
-
-    notifier.setDirectArea(200);
-    expect(container.read(calculatorControllerProvider).areaSqFt, 200.0);
-
-    // 200 sq.ft / 15.5 = ceil(12.903) = 13 boxes -> 201.5 sq.ft supplied
-    final result = container.read(calculatorResultProvider);
+  test('TileCalculatorService.calculateForTile applies custom rate override accurately', () {
+    final tile = LocalSeedTileCatalogRepository.seedTiles.first; // 15.5 sq.ft/box
+    final result = TileCalculatorService.calculateForTile(
+      areaSqFt: 200,
+      tile: tile,
+      customRatePerSqFt: 100,
+    );
+    // 200 / 15.5 = ceil(12.903) = 13 boxes -> 201.5 sq.ft supplied @ ₹100 = ₹20,150
     expect(result.boxesNeeded, 13);
     expect(result.actualCoveredSqFt, closeTo(201.5, 0.01));
-
-    final companions = container.read(companionMaterialsProvider);
-    expect(companions.adhesiveBags, 5);
-    expect(companions.groutKg, 4);
-    expect(companions.spacerPacks, 3);
+    expect(result.estimatedPrice, closeTo(20150.0, 0.01));
   });
 
-  testWidgets('Calculator single-area selection, Add to Quote, and Share Sample Quotation at 390px', (
+  testWidgets('Tile Detail integrates Box Calculator, custom rate, Add to Inquiry, and Sample Quotation at 390px', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -372,33 +334,46 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Calculator'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Selected Material'), findsOneWidget);
-    expect(find.text('No tile selected'), findsOneWidget);
-    expect(find.text('Add to Quote'), findsNothing);
-    expect(find.text('Pick Tile'), findsNothing);
-    expect(find.text('Add Room'), findsNothing);
-    expect(find.byType(Slider), findsNothing);
-    expect(find.text('Share Spec'), findsNothing);
-
-    // User picks a tile using the single Select Tile button
-    await tester.tap(find.widgetWithText(FilledButton, 'Select Tile'));
-    await tester.pumpAndSettle();
+    // Tap product card directly from Catalog
     await tester.tap(find.text('Calacatta Aurelia Gold'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No tile selected'), findsNothing);
-    expect(find.text('JK-CAL-1200'), findsOneWidget);
-    expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
-    expect(find.text('Add to Quote'), findsOneWidget);
-    expect(find.text('TOTAL BOXES'), findsOneWidget);
+    expect(find.text('Box Calculator'), findsOneWidget);
+    expect(find.text('Customer MRP'), findsNothing);
+    expect(find.text('Dealer Rate'), findsNothing);
 
-    final shareSampleBtn = find.text('Share Sample Quotation');
-    expect(shareSampleBtn, findsOneWidget);
+    // Enter custom area (200 sq.ft) and custom rate (100 ₹/sq.ft) directly on Tile Detail
+    final areaField = find.widgetWithText(TextField, '120');
+    await tester.ensureVisible(areaField);
+    await tester.enterText(areaField, '200');
+    await tester.pumpAndSettle();
+
+    final rateField = find.widgetWithText(TextField, '145');
+    await tester.ensureVisible(rateField);
+    await tester.enterText(rateField, '100');
+    await tester.pumpAndSettle();
+
+    // 200 / 15.5 = 13 boxes -> 201.5 * 100 = ₹20,150
+    expect(find.text('13'), findsOneWidget);
+    expect(find.text('₹20,150'), findsOneWidget);
+    expect(find.text('Add 13 Boxes to Inquiry'), findsOneWidget);
+
+    // Add directly from Tile Detail to Inquiry
+    final addInqBtn = find.text('Add 13 Boxes to Inquiry');
+    await tester.ensureVisible(addInqBtn);
+    await tester.tap(addInqBtn);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Added 13 boxes of Calacatta Aurelia Gold to Inquiry'),
+      findsOneWidget,
+    );
+
+    // Dismiss active SnackBar banner so the button underneath is unobstructed
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     // Open Share Sample Quotation sheet -> verify disclaimer + Share as PDF, Preview, CSV options
+    final shareSampleBtn = find.text('Share Sample Quotation');
     await tester.ensureVisible(shareSampleBtn);
     await tester.tap(shareSampleBtn);
     await tester.pumpAndSettle();
@@ -422,7 +397,7 @@ void main() {
     expect(find.text('Sample quotation CSV copied for Excel/Sheets'), findsOneWidget);
   });
 
-  testWidgets('Inquiry Quote supports inline Customer Details, Add Tile, Discount & GST, and Save Quote on 390px mobile', (
+  testWidgets('Inquiry Quote supports inline Customer Details, custom rate editing, Discount & GST, and Save Quote on 390px mobile', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -474,15 +449,24 @@ void main() {
     expect(find.text('Line Items (1)'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsNothing);
     expect(find.text('Remove'), findsOneWidget);
+    expect(find.text('Custom Rate (₹/sq.ft)'), findsOneWidget);
     expect(find.text('Discount & Tax'), findsOneWidget);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
     expect(find.text('GRAND TOTAL'), findsOneWidget);
+
+    // Customize rate right on the quote line item (145 -> 100)
+    final customRateField = find.widgetWithText(TextField, '145');
+    await tester.ensureVisible(customRateField);
+    await tester.enterText(customRateField, '100');
+    await tester.pumpAndSettle();
+    expect(find.text('₹1,550.00'), findsAtLeastNWidgets(1));
 
     // Increment box quantity with circular stepper
     await tester.tap(find.byTooltip('Increase boxes'));
     await tester.pumpAndSettle();
     expect(find.text('2 boxes'), findsOneWidget);
     expect(find.text('2 Boxes'), findsOneWidget);
+    expect(find.text('₹3,100.00'), findsAtLeastNWidgets(1));
 
     // Select 5% Trade Discount and 18% GST Slab
     final discountChip = find.text('5%').first;
@@ -519,10 +503,10 @@ void main() {
     expect(find.text('Approved'), findsOneWidget);
   });
 
-  test('QuotePdfGenerator builds valid PDF document with discount and GST breakdown', () async {
+  test('QuotePdfGenerator builds valid PDF document with custom rate, discount, and GST', () async {
     final tiles = LocalSeedTileCatalogRepository.seedTiles;
     final items = [
-      InquiryItem(tile: tiles[0], boxes: 4),
+      InquiryItem(tile: tiles[0], boxes: 4, customRatePerSqFt: 125),
       InquiryItem(tile: tiles[1], boxes: 2),
     ];
 
@@ -534,7 +518,6 @@ void main() {
     final bytes = await QuotePdfGenerator.generate(
       quoteCode: 'QT-2026-041',
       items: items,
-      isDealer: true,
       contactName: 'Aarav Mehta',
       phone: '9876543210',
       site: 'Mercury Residency',
@@ -551,10 +534,9 @@ void main() {
     final sampleBytes = await QuotePdfGenerator.generate(
       quoteCode: 'SMP-2026-001',
       items: items,
-      isDealer: false,
       contactName: 'Walk-in Client',
       phone: '',
-      site: 'Kitchen (120.00 sq.ft)',
+      site: '120.00 sq.ft',
       loadBundledAssets: false,
       isSampleQuotation: true,
     );

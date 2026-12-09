@@ -118,13 +118,14 @@ class TileCalculatorService {
   static TileCalculationResult calculateForTile({
     required double areaSqFt,
     required TileProduct tile,
-    required bool isDealer,
+    double? customRatePerSqFt,
   }) {
+    final effectiveRate = customRatePerSqFt ?? tile.ratePerSqFt;
     return calculateForSqFtArea(
       netAreaSqFt: areaSqFt,
       coverageSqFtPerBox: tile.coverageSqFtPerBox,
       tilesPerBox: tile.tilesPerBox,
-      pricePerSqFt: tile.priceForRole(isDealer: isDealer),
+      pricePerSqFt: effectiveRate,
     );
   }
 
