@@ -44,29 +44,17 @@ void main() {
     expect(find.text('JK Tiles Co.'), findsOneWidget);
     await _capture(binding, '01_catalog_ios');
 
-    // 2. Calculator tab: verify initial state + Add Room flow
+    // 2. Calculator tab: verify single-area calculator
     await tester.tap(find.text('Calculator'));
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.text('Tile & Box Calculator'), findsOneWidget);
-    expect(find.text('Random Room'), findsOneWidget);
-
-    final addRoomBtn = find.text('Add Room');
-    await tester.ensureVisible(addRoomBtn);
-    await tester.tap(addRoomBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Room Type'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kitchen Tiles'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add Room').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Kitchen'), findsOneWidget);
+    expect(find.text('Total Area (sq.ft)'), findsOneWidget);
     await _capture(binding, '02_calculator_ios');
 
     // 3. Inquiry tab: add tile, toggle discount/GST, open PDF Share Preview
     await tester.tap(find.text('Inquiry'));
     await tester.pumpAndSettle(const Duration(seconds: 1));
-    expect(find.text('JK Tiles Co.'), findsOneWidget);
+    expect(find.text('Quote & Inquiry'), findsOneWidget);
     expect(find.text('Customer Details'), findsOneWidget);
 
     await tester.tap(find.text('Add Tile').first);
@@ -111,7 +99,7 @@ void main() {
     await tester.tap(find.text('Salesmen'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
     expect(find.text('Salesmen'), findsAtLeastNWidgets(1));
-    expect(find.text('LIVE TEAM OVERVIEW'), findsOneWidget);
+    expect(find.text('Team Summary'), findsOneWidget);
     await _capture(binding, '04b_salesmen_ios');
     final arjunCard = find.text('Arjun Rao');
     if (arjunCard.evaluate().isNotEmpty) {

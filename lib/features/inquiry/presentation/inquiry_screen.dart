@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
@@ -21,9 +20,7 @@ import '../domain/quote_formatter.dart';
 import '../domain/quote_pdf_generator.dart';
 import 'inquiry_providers.dart';
 
-enum _SavedQuoteFilter { all, draft }
-
-/// Unified record combining local drafts and submitted cloud/preview inquiries.
+/// Unified record for saved submitted/preview inquiries.
 class _SavedQuoteEntry {
   const _SavedQuoteEntry({
     required this.id,
@@ -38,7 +35,6 @@ class _SavedQuoteEntry {
     required this.gstPercent,
     required this.createdAt,
     required this.statusLabel,
-    required this.isDraft,
   });
 
   final String id;
@@ -53,7 +49,6 @@ class _SavedQuoteEntry {
   final int gstPercent;
   final DateTime createdAt;
   final String statusLabel;
-  final bool isDraft;
 
   int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
 
@@ -83,10 +78,8 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
   final _siteController = TextEditingController();
   final _notesController = TextEditingController();
 
-  bool _isEditingClient = true;
   bool _isSubmitting = false;
   bool _didPrefillUser = false;
-  _SavedQuoteFilter _savedFilter = _SavedQuoteFilter.all;
 
   static const _months = [
     'Jan',
@@ -199,35 +192,16 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     }
   }
 
-  void _handleSaveDraft(BuildContext context) {
-    final items = ref.read(inquiryItemsProvider);
-    if (items.isEmpty) return;
-
-    final draft = ref.read(inquiryDraftsProvider.notifier).saveDraft(
-          contactName: _nameController.text,
-          phone: _phoneController.text,
-          site: _siteController.text,
-          notes: _notesController.text,
-        );
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('Saved draft ${draft.quoteNumber}')),
-      );
-  }
-
   Future<void> _handleSaveQuote(BuildContext context) async {
     if (_isSubmitting) return;
 
     if (_nameController.text.trim().isEmpty ||
         _phoneController.text.trim().isEmpty) {
-      setState(() => _isEditingClient = true);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('Please enter your name and phone number.'),
+            content: Text('Please enter customer name and phone number.'),
           ),
         );
       return;
@@ -340,14 +314,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
   }
 
   void _deleteSavedEntry(BuildContext context, _SavedQuoteEntry entry) {
-    if (entry.isDraft) {
-      ref.read(inquiryDraftsProvider.notifier).deleteDraft(entry.id);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Deleted ${entry.code}')));
-      return;
-    }
-
     if (!isFirebaseAvailable) {
       ref.read(inquiryHistoryProvider.notifier).removePreviewEntry(entry.id);
       ScaffoldMessenger.of(context)
@@ -361,7 +327,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
       ..showSnackBar(
         const SnackBar(
           content: Text(
-            'Submitted cloud quotes are archived permanently; only local drafts can be deleted.',
+            'Submitted cloud quotes are archived permanently.',
           ),
         ),
       );
@@ -600,26 +566,9 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
   }
 
   List<_SavedQuoteEntry> _buildSavedEntries(
-    List<InquiryDraft> drafts,
     List<InquirySubmission> history,
   ) {
     final entries = <_SavedQuoteEntry>[
-      for (final d in drafts)
-        _SavedQuoteEntry(
-          id: d.id,
-          code: d.quoteNumber,
-          contactName: d.contactName,
-          phone: d.phone,
-          site: d.site,
-          notes: d.notes,
-          role: d.role,
-          items: d.items,
-          discountPercent: d.discountPercent,
-          gstPercent: d.gstPercent,
-          createdAt: d.createdAt,
-          statusLabel: 'Draft',
-          isDraft: true,
-        ),
       for (final s in history)
         _SavedQuoteEntry(
           id: s.id,
@@ -634,7 +583,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
           gstPercent: 0,
           createdAt: s.createdAt,
           statusLabel: s.status == 'Submitted' ? 'Approved' : s.status,
-          isDraft: false,
         ),
     ];
 
@@ -644,15 +592,13 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
     final items = ref.watch(inquiryItemsProvider);
     final totalBoxes = ref.watch(inquiryTotalBoxesProvider);
     final subtotal = ref.watch(inquiryEstimatedTotalProvider);
     final taxState = ref.watch(inquiryTaxDiscountProvider);
     final user = ref.watch(authControllerProvider);
     final isDealer = user?.isDealer ?? false;
-    final drafts = ref.watch(inquiryDraftsProvider);
     final history = ref.watch(inquiryHistoryProvider);
 
     if (!_didPrefillUser &&
@@ -669,101 +615,18 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     }
 
     final totalSqFt = items.fold<double>(0.0, (s, item) => s + item.totalSqFt);
-    final totalSqM = totalSqFt / AppConstants.sqMetersToSqFeet;
     final discountAmt = taxState.discountAmount(subtotal);
     final gstAmt = taxState.gstAmount(subtotal);
     final grandTotal = taxState.grandTotal(subtotal);
 
-    final skuLabel = items.length == 1 ? '1 SKU' : '${items.length} SKUs';
-    final savedEntries = _buildSavedEntries(drafts, history);
-    final visibleSaved = _savedFilter == _SavedQuoteFilter.draft
-        ? savedEntries.where((e) => e.isDraft).toList()
-        : savedEntries;
+    final savedEntries = _buildSavedEntries(history);
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(68),
-        child: Container(
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            border: Border(
-              bottom: BorderSide(color: colorScheme.outlineVariant),
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppConstants.pageMargin,
-                vertical: AppConstants.gutterSm,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'JK Tiles Co.',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontFamily: TerraTypography.displayFont,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          'Quote Pro · v0.2.0',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppConstants.gutterSm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppConstants.gutterMd,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusFull,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.receipt_long_outlined,
-                          size: 14,
-                          color: colorScheme.onSecondaryContainer,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          skuLabel,
-                          style: TerraTypography.tabular(
-                            theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSecondaryContainer,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      appBar: AppBar(
+        title: const Text('Quote & Inquiry'),
       ),
       body: SafeArea(
-        top: false,
         child: SingleChildScrollView(
           child: ResponsiveContainer(
             child: Padding(
@@ -776,10 +639,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                     phoneController: _phoneController,
                     siteController: _siteController,
                     notesController: _notesController,
-                    isEditing: _isEditingClient,
-                    onToggleEdit: () {
-                      setState(() => _isEditingClient = !_isEditingClient);
-                    },
                   ),
                   const SizedBox(height: AppConstants.gutterLg),
                   _LineItemsHeader(
@@ -788,11 +647,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                   ),
                   const SizedBox(height: AppConstants.gutterMd),
                   if (items.isEmpty)
-                    _EmptyInquiryCard(
-                      onAddTile: () => _openCatalogPicker(context),
-                      onBrowseCatalog: () =>
-                          context.go(AppConstants.catalogRoute),
-                    )
+                    const _EmptyInquiryCard()
                   else ...[
                     for (var i = 0; i < items.length; i++) ...[
                       if (i > 0) const SizedBox(height: AppConstants.gutterMd),
@@ -815,7 +670,6 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                     _GrandTotalSummaryCard(
                       totalBoxes: totalBoxes,
                       totalSqFt: totalSqFt,
-                      totalSqM: totalSqM,
                       subtotal: subtotal,
                       discountPercent: taxState.discountPercent,
                       discountAmount: discountAmt,
@@ -856,46 +710,31 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                           csvText: csv,
                         );
                       },
-                      onSaveDraft: () => _handleSaveDraft(context),
                       onSaveQuote: () => _handleSaveQuote(context),
                     ),
                   ],
                   if (savedEntries.isNotEmpty) ...[
                     const SizedBox(height: AppConstants.sectionGap),
-                    _SavedQuotesHeader(
-                      count: visibleSaved.length,
-                      filter: _savedFilter,
-                      onFilterChanged: (next) {
-                        setState(() => _savedFilter = next);
-                      },
+                    Text(
+                      'Saved Quotes (${savedEntries.length})',
+                      style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: AppConstants.gutterMd),
-                    if (visibleSaved.isEmpty)
-                      TerraCard(
-                        tone: TerraCardTone.lowest,
-                        child: Text(
-                          'No draft quotes saved yet. Tap Save as Draft above to store a working copy.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      )
-                    else
-                      for (var i = 0; i < visibleSaved.length; i++) ...[
-                        if (i > 0)
-                          const SizedBox(height: AppConstants.gutterMd),
-                        _SavedQuoteCard(
-                          entry: visibleSaved[i],
-                          isDealer: isDealer,
-                          formattedDate:
-                              _formatShortDate(visibleSaved[i].createdAt),
-                          onLoad: () => _loadSavedEntry(visibleSaved[i]),
-                          onShare: () =>
-                              _shareSavedEntry(context, visibleSaved[i]),
-                          onDelete: () =>
-                              _deleteSavedEntry(context, visibleSaved[i]),
-                        ),
-                      ],
+                    for (var i = 0; i < savedEntries.length; i++) ...[
+                      if (i > 0)
+                        const SizedBox(height: AppConstants.gutterMd),
+                      _SavedQuoteCard(
+                        entry: savedEntries[i],
+                        isDealer: isDealer,
+                        formattedDate:
+                            _formatShortDate(savedEntries[i].createdAt),
+                        onLoad: () => _loadSavedEntry(savedEntries[i]),
+                        onShare: () =>
+                            _shareSavedEntry(context, savedEntries[i]),
+                        onDelete: () =>
+                            _deleteSavedEntry(context, savedEntries[i]),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -913,24 +752,16 @@ class _CustomerDetailsCard extends StatelessWidget {
     required this.phoneController,
     required this.siteController,
     required this.notesController,
-    required this.isEditing,
-    required this.onToggleEdit,
   });
 
   final TextEditingController nameController;
   final TextEditingController phoneController;
   final TextEditingController siteController;
   final TextEditingController notesController;
-  final bool isEditing;
-  final VoidCallback onToggleEdit;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final name = nameController.text.trim();
-    final phone = phoneController.text.trim();
-    final site = siteController.text.trim();
     final notes = notesController.text.trim();
 
     return TerraCard(
@@ -939,190 +770,61 @@ class _CustomerDetailsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'CLIENT',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.primary,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Customer Details',
-                      style: theme.textTheme.headlineMedium,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppConstants.gutterSm),
-              Material(
-                color: colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppConstants.radiusFull),
-                  onTap: onToggleEdit,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 40),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppConstants.gutterMd,
-                        vertical: AppConstants.gutterXs,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isEditing
-                                ? Icons.edit_outlined
-                                : Icons.check_rounded,
-                            size: 16,
-                            color: colorScheme.onSurface,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            isEditing ? 'Edit' : 'Done',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            'Customer Details',
+            style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: AppConstants.gutterMd),
-          AnimatedSize(
-            duration: AppMotion.surfaceEnterDuration,
-            curve: AppMotion.surfaceEnterCurve,
-            alignment: Alignment.topCenter,
-            child: !isEditing
-                ? Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(AppConstants.gutterMd),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(
-                        AppConstants.radiusDefault,
-                      ),
-                      border: Border.all(color: colorScheme.outlineVariant),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                name.isEmpty ? 'Customer not set' : name,
-                                style: theme.textTheme.titleMedium,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: AppConstants.gutterSm),
-                            Text(
-                              phone.isEmpty ? 'No phone' : phone,
-                              style: TerraTypography.tabular(
-                                theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: phone.isEmpty
-                                      ? colorScheme.onSurfaceVariant
-                                      : colorScheme.primary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          site.isEmpty
-                              ? 'Site: Tap Done to edit details'
-                              : 'Site: $site',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (notes.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'Notes: $notes',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ],
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _LabeledInputField(
-                        label: 'Customer / Dealer Name',
-                        controller: nameController,
-                        hintText: 'Your Name / Firm Name',
-                        textInputAction: TextInputAction.next,
-                      ),
-                      const SizedBox(height: AppConstants.gutterSm),
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final phoneField = _LabeledInputField(
-                            label: 'Phone / WhatsApp',
-                            controller: phoneController,
-                            keyboardType: TextInputType.phone,
-                            textInputAction: TextInputAction.next,
-                            isBoldNumeric: true,
-                          );
-                          final siteField = _LabeledInputField(
-                            label: 'Site / Project',
-                            controller: siteController,
-                            hintText: 'Project / Site',
-                            textInputAction: TextInputAction.next,
-                          );
-
-                          if (constraints.maxWidth < 290) {
-                            return Column(
-                              children: [
-                                phoneField,
-                                const SizedBox(height: AppConstants.gutterSm),
-                                siteField,
-                              ],
-                            );
-                          }
-                          return Row(
-                            children: [
-                              Expanded(child: phoneField),
-                              const SizedBox(width: AppConstants.gutterSm),
-                              Expanded(child: siteField),
-                            ],
-                          );
-                        },
-                      ),
-                      if (notes.isNotEmpty) ...[
-                        const SizedBox(height: AppConstants.gutterSm),
-                        _LabeledInputField(
-                          label: 'Delivery Notes (optional)',
-                          controller: notesController,
-                          hintText: 'Optional delivery notes',
-                          textInputAction: TextInputAction.done,
-                        ),
-                      ],
-                    ],
-                  ),
+          _LabeledInputField(
+            label: 'Customer / Dealer Name',
+            controller: nameController,
+            hintText: 'Your Name / Firm Name',
+            textInputAction: TextInputAction.next,
           ),
+          const SizedBox(height: AppConstants.gutterSm),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final phoneField = _LabeledInputField(
+                label: 'Phone / WhatsApp',
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                isBoldNumeric: true,
+              );
+              final siteField = _LabeledInputField(
+                label: 'Site / Project',
+                controller: siteController,
+                hintText: 'Project / Site',
+                textInputAction: TextInputAction.next,
+              );
+
+              if (constraints.maxWidth < 290) {
+                return Column(
+                  children: [
+                    phoneField,
+                    const SizedBox(height: AppConstants.gutterSm),
+                    siteField,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: phoneField),
+                  const SizedBox(width: AppConstants.gutterSm),
+                  Expanded(child: siteField),
+                ],
+              );
+            },
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: AppConstants.gutterSm),
+            _LabeledInputField(
+              label: 'Delivery Notes (optional)',
+              controller: notesController,
+              hintText: 'Optional delivery notes',
+              textInputAction: TextInputAction.done,
+            ),
+          ],
         ],
       ),
     );
@@ -1217,27 +919,13 @@ class _LineItemsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     return Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'MATERIAL',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colorScheme.primary,
-                  letterSpacing: 1.0,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Line Items ($itemCount)',
-                style: theme.textTheme.headlineMedium,
-              ),
-            ],
+          child: Text(
+            'Line Items ($itemCount)',
+            style: theme.textTheme.headlineMedium,
           ),
         ),
         const SizedBox(width: AppConstants.gutterSm),
@@ -1260,13 +948,7 @@ class _LineItemsHeader extends StatelessWidget {
 }
 
 class _EmptyInquiryCard extends StatelessWidget {
-  const _EmptyInquiryCard({
-    required this.onAddTile,
-    required this.onBrowseCatalog,
-  });
-
-  final VoidCallback onAddTile;
-  final VoidCallback onBrowseCatalog;
+  const _EmptyInquiryCard();
 
   @override
   Widget build(BuildContext context) {
@@ -1300,29 +982,11 @@ class _EmptyInquiryCard extends StatelessWidget {
           ),
           const SizedBox(height: AppConstants.gutterSm),
           Text(
-            'Tap Add Tile above or calculate boxes for a room to build a quote list.',
+            'Tap + Add Tile above to add tiles to your quote.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
-          ),
-          const SizedBox(height: AppConstants.gutterLg),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppConstants.gutterSm,
-            runSpacing: AppConstants.gutterSm,
-            children: [
-              FilledButton.icon(
-                onPressed: onAddTile,
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                label: const Text('Add Tile'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onBrowseCatalog,
-                icon: const Icon(Icons.grid_view_rounded, size: 18),
-                label: const Text('Browse Catalog'),
-              ),
-            ],
           ),
         ],
       ),
@@ -1699,7 +1363,6 @@ class _GrandTotalSummaryCard extends StatelessWidget {
   const _GrandTotalSummaryCard({
     required this.totalBoxes,
     required this.totalSqFt,
-    required this.totalSqM,
     required this.subtotal,
     required this.discountPercent,
     required this.discountAmount,
@@ -1708,13 +1371,11 @@ class _GrandTotalSummaryCard extends StatelessWidget {
     required this.grandTotal,
     required this.isSubmitting,
     required this.onShareQuote,
-    required this.onSaveDraft,
     required this.onSaveQuote,
   });
 
   final int totalBoxes;
   final double totalSqFt;
-  final double totalSqM;
   final double subtotal;
   final int discountPercent;
   final double discountAmount;
@@ -1723,7 +1384,6 @@ class _GrandTotalSummaryCard extends StatelessWidget {
   final double grandTotal;
   final bool isSubmitting;
   final VoidCallback onShareQuote;
-  final VoidCallback onSaveDraft;
   final VoidCallback onSaveQuote;
 
   @override
@@ -1803,8 +1463,7 @@ class _GrandTotalSummaryCard extends StatelessWidget {
           const SizedBox(height: AppConstants.gutterMd),
           _SummaryMetricRow(
             label: 'Total Coverage',
-            value:
-                '${TerraFormat.sqFt(totalSqFt)} · ${totalSqM.toStringAsFixed(2)} m²',
+            value: TerraFormat.sqFt(totalSqFt),
           ),
           const SizedBox(height: AppConstants.gutterXs),
           _SummaryMetricRow(
@@ -1834,23 +1493,28 @@ class _GrandTotalSummaryCard extends StatelessWidget {
                 icon: const Icon(Icons.share_outlined, size: 18),
                 label: const Text('Share Quote'),
               );
-              final draftBtn = OutlinedButton.icon(
-                onPressed: onSaveDraft,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: colorScheme.surfaceContainerLowest,
-                  side: BorderSide(color: colorScheme.outlineVariant),
-                ),
-                icon: const Icon(Icons.edit_note_rounded, size: 18),
-                label: const Text('Save as Draft'),
+              final saveBtn = FilledButton.icon(
+                onPressed: isSubmitting ? null : onSaveQuote,
+                icon: isSubmitting
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colorScheme.onPrimary,
+                        ),
+                      )
+                    : const Icon(Icons.bookmark_added_outlined, size: 18),
+                label: Text(isSubmitting ? 'Saving...' : 'Save Quote'),
               );
 
               if (constraints.maxWidth < 300) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    shareBtn,
+                    saveBtn,
                     const SizedBox(height: AppConstants.gutterSm),
-                    draftBtn,
+                    shareBtn,
                   ],
                 );
               }
@@ -1858,25 +1522,10 @@ class _GrandTotalSummaryCard extends StatelessWidget {
                 children: [
                   Expanded(child: shareBtn),
                   const SizedBox(width: AppConstants.gutterSm),
-                  Expanded(child: draftBtn),
+                  Expanded(child: saveBtn),
                 ],
               );
             },
-          ),
-          const SizedBox(height: AppConstants.gutterSm),
-          FilledButton.icon(
-            onPressed: isSubmitting ? null : onSaveQuote,
-            icon: isSubmitting
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colorScheme.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.bookmark_added_outlined, size: 18),
-            label: Text(isSubmitting ? 'Saving...' : 'Save Quote'),
           ),
         ],
       ),
@@ -1922,98 +1571,6 @@ class _SummaryMetricRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SavedQuotesHeader extends StatelessWidget {
-  const _SavedQuotesHeader({
-    required this.count,
-    required this.filter,
-    required this.onFilterChanged,
-  });
-
-  final int count;
-  final _SavedQuoteFilter filter;
-  final ValueChanged<_SavedQuoteFilter> onFilterChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            'Saved Quotes ($count)',
-            style: theme.textTheme.headlineMedium,
-          ),
-        ),
-        const SizedBox(width: AppConstants.gutterSm),
-        _SavedFilterPill(
-          label: 'All',
-          selected: filter == _SavedQuoteFilter.all,
-          onTap: () => onFilterChanged(_SavedQuoteFilter.all),
-        ),
-        const SizedBox(width: AppConstants.gutterXs),
-        _SavedFilterPill(
-          label: 'Draft',
-          selected: filter == _SavedQuoteFilter.draft,
-          onTap: () => onFilterChanged(_SavedQuoteFilter.draft),
-        ),
-      ],
-    );
-  }
-}
-
-class _SavedFilterPill extends StatelessWidget {
-  const _SavedFilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Material(
-      color: selected
-          ? colorScheme.secondaryContainer
-          : colorScheme.surfaceContainerLowest,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? colorScheme.secondaryContainer
-              : colorScheme.outlineVariant,
-        ),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 34),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.gutterMd,
-              vertical: 6,
-            ),
-            child: Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: selected
-                    ? colorScheme.onSecondaryContainer
-                    : colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -2064,9 +1621,7 @@ class _SavedQuoteCard extends StatelessWidget {
                     ),
                     TerraStatusPill(
                       label: entry.statusLabel,
-                      tone: entry.isDraft
-                          ? TerraPillTone.warning
-                          : TerraPillTone.success,
+                      tone: TerraPillTone.success,
                     ),
                   ],
                 ),

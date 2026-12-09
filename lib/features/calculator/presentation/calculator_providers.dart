@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,26 +12,12 @@ class CalculatorState {
   const CalculatorState({
     this.selectedTile,
     this.presetIndex = 0,
-    this.rooms = const [
-      CalculatorRoom(
-        id: 'room-1',
-        name: 'Random Room',
-        roomType: 'None',
-        spaceType: SpaceSurfaceType.floor,
-        areaSqFt: 120.0,
-        isDefault: true,
-      ),
-    ],
-    this.nextRoomSeq = 2,
+    this.areaSqFt = 120.0,
   });
 
   final TileProduct? selectedTile;
   final int presetIndex;
-  final List<CalculatorRoom> rooms;
-  final int nextRoomSeq;
-
-  double get totalNetAreaSqFt =>
-      rooms.fold<double>(0.0, (sum, room) => sum + room.netAreaSqFt);
+  final double areaSqFt;
 
   TilePresetSize get activePreset =>
       TilePresetSize.defaults[presetIndex.clamp(
@@ -41,15 +29,13 @@ class CalculatorState {
     TileProduct? selectedTile,
     bool clearSelectedTile = false,
     int? presetIndex,
-    List<CalculatorRoom>? rooms,
-    int? nextRoomSeq,
+    double? areaSqFt,
   }) {
     return CalculatorState(
       selectedTile:
           clearSelectedTile ? null : (selectedTile ?? this.selectedTile),
       presetIndex: presetIndex ?? this.presetIndex,
-      rooms: rooms ?? this.rooms,
-      nextRoomSeq: nextRoomSeq ?? this.nextRoomSeq,
+      areaSqFt: areaSqFt ?? this.areaSqFt,
     );
   }
 }
@@ -74,67 +60,8 @@ class CalculatorController extends Notifier<CalculatorState> {
   }
 
   void setDirectArea(double value) {
-    if (state.rooms.isEmpty) return;
-    updateRoomValues(state.rooms.first.id, areaSqFt: value);
-  }
-
-  void addRoom({
-    required String name,
-    required String roomType,
-    required SpaceSurfaceType spaceType,
-    required double areaSqFt,
-  }) {
-    final seq = state.nextRoomSeq;
-    final hasDefaultRoom = state.rooms.any((r) => r.isDefault);
-    final nextRoom = CalculatorRoom(
-      id: 'room-$seq',
-      name: name.trim().isEmpty ? 'Room $seq' : name.trim(),
-      roomType: roomType,
-      spaceType: spaceType,
-      areaSqFt: areaSqFt,
-      isDefault: false,
-    );
-
-    // Replace the default Random Room container once the user adds their first specific room;
-    // append subsequent added rooms normally for multi-room calculations.
-    final nextRooms = hasDefaultRoom
-        ? [
-            ...state.rooms.where((r) => !r.isDefault),
-            nextRoom,
-          ]
-        : [...state.rooms, nextRoom];
-
-    state = state.copyWith(
-      rooms: nextRooms,
-      nextRoomSeq: seq + 1,
-    );
-  }
-
-  void removeRoom(String roomId) {
-    if (state.rooms.length <= 1) return;
-    state = state.copyWith(
-      rooms: state.rooms.where((r) => r.id != roomId).toList(),
-    );
-  }
-
-  void updateRoomValues(
-    String roomId, {
-    String? name,
-    SpaceSurfaceType? spaceType,
-    double? areaSqFt,
-  }) {
-    final updatedRooms = [
-      for (final room in state.rooms)
-        if (room.id == roomId)
-          room.copyWith(
-            name: name,
-            spaceType: spaceType,
-            areaSqFt: areaSqFt,
-          )
-        else
-          room,
-    ];
-    state = state.copyWith(rooms: updatedRooms);
+    final normalized = (value.isNaN || value < 0) ? 0.0 : value;
+    state = state.copyWith(areaSqFt: math.max(0.0, normalized));
   }
 }
 
@@ -142,12 +69,12 @@ final calculatorResultProvider = Provider<TileCalculationResult>((ref) {
   final calc = ref.watch(calculatorControllerProvider);
   final user = ref.watch(authControllerProvider);
   final isDealer = user?.isDealer ?? false;
-  final netAreaSqFt = calc.totalNetAreaSqFt;
+  final area = calc.areaSqFt;
 
   final tile = calc.selectedTile;
   if (tile != null) {
     return TileCalculatorService.calculateForSqFtArea(
-      netAreaSqFt: netAreaSqFt,
+      netAreaSqFt: area,
       coverageSqFtPerBox: tile.coverageSqFtPerBox,
       tilesPerBox: tile.tilesPerBox,
       pricePerSqFt: tile.priceForRole(isDealer: isDealer),
@@ -156,7 +83,7 @@ final calculatorResultProvider = Provider<TileCalculationResult>((ref) {
 
   final preset = calc.activePreset;
   return TileCalculatorService.calculateForSqFtArea(
-    netAreaSqFt: netAreaSqFt,
+    netAreaSqFt: area,
     coverageSqFtPerBox: preset.coverageSqFtPerBox,
     tilesPerBox: preset.tilesPerBox,
   );

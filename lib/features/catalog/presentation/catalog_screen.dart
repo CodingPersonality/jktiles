@@ -11,12 +11,9 @@ import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/jktiles_logo.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
-import '../../calculator/presentation/calculator_providers.dart';
 import '../../favorites/presentation/favorites_providers.dart';
-import '../../inquiry/presentation/inquiry_providers.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
-import 'compare_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
 
 /// Main JK Tiles & Ceramics catalog screen with search, attribute filters,
@@ -70,37 +67,6 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               icon: const Icon(Icons.edit_note_rounded),
               onPressed: () => context.push(AppConstants.adminCatalogRoute),
             ),
-          if (ref.watch(compareTilesProvider).isNotEmpty)
-            IconButton(
-              tooltip: 'Compare selected tiles',
-              visualDensity: VisualDensity.compact,
-              icon: Badge.count(
-                count: ref.watch(compareTilesProvider).length,
-                backgroundColor: colorScheme.primary,
-                textColor: colorScheme.onPrimary,
-                child: const Icon(Icons.compare_arrows_rounded),
-              ),
-              onPressed: () => context.push(AppConstants.compareRoute),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: AppConstants.gutterSm),
-            child: ActionChip(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              backgroundColor: isDealer
-                  ? colorScheme.secondaryContainer
-                  : colorScheme.surfaceContainerLowest,
-              avatar: Icon(
-                isDealer
-                    ? Icons.storefront_rounded
-                    : Icons.person_outline_rounded,
-                size: 16,
-                color: colorScheme.primary,
-              ),
-              label: Text(isDealer ? 'Dealer Rates' : 'Customer MRP'),
-              onPressed: () => context.go(AppConstants.accountRoute),
-            ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -367,16 +333,17 @@ class _TileProductCard extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
     final activePrice = tile.priceForRole(isDealer: isDealer);
     final isFavorite = ref.watch(favoritesProvider).contains(tile.id);
-    final isCompared = ref
-        .watch(compareTilesProvider)
-        .any((item) => item.id == tile.id);
 
     return TerraCard(
       onTap: () => context.push('${AppConstants.tileDetailRoute}/${tile.id}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TileSwatchPreview(tile: tile, height: 132),
+          TileSwatchPreview(
+            tile: tile,
+            height: 140,
+            showBadges: false,
+          ),
           const SizedBox(height: AppConstants.gutterMd),
           Row(
             children: [
@@ -387,29 +354,6 @@ class _TileProductCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium,
                 ),
-              ),
-              IconButton(
-                tooltip: isCompared ? 'Remove from compare' : 'Compare tile',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  Icons.compare_arrows_rounded,
-                  size: 20,
-                  color: isCompared
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
-                ),
-                onPressed: () {
-                  final added =
-                      ref.read(compareTilesProvider.notifier).toggle(tile);
-                  if (!added) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('You can compare up to 3 tiles at a time.'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
               ),
               IconButton(
                 tooltip: isFavorite ? 'Remove favorite' : 'Save favorite',
@@ -429,16 +373,18 @@ class _TileProductCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: AppConstants.gutterXs),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppConstants.gutterSm,
+            runSpacing: AppConstants.gutterXs,
             children: [
               TerraMonoBadge(text: tile.sku),
-              const SizedBox(width: AppConstants.gutterSm),
-              Expanded(
-                child: Text(
-                  '${tile.colorName} • ${TerraFormat.sqFt(tile.coverageSqFtPerBox)}/box',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TerraTypography.tabular(theme.textTheme.bodySmall),
+              Text(
+                '${tile.finish.label} · ${TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm)}',
+                style: TerraTypography.tabular(
+                  theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -476,46 +422,6 @@ class _TileProductCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: AppConstants.gutterMd),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    ref
-                        .read(calculatorControllerProvider.notifier)
-                        .selectTile(tile);
-                    context.go(AppConstants.calculatorRoute);
-                  },
-                  child: const Text(
-                    'Calculate',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppConstants.gutterSm),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () {
-                    ref.read(inquiryItemsProvider.notifier).addTile(tile);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text('Added 1 box of ${tile.name} to Inquiry'),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    '+ Inquire',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
             ],
           ),
         ],

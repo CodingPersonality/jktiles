@@ -194,13 +194,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
 
     return AdaptiveScaffold(
       title: 'Account & Role',
-      actions: [
-        IconButton(
-          tooltip: 'Foundation Diagnostics',
-          icon: const Icon(Icons.info_outline_rounded),
-          onPressed: () => context.push(AppConstants.statusRoute),
-        ),
-      ],
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

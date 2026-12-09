@@ -77,12 +77,7 @@ class _SalesmenDirectoryScreenState
           ],
         ),
         actions: [
-          if (isAdmin) ...[
-            IconButton(
-              tooltip: 'Team & Salesman Logins',
-              onPressed: () => context.push(AppConstants.adminTeamRoute),
-              icon: const Icon(Icons.manage_accounts_outlined),
-            ),
+          if (isAdmin)
             Padding(
               padding: const EdgeInsets.only(right: AppConstants.gutterSm),
               child: FilledButton.tonalIcon(
@@ -99,11 +94,11 @@ class _SalesmenDirectoryScreenState
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
                 label: const Text('Add'),
               ),
-            ),
-          ] else
-            Padding(
-              padding: const EdgeInsets.only(right: AppConstants.pageMargin),
-              child: const TerraStatusPill(
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(right: AppConstants.pageMargin),
+              child: TerraStatusPill(
                 label: 'Live Team',
                 tone: TerraPillTone.success,
                 icon: Icons.sensors_rounded,
@@ -293,11 +288,8 @@ class _TeamLiveSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'LIVE TEAM OVERVIEW',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colorScheme.primary,
-                    letterSpacing: 0.9,
-                  ),
+                  'Team Summary',
+                  style: theme.textTheme.titleMedium,
                 ),
               ),
               TerraStatusPill(
@@ -335,36 +327,6 @@ class _TeamLiveSummaryCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: AppConstants.gutterSm),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppConstants.gutterSm,
-              vertical: AppConstants.gutterXs,
-            ),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-              border: Border.all(color: colorScheme.outlineVariant),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.visibility_outlined,
-                  size: 14,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: AppConstants.gutterXs),
-                Expanded(
-                  child: Text(
-                    'Shared team visibility — tap any salesman to inspect their live ledger.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -683,28 +645,15 @@ class _SalesmanDirectoryCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppConstants.gutterSm),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${summary.entryCount} entries · ${summary.totalBoxes} boxes · ${TerraFormat.sqFt(summary.totalSqFt)}',
-                    style: TerraTypography.tabular(
-                      theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+            Text(
+              '${summary.entryCount} entries · ${summary.totalBoxes} boxes · ${TerraFormat.sqFt(summary.totalSqFt)}',
+              style: TerraTypography.tabular(
+                theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: AppConstants.gutterSm),
-                Text(
-                  'Open Ledger',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colorScheme.primary,
-                  ),
-                ),
-              ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),

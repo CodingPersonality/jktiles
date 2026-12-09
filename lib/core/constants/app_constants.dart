@@ -43,7 +43,6 @@ class AppConstants {
   static const String firebaseAuthActionRoute = '/__/auth/action';
   static const String catalogRoute = '/';
   static const String tileDetailRoute = '/tile';
-  static const String compareRoute = '/compare';
   static const String adminCatalogRoute = '/admin-catalog';
   static const String adminTileFormRoute = '/admin-catalog/edit';
   static const String adminTeamRoute = '/admin-team';

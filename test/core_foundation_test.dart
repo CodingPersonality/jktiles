@@ -151,7 +151,7 @@ void main() {
     expect(csv, contains(tile.sku));
   });
 
-  testWidgets('Catalog Favorites toggle and Favorites filter chip work', (
+  testWidgets('Catalog shows clean minimal cards and moves actions/details to Tile Detail', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -161,19 +161,35 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Favorite the first visible tile
+    // Minimal Catalog card: no Calculate, + Inquire, Compare, or badges on images/cards
+    expect(find.byTooltip('Compare tile'), findsNothing);
+    expect(find.text('Calculate'), findsNothing);
+    expect(find.text('+ Inquire'), findsNothing);
+    // Only the top "In Stock" FilterChip exists; zero stock badges on cards/images
+    expect(find.text('In Stock'), findsOneWidget);
+    expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
+    expect(find.text('JK-CAL-1200'), findsOneWidget);
+    expect(find.textContaining('Glossy · 600 × 1200 mm'), findsOneWidget);
+
+    // Favorite toggle + filter work
     await tester.tap(find.byTooltip('Save favorite').first);
     await tester.pumpAndSettle();
 
-    // Tap Favorites filter chip
     await tester.tap(find.text('Favorites'));
     await tester.pumpAndSettle();
 
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
     expect(find.text('Nero Marquina Royale'), findsNothing);
+
+    // Tapping card opens Tile Detail with stock status, Calculate Boxes & Add to Inquiry
+    await tester.tap(find.text('Calacatta Aurelia Gold'));
+    await tester.pumpAndSettle();
+    expect(find.text('In Stock'), findsOneWidget);
+    expect(find.text('Calculate Boxes'), findsOneWidget);
+    expect(find.text('Add to Inquiry'), findsOneWidget);
   });
 
-  testWidgets('Calculator Total Area updates room area and box count live without LxW or wastage', (
+  testWidgets('Calculator Total Area updates box count live with single area input', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -186,46 +202,21 @@ void main() {
     await tester.tap(find.text('Calculator'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Multi-Room'), findsNothing);
+    expect(find.text('Add Room'), findsNothing);
+    expect(find.text('Pick Tile'), findsNothing);
     expect(find.text('Cutting & Breakage Wastage: 10%'), findsNothing);
     expect(find.text('L × W'), findsNothing);
     expect(find.text('m / sq.m'), findsNothing);
 
-    // Update Total Area (120 -> 320) on Random Room
+    // Update Total Area (120 -> 320)
     final areaField = find.widgetWithText(TextField, '120');
     await tester.enterText(areaField, '320');
     await tester.pumpAndSettle();
 
     // 320 / 15.5 sq.ft/box => ceil(20.645) = 21 boxes
     expect(find.text('21'), findsOneWidget);
-    expect(find.text('320.00 sq.ft'), findsNWidgets(2));
-  });
-
-  testWidgets('Compare tiles flow adds tiles and opens CompareScreen', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: JKtilesApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final firstCompare = find.byTooltip('Compare tile').first;
-    await tester.ensureVisible(firstCompare);
-    await tester.tap(firstCompare);
-    await tester.pumpAndSettle();
-
-    final secondCompare = find.byTooltip('Compare tile').first;
-    await tester.ensureVisible(secondCompare);
-    await tester.tap(secondCompare);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Compare selected tiles'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Compare Tiles'), findsOneWidget);
-    expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
-    expect(find.text('Nero Marquina Royale'), findsOneWidget);
+    expect(find.text('320.00 sq.ft'), findsOneWidget);
   });
 
   testWidgets('Admin Catalog Editor blocks non-admin and adds tile for admin', (
@@ -338,49 +329,23 @@ void main() {
     await tester.tap(calcBtn);
     await tester.pumpAndSettle();
     expect(find.text('TOTAL BOXES'), findsOneWidget);
-    expect(find.text('Combined Area'), findsOneWidget);
+    expect(find.text('Total Area'), findsOneWidget);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(find.text('Dark Atelier Appearance'), findsOneWidget);
   });
 
-  test('CalculatorController replaces Random Room on first add and combines multi-room totals', () {
+  test('CalculatorController updates single sq.ft area and boxes accurately', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
     final notifier = container.read(calculatorControllerProvider.notifier);
-    // Default Random Room is 120 sq.ft
     final initial = container.read(calculatorControllerProvider);
-    expect(initial.rooms.single.name, 'Random Room');
-    expect(initial.rooms.single.isDefault, isTrue);
-    expect(initial.totalNetAreaSqFt, 120.0);
+    expect(initial.areaSqFt, 120.0);
 
-    // Adding first specific room replaces Random Room (remains 1 room, 80 sq.ft)
-    notifier.addRoom(
-      name: 'Kitchen',
-      roomType: 'Kitchen Tiles',
-      spaceType: SpaceSurfaceType.wall,
-      areaSqFt: 80,
-    );
-
-    final afterFirstAdd = container.read(calculatorControllerProvider);
-    expect(afterFirstAdd.rooms.length, 1);
-    expect(afterFirstAdd.rooms.single.name, 'Kitchen');
-    expect(afterFirstAdd.rooms.single.isDefault, isFalse);
-    expect(afterFirstAdd.totalNetAreaSqFt, closeTo(80.0, 0.01));
-
-    // Adding a second specific room appends cleanly -> 80 + 120 = 200 sq.ft
-    notifier.addRoom(
-      name: 'Bedroom',
-      roomType: 'Bedroom Tiles',
-      spaceType: SpaceSurfaceType.floor,
-      areaSqFt: 120,
-    );
-
-    final calc = container.read(calculatorControllerProvider);
-    expect(calc.rooms.length, 2);
-    expect(calc.totalNetAreaSqFt, closeTo(200.0, 0.01));
+    notifier.setDirectArea(200);
+    expect(container.read(calculatorControllerProvider).areaSqFt, 200.0);
 
     // 200 sq.ft / 15.5 = ceil(12.903) = 13 boxes -> 201.5 sq.ft supplied
     final result = container.read(calculatorResultProvider);
@@ -391,14 +356,9 @@ void main() {
     expect(companions.adhesiveBags, 5);
     expect(companions.groutKg, 4);
     expect(companions.spacerPacks, 3);
-
-    // Removing room returns cleanly to 80 sq.ft and never deletes the last room
-    notifier.removeRoom(calc.rooms.last.id);
-    notifier.removeRoom(calc.rooms.first.id);
-    expect(container.read(calculatorControllerProvider).rooms.length, 1);
   });
 
-  testWidgets('Calculator Pro replaces Random Room on first Add Room and opens Share Sample Quotation at 390px', (
+  testWidgets('Calculator single-area selection, Add to Quote, and Share Sample Quotation at 390px', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -416,72 +376,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Selected Material'), findsOneWidget);
-    expect(find.text('No tiles selected'), findsOneWidget);
-    expect(find.text('Random Room'), findsOneWidget);
-    expect(find.text('Project Spaces (1)'), findsOneWidget);
+    expect(find.text('No tile selected'), findsOneWidget);
+    expect(find.text('Add to Quote'), findsNothing);
+    expect(find.text('Pick Tile'), findsNothing);
+    expect(find.text('Add Room'), findsNothing);
     expect(find.byType(Slider), findsNothing);
     expect(find.text('Share Spec'), findsNothing);
-    expect(find.text('Cutting & Breakage Wastage: 10%'), findsNothing);
 
-    // User adds a tile from the material picker
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    // User picks a tile using the single Select Tile button
+    await tester.tap(find.widgetWithText(FilledButton, 'Select Tile'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Calacatta Aurelia Gold'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No tiles selected'), findsNothing);
+    expect(find.text('No tile selected'), findsNothing);
     expect(find.text('JK-CAL-1200'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
-
-    // First Add Room replaces Random Room (no LxW, Deduct, or sq.m fields)
-    final addRoomBtn = find.text('Add Room');
-    await tester.ensureVisible(addRoomBtn);
-    await tester.tap(addRoomBtn);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Room Type'), findsOneWidget);
-    expect(find.text('L × W'), findsNothing);
-    expect(find.text('m / sq.m'), findsNothing);
-    expect(find.text('Deduct'), findsNothing);
-    await tester.tap(find.text('Room Type'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Select Room Type'), findsOneWidget);
-    expect(find.text('Scroll down for more'), findsOneWidget);
-    await tester.tap(find.text('Kitchen Tiles'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Wall'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Add Room'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Random Room'), findsNothing);
-    expect(find.text('Kitchen'), findsOneWidget);
-    expect(find.text('Project Spaces (1)'), findsOneWidget);
-
-    // Second Add Room chooses "Other" -> opens empty Custom Room Name field -> appends 2nd room
-    await tester.ensureVisible(addRoomBtn);
-    await tester.tap(addRoomBtn);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Room Type'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Other'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Custom Room Name'), findsOneWidget);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Custom Room Name'),
-      'Home Office',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Add Room'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Home Office'), findsOneWidget);
-    expect(find.text('Project Spaces (2)'), findsOneWidget);
+    expect(find.text('Add to Quote'), findsOneWidget);
     expect(find.text('TOTAL BOXES'), findsOneWidget);
+
     final shareSampleBtn = find.text('Share Sample Quotation');
     expect(shareSampleBtn, findsOneWidget);
 
@@ -509,7 +422,7 @@ void main() {
     expect(find.text('Sample quotation CSV copied for Excel/Sheets'), findsOneWidget);
   });
 
-  testWidgets('Inquiry Quote Pro supports client toggle, Add Tile, Discount & GST, Drafts, and Save Quote on 390px mobile', (
+  testWidgets('Inquiry Quote supports inline Customer Details, Add Tile, Discount & GST, and Save Quote on 390px mobile', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -527,15 +440,14 @@ void main() {
     await tester.tap(find.text('Inquiry'));
     await tester.pumpAndSettle();
 
-    expect(find.text('JK Tiles Co.'), findsOneWidget);
-    expect(find.text('Quote Pro · v0.2.0'), findsOneWidget);
-    expect(find.text('0 SKUs'), findsOneWidget);
+    expect(find.text('Quote & Inquiry'), findsOneWidget);
     expect(find.text('Customer Details'), findsOneWidget);
     expect(find.text('Line Items (0)'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsOneWidget);
-    expect(find.text('9876543210'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Save as Draft'), findsNothing);
 
-    // Fill customer details and toggle to compact summary view via Edit -> Done
+    // Customer details are directly editable without an Edit/Done toggle
     await tester.enterText(
       find.widgetWithText(TextField, 'Your Name / Firm Name'),
       'Aarav Mehta',
@@ -550,13 +462,6 @@ void main() {
       find.widgetWithText(TextField, 'Project / Site'),
       'Mercury Residency',
     );
-    await tester.tap(find.text('Edit'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Aarav Mehta'), findsOneWidget);
-    expect(find.text('9876543210'), findsOneWidget);
-    expect(find.text('Site: Mercury Residency'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
 
     // Add a tile from catalog picker sheet directly on Inquiry page
     await tester.tap(find.widgetWithText(FilledButton, 'Add Tile').first);
@@ -566,7 +471,6 @@ void main() {
     await tester.tap(find.text('Calacatta Aurelia Gold').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('1 SKU'), findsOneWidget);
     expect(find.text('Line Items (1)'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsNothing);
     expect(find.text('Remove'), findsOneWidget);
@@ -604,24 +508,14 @@ void main() {
     await tester.tap(find.text('Copy Text'));
     await tester.pumpAndSettle();
 
-    // Save as Draft -> verify Saved Quotes card & filter pills
-    final draftBtn = find.text('Save as Draft');
-    await tester.ensureVisible(draftBtn);
-    await tester.tap(draftBtn);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Saved Quotes (1)'), findsOneWidget);
-    expect(find.text('Draft'), findsNWidgets(2)); // filter pill + Draft status pill
-    expect(find.text('Load'), findsOneWidget);
-
     // Save Quote -> submits into saved quotes list with Approved badge
     final saveBtn = find.text('Save Quote');
     await tester.ensureVisible(saveBtn);
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
-    expect(find.text('0 SKUs'), findsOneWidget);
-    expect(find.text('Saved Quotes (2)'), findsOneWidget);
+    expect(find.text('Line Items (0)'), findsOneWidget);
+    expect(find.text('Saved Quotes (1)'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
   });
 
@@ -760,7 +654,7 @@ void main() {
       await tester.tap(find.text('Salesmen'));
       await tester.pumpAndSettle();
 
-      expect(find.text('LIVE TEAM OVERVIEW'), findsOneWidget);
+      expect(find.text('Team Summary'), findsOneWidget);
       expect(find.text('Arjun Rao'), findsOneWidget);
       expect(find.text('Meera Kulkarni'), findsOneWidget);
 

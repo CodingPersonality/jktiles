@@ -28,7 +28,7 @@ void main() {
     // Navigate to Inquiry tab
     await tester.tap(find.text('Inquiry'));
     await tester.pumpAndSettle();
-    expect(find.text('Quote Pro · v0.2.0'), findsOneWidget);
+    expect(find.text('Quote & Inquiry'), findsOneWidget);
     expect(find.text('Your inquiry list is empty'), findsOneWidget);
 
     // Navigate to Account tab
@@ -48,7 +48,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Customer MRP'), findsOneWidget);
+    // Catalog defaults to Customer MRP pricing (no struck-through MRP)
+    expect(find.textContaining('MRP ₹'), findsNothing);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
@@ -61,7 +62,7 @@ void main() {
     await tester.tap(find.text('Catalog'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Dealer Rates'), findsOneWidget);
+    expect(find.textContaining('MRP ₹'), findsAtLeastNWidgets(1));
   });
 
   test('Responsive sizeClassForWidth classifies breakpoints accurately', () {
