@@ -130,7 +130,8 @@ List<TileProduct> filterTiles(
           tile.colorName.toLowerCase().contains(q) ||
           tile.sizeLabel.toLowerCase().contains(q) ||
           tile.effectiveFinishLabel.toLowerCase().contains(q) ||
-          tile.effectiveCategoryLabel.toLowerCase().contains(q);
+          tile.effectiveCategoryLabel.toLowerCase().contains(q) ||
+          tile.customRooms.any((r) => r.toLowerCase().contains(q));
       if (!matches) return false;
     }
     return true;

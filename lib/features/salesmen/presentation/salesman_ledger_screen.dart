@@ -13,6 +13,7 @@ import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/salesman_models.dart';
@@ -176,17 +177,35 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => _AddLedgerEntrySheet(
+      builder: (_) => _LedgerEntryFormSheet(
         profile: profile,
         createdByUid: user?.id ?? 'preview-user',
       ),
     );
     if (added == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Ledger updated live for ${profile.name}'),
-        ),
-      );
+      TerraSnack.success(context, 'Ledger updated for ${profile.name}');
+    }
+  }
+
+  Future<void> _openEditEntrySheet(
+    BuildContext context,
+    SalesmanProfile profile,
+    SalesmanLedgerEntry entry,
+  ) async {
+    final user = ref.read(authControllerProvider);
+    final updated = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _LedgerEntryFormSheet(
+        profile: profile,
+        createdByUid: user?.id ?? entry.createdByUid,
+        existingEntry: entry,
+      ),
+    );
+    if (updated == true && context.mounted) {
+      TerraSnack.success(context, 'Transaction entry updated');
     }
   }
 
@@ -303,11 +322,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
                 await Clipboard.setData(ClipboardData(text: statementText));
                 if (sheetCtx.mounted) {
                   Navigator.of(sheetCtx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Ledger statement copied'),
-                    ),
-                  );
+                  TerraSnack.success(context, 'Ledger statement copied');
                 }
               },
               icon: const Icon(Icons.copy_rounded, size: 18),
@@ -349,9 +364,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
           entryId: entry.id,
         );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ledger entry removed')),
-      );
+      TerraSnack.success(context, 'Ledger entry removed');
     }
   }
 
@@ -469,9 +482,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
                   initial: profile,
                 );
                 if (saved && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Profile updated')),
-                  );
+                  TerraSnack.success(context, 'Profile updated');
                 }
               },
               icon: const Icon(Icons.edit_outlined),
@@ -649,6 +660,9 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
                     return _LedgerEntryCard(
                       row: row,
                       isAdmin: isAdmin,
+                      onEdit: isAdmin
+                          ? () => _openEditEntrySheet(context, profile, row.entry)
+                          : null,
                       onDelete: isAdmin
                           ? () => _confirmDeleteEntry(context, row.entry)
                           : null,
@@ -747,10 +761,9 @@ class _ProfileDetailCard extends StatelessWidget {
                   onTap: () async {
                     await Clipboard.setData(ClipboardData(text: profile.phone));
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Phone ${profile.phone} copied'),
-                        ),
+                      TerraSnack.success(
+                        context,
+                        'Phone ${profile.phone} copied',
                       );
                     }
                   },
@@ -1257,11 +1270,13 @@ class _LedgerEntryCard extends StatelessWidget {
   const _LedgerEntryCard({
     required this.row,
     required this.isAdmin,
+    this.onEdit,
     this.onDelete,
   });
 
   final LedgerEntryWithBalance row;
   final bool isAdmin;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   @override
@@ -1397,6 +1412,17 @@ class _LedgerEntryCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (isAdmin && onEdit != null)
+                IconButton(
+                  tooltip: 'Edit entry',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onEdit,
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
+                ),
               if (isAdmin && onDelete != null)
                 IconButton(
                   tooltip: 'Delete entry',
@@ -1433,43 +1459,82 @@ class _LedgerEntryCard extends StatelessWidget {
   }
 }
 
-class _AddLedgerEntrySheet extends ConsumerStatefulWidget {
-  const _AddLedgerEntrySheet({
+class _LedgerEntryFormSheet extends ConsumerStatefulWidget {
+  const _LedgerEntryFormSheet({
     required this.profile,
     required this.createdByUid,
+    this.existingEntry,
   });
 
   final SalesmanProfile profile;
   final String createdByUid;
+  final SalesmanLedgerEntry? existingEntry;
 
   @override
-  ConsumerState<_AddLedgerEntrySheet> createState() =>
-      _AddLedgerEntrySheetState();
+  ConsumerState<_LedgerEntryFormSheet> createState() =>
+      _LedgerEntryFormSheetState();
 }
 
-class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
+class _LedgerEntryFormSheetState extends ConsumerState<_LedgerEntryFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _refController;
-  final _customerController = TextEditingController();
-  final _tileController = TextEditingController();
-  final _boxesController = TextEditingController();
-  final _sqFtController = TextEditingController();
-  final _amountController = TextEditingController();
-  final _modeController = TextEditingController(text: 'UPI');
-  final _notesController = TextEditingController();
+  late final TextEditingController _customerController;
+  late final TextEditingController _tileController;
+  late final TextEditingController _boxesController;
+  late final TextEditingController _sqFtController;
+  late final TextEditingController _amountController;
+  late final TextEditingController _modeController;
+  late final TextEditingController _notesController;
 
-  LedgerEntryType _entryType = LedgerEntryType.sale;
-  DateTime _entryDate = DateTime.now();
+  late LedgerEntryType _entryType;
+  late DateTime _entryDate;
   bool _saving = false;
   String? _errorText;
+
+  bool get _isEditing => widget.existingEntry != null;
 
   @override
   void initState() {
     super.initState();
-    final seq = DateTime.now().millisecondsSinceEpoch % 1000;
-    _refController = TextEditingController(
-      text: 'INV-2026-${seq.toString().padLeft(3, '0')}',
-    );
+    final existing = widget.existingEntry;
+    if (existing != null) {
+      _entryType = existing.entryType;
+      _entryDate = existing.entryDate;
+      _refController = TextEditingController(text: existing.referenceNo);
+      _customerController = TextEditingController(text: existing.customerName);
+      _tileController = TextEditingController(text: existing.tileSummary);
+      _boxesController = TextEditingController(
+        text: existing.totalBoxes > 0 ? '${existing.totalBoxes}' : '',
+      );
+      _sqFtController = TextEditingController(
+        text: existing.totalSqFt > 0
+            ? (existing.totalSqFt == existing.totalSqFt.roundToDouble()
+                  ? existing.totalSqFt.toStringAsFixed(0)
+                  : existing.totalSqFt.toStringAsFixed(2))
+            : '',
+      );
+      _amountController = TextEditingController(
+        text: existing.amountInr == existing.amountInr.roundToDouble()
+            ? existing.amountInr.toStringAsFixed(0)
+            : existing.amountInr.toStringAsFixed(2),
+      );
+      _modeController = TextEditingController(text: existing.paymentMode);
+      _notesController = TextEditingController(text: existing.notes);
+    } else {
+      _entryType = LedgerEntryType.sale;
+      _entryDate = DateTime.now();
+      final seq = DateTime.now().millisecondsSinceEpoch % 1000;
+      _refController = TextEditingController(
+        text: 'INV-2026-${seq.toString().padLeft(3, '0')}',
+      );
+      _customerController = TextEditingController();
+      _tileController = TextEditingController();
+      _boxesController = TextEditingController();
+      _sqFtController = TextEditingController();
+      _amountController = TextEditingController();
+      _modeController = TextEditingController(text: 'UPI');
+      _notesController = TextEditingController();
+    }
   }
 
   @override
@@ -1488,6 +1553,7 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
   void _onTypeChanged(LedgerEntryType type) {
     setState(() {
       _entryType = type;
+      if (_isEditing) return;
       final prefix = switch (type) {
         LedgerEntryType.sale => 'INV',
         LedgerEntryType.clearedSale => 'TXN',
@@ -1523,24 +1589,37 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
 
     try {
       final now = DateTime.now();
+      final existing = widget.existingEntry;
+      final rawMode = _modeController.text.trim();
+      final safeMode = rawMode.isEmpty
+          ? 'Cash'
+          : (rawMode.length > 40 ? rawMode.substring(0, 40) : rawMode);
+      final rawRef = _refController.text.trim();
+      final safeRef = rawRef.isEmpty ? 'TXN-${now.year}' : rawRef;
+
       final entry = SalesmanLedgerEntry(
-        id: '',
+        id: existing?.id ?? '',
         salesmanId: widget.profile.id,
         entryType: _entryType,
-        referenceNo: _refController.text.trim(),
+        referenceNo: safeRef,
         customerName: _customerController.text.trim(),
         tileSummary: _tileController.text.trim(),
         totalBoxes: int.tryParse(_boxesController.text.trim()) ?? 0,
         totalSqFt: double.tryParse(_sqFtController.text.trim()) ?? 0.0,
         amountInr: double.tryParse(_amountController.text.trim()) ?? 0.0,
-        paymentMode: _modeController.text.trim(),
+        paymentMode: safeMode,
         notes: _notesController.text.trim(),
-        createdByUid: widget.createdByUid,
+        createdByUid: existing?.createdByUid ?? widget.createdByUid,
         entryDate: _entryDate,
-        createdAt: now,
+        createdAt: existing?.createdAt ?? now,
       );
 
-      await ref.read(salesmenRepositoryProvider).addLedgerEntry(entry);
+      final repo = ref.read(salesmenRepositoryProvider);
+      if (_isEditing) {
+        await repo.updateLedgerEntry(entry);
+      } else {
+        await repo.addLedgerEntry(entry);
+      }
       if (mounted) {
         Navigator.of(context).pop(true);
       }
@@ -1574,7 +1653,7 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Add Ledger Entry',
+                _isEditing ? 'Edit Ledger Entry' : 'Add Ledger Entry',
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontFamily: TerraTypography.displayFont,
                 ),
@@ -1699,9 +1778,11 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
                   Expanded(
                     child: TextFormField(
                       controller: _modeController,
+                      maxLength: 40,
                       decoration: const InputDecoration(
                         labelText: 'Mode / Terms',
                         hintText: 'UPI / NEFT / Credit 15d',
+                        counterText: '',
                       ),
                     ),
                   ),
@@ -1767,7 +1848,11 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.check_rounded),
-                label: Text(_saving ? 'Saving...' : 'Save Ledger Entry'),
+                label: Text(
+                  _saving
+                      ? 'Saving...'
+                      : (_isEditing ? 'Save Changes' : 'Save Ledger Entry'),
+                ),
               ),
             ],
           ),

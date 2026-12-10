@@ -17,6 +17,8 @@ abstract class SalesmenRepository {
 
   Future<void> addLedgerEntry(SalesmanLedgerEntry entry);
 
+  Future<void> updateLedgerEntry(SalesmanLedgerEntry entry);
+
   Future<void> deleteLedgerEntry({
     required String salesmanId,
     required String entryId,
@@ -205,6 +207,11 @@ class LocalSalesmenRepository implements SalesmenRepository {
       _emitSalesmen();
     }
     _emitLedger(stored.salesmanId);
+  }
+
+  @override
+  Future<void> updateLedgerEntry(SalesmanLedgerEntry entry) async {
+    await addLedgerEntry(entry);
   }
 
   @override

@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../catalog/domain/tile_product.dart';
 import '../../catalog/presentation/catalog_providers.dart';
@@ -152,13 +154,10 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
       );
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text('Could not open PDF viewer on this device.'),
-            ),
-          );
+        TerraSnack.error(
+          context,
+          'Could not open PDF viewer on this device.',
+        );
       }
     } finally {
       if (mounted) {
@@ -235,15 +234,12 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
     if (_addingTxId != null || entry.addedToTransactions) return;
 
     if (entry.isPendingSync) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Tap "Sync Now" first so this offline quote gets its final ID.',
-            ),
-          ),
-        );
+      TerraSnack.important(
+        context,
+        'Tap "Sync Now" first so this offline quote gets its final ID.',
+        tone: TerraSnackTone.warning,
+        actionLabel: 'OK',
+      );
       return;
     }
 
@@ -257,23 +253,73 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
       } catch (_) {}
     }
     if (!context.mounted) return;
-    if (salesmen.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No salesman account found in Salesmen tab yet. Add a salesman profile first.',
-            ),
-          ),
-        );
-      return;
-    }
 
     final currentUser = ref.read(authControllerProvider);
     final isAdmin = currentUser?.isAdmin ?? false;
     final matched = _findMatchingSalesman(salesmen, entry);
-    final initialSalesman = matched ?? salesmen.first;
+
+    SalesmanProfile? adminSelfProfile;
+    if (isAdmin && currentUser != null) {
+      final existingIdx = salesmen.indexWhere((s) => s.id == currentUser.id);
+      if (existingIdx >= 0) {
+        adminSelfProfile = salesmen[existingIdx];
+      } else {
+        final cleanName = currentUser.name.trim();
+        final displayName = cleanName.isEmpty
+            ? 'Admin Direct'
+            : (cleanName.toLowerCase().contains('admin')
+                  ? cleanName
+                  : '$cleanName (Admin)');
+        adminSelfProfile = SalesmanProfile(
+          id: currentUser.id,
+          name: displayName,
+          code: 'JK-ADM',
+          companyName: (currentUser.companyName ?? '').trim().isNotEmpty
+              ? currentUser.companyName!.trim()
+              : AppConfig.appName,
+          phone: (currentUser.phone ?? '').trim().isNotEmpty
+              ? currentUser.phone!.trim()
+              : '9620052112',
+          territory: (currentUser.territory ?? '').trim().isNotEmpty
+              ? currentUser.territory!.trim()
+              : 'Showroom Direct',
+          email: currentUser.email.trim(),
+          monthlyTargetInr: 0,
+          isActive: true,
+          updatedAt: DateTime.now(),
+        );
+      }
+    }
+
+    final List<SalesmanProfile> selectableProfiles = [
+      if (adminSelfProfile != null &&
+          !salesmen.any((s) => s.id == adminSelfProfile!.id))
+        adminSelfProfile,
+      ...salesmen,
+    ];
+
+    if (selectableProfiles.isEmpty) {
+      TerraSnack.important(
+        context,
+        'No salesman account found in Salesmen tab yet. Add a salesman profile first.',
+        tone: TerraSnackTone.warning,
+        actionLabel: 'OK',
+      );
+      return;
+    }
+
+    if (currentUser != null && !isAdmin && matched == null) {
+      TerraSnack.important(
+        context,
+        'Your salesman profile is not linked in Salesmen yet. Ask Admin to add your profile.',
+        tone: TerraSnackTone.warning,
+        actionLabel: 'OK',
+      );
+      return;
+    }
+
+    final initialSalesman =
+        matched ?? adminSelfProfile ?? selectableProfiles.first;
 
     final result = await showModalBottomSheet<
       ({SalesmanProfile salesman, String paymentMode})
@@ -285,7 +331,7 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
       showDragHandle: true,
       builder: (_) => _ConfirmTransactionSheet(
         entry: entry,
-        salesmen: salesmen,
+        salesmen: selectableProfiles,
         initialSalesman: initialSalesman,
         canSelectOtherSalesman: isAdmin || matched == null,
       ),
@@ -294,6 +340,11 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
 
     setState(() => _addingTxId = entry.id);
     try {
+      if (adminSelfProfile != null &&
+          result.salesman.id == adminSelfProfile.id &&
+          !salesmen.any((s) => s.id == adminSelfProfile!.id)) {
+        await ref.read(salesmenRepositoryProvider).saveSalesman(result.salesman);
+      }
       await ref
           .read(inquiryHistoryProvider.notifier)
           .addSubmissionToTransactions(
@@ -302,33 +353,23 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
             paymentMode: result.paymentMode,
           );
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Confirmed & added ${entry.displayQuoteNumber} to ${result.salesman.name}\'s transactions.',
-            ),
-            action: SnackBarAction(
-              label: 'View Record',
-              onPressed: () {
-                if (context.mounted) {
-                  context.push(
-                    '${AppConstants.salesmenRoute}/${result.salesman.id}',
-                    extra: result.salesman,
-                  );
-                }
-              },
-            ),
-          ),
-        );
+      TerraSnack.important(
+        context,
+        'Confirmed & added ${entry.displayQuoteNumber} to ${result.salesman.name}\'s transactions.',
+        tone: TerraSnackTone.success,
+        actionLabel: 'Open',
+        onAction: () {
+          if (context.mounted) {
+            context.push(
+              '${AppConstants.salesmenRoute}/${result.salesman.id}',
+              extra: result.salesman,
+            );
+          }
+        },
+      );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
+      TerraSnack.error(context, e.toString());
     } finally {
       if (mounted) {
         setState(() => _addingTxId = null);

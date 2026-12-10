@@ -47,7 +47,7 @@ rules_version = '2';
 //   - name: string (required, 1..100 chars)
 //   - sku: string (required, 1..100 chars)
 //   - category: string (required, 'floor' | 'wall' | 'outdoor' | 'elevation')
-//   - rooms: list (required, 1..10 items, allowed TileRoom enum strings)
+//   - rooms: list (required, 0..10 items, allowed TileRoom enum strings; at least 1 total room across rooms or customRooms)
 //   - sizeLabel: string (required, 1..100 chars)
 //   - widthMm: int (required, > 0)
 //   - heightMm: int (required, > 0)
@@ -67,6 +67,7 @@ rules_version = '2';
 //   - customCategory: string | null (optional, 0..80 chars when non-null)
 //   - customFinish: string | null (optional, 0..80 chars when non-null)
 //   - customOptions: list | null (optional, <= 15 items when non-null)
+//   - customRooms: list | null (optional, <= 10 non-empty strings <= 80 chars when non-null)
 //   - updatedAt: timestamp (optional)
 //   - Readable only by active company team members & admins (isTeamMember());
 //     creates, updates, and deletes allowed only for provisioned admins.
@@ -157,9 +158,9 @@ rules_version = '2';
 //   - amountInr: number (required, >= 0)
 //   - paymentMode: string (required, 1..40 chars)
 //   - notes: string (required, 0..500 chars)
-//   - createdByUid: string (required, 1..128 chars, must equal request.auth.uid on create)
+//   - createdByUid: string (required, immutable, 1..128 chars, must equal request.auth.uid on create)
 //   - entryDate: timestamp (required)
-//   - createdAt: timestamp (required)
+//   - createdAt: timestamp (required, immutable)
 //   - Company Salesmen Live Ledger entry; readable only by active team members
 //     & admins (isTeamMember()); active team members can create entries
 //     attributed to their own UID; updates and deletes allowed only for
@@ -252,6 +253,22 @@ service cloud.firestore {
     function isValidEmail(email) {
       return email is string &&
              email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate a list of up to 10 non-empty bounded strings
+    function isValidTileStringList(items, maxLen) {
+      return items is list &&
+             items.size() <= 10 &&
+             (items.size() <= 0 || (items[0] is string && items[0].size() >= 1 && items[0].size() <= maxLen)) &&
+             (items.size() <= 1 || (items[1] is string && items[1].size() >= 1 && items[1].size() <= maxLen)) &&
+             (items.size() <= 2 || (items[2] is string && items[2].size() >= 1 && items[2].size() <= maxLen)) &&
+             (items.size() <= 3 || (items[3] is string && items[3].size() >= 1 && items[3].size() <= maxLen)) &&
+             (items.size() <= 4 || (items[4] is string && items[4].size() >= 1 && items[4].size() <= maxLen)) &&
+             (items.size() <= 5 || (items[5] is string && items[5].size() >= 1 && items[5].size() <= maxLen)) &&
+             (items.size() <= 6 || (items[6] is string && items[6].size() >= 1 && items[6].size() <= maxLen)) &&
+             (items.size() <= 7 || (items[7] is string && items[7].size() >= 1 && items[7].size() <= maxLen)) &&
+             (items.size() <= 8 || (items[8] is string && items[8].size() >= 1 && items[8].size() <= maxLen)) &&
+             (items.size() <= 9 || (items[9] is string && items[9].size() >= 1 && items[9].size() <= maxLen));
     }
 
     // ===============================================================
@@ -469,6 +486,7 @@ service cloud.firestore {
         'customCategory',
         'customFinish',
         'customOptions',
+        'customRooms',
         'updatedAt'
       ];
       return hasRequiredFields(requiredTileFields) &&
@@ -482,7 +500,6 @@ service cloud.firestore {
              data.category is string &&
              data.category in ['floor', 'wall', 'outdoor', 'elevation'] &&
              data.rooms is list &&
-             data.rooms.size() >= 1 &&
              data.rooms.size() <= 10 &&
              data.rooms.hasOnly([
                'livingRoom',
@@ -491,6 +508,15 @@ service cloud.firestore {
                'outdoor',
                'commercial'
              ]) &&
+             (!('customRooms' in data) ||
+              data.customRooms == null ||
+              (data.customRooms is list &&
+               data.customRooms.size() <= 10 &&
+               isValidTileStringList(data.customRooms, 80))) &&
+             (data.rooms.size() >= 1 ||
+              ('customRooms' in data &&
+               data.customRooms is list &&
+               data.customRooms.size() >= 1)) &&
              data.sizeLabel is string &&
              data.sizeLabel.size() > 0 &&
              data.sizeLabel.size() <= 100 &&
@@ -829,7 +855,8 @@ service cloud.firestore {
                          isValidLedgerEntry(request.resource.data, salesmanId) &&
                          request.resource.data.createdByUid == request.auth.uid;
         allow update: if isAdmin() &&
-                         isValidLedgerEntry(request.resource.data, salesmanId);
+                         isValidLedgerEntry(request.resource.data, salesmanId) &&
+                         areImmutableFieldsUnchanged(['createdByUid', 'createdAt']);
         allow delete: if isAdmin();
       }
     }

@@ -12,6 +12,7 @@ import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../calculator/domain/tile_calculation.dart';
 import '../../favorites/presentation/favorites_providers.dart';
@@ -165,13 +166,10 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
           ClipboardData(text: TileMediaService.formatShareCaption(tile)),
         );
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(
-                content: Text('Product specs copied — ready to paste in WhatsApp'),
-              ),
-            );
+          TerraSnack.success(
+            context,
+            'Product specs copied — ready to paste in WhatsApp',
+          );
         }
       }
     } finally {
@@ -314,9 +312,6 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                           onPressed: !ready
                               ? null
                               : () async {
-                                  final messenger = ScaffoldMessenger.of(
-                                    context,
-                                  );
                                   Navigator.of(sheetContext).pop();
                                   try {
                                     await Printing.sharePdf(
@@ -324,15 +319,12 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                                       filename: fileName,
                                     );
                                   } catch (_) {
-                                    messenger
-                                      ..hideCurrentSnackBar()
-                                      ..showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Could not open PDF share sheet on this device.',
-                                          ),
-                                        ),
+                                    if (context.mounted) {
+                                      TerraSnack.error(
+                                        context,
+                                        'Could not open PDF share sheet on this device.',
                                       );
+                                    }
                                   }
                                 },
                           icon: snapshot.connectionState == ConnectionState.waiting
@@ -363,9 +355,6 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                                 onPressed: !ready
                                     ? null
                                     : () async {
-                                        final messenger = ScaffoldMessenger.of(
-                                          context,
-                                        );
                                         Navigator.of(sheetContext).pop();
                                         try {
                                           await Printing.layoutPdf(
@@ -373,15 +362,12 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                                             onLayout: (_) async => pdfBytes,
                                           );
                                         } catch (_) {
-                                          messenger
-                                            ..hideCurrentSnackBar()
-                                            ..showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Could not open PDF preview on this device.',
-                                                ),
-                                              ),
+                                          if (context.mounted) {
+                                            TerraSnack.error(
+                                              context,
+                                              'Could not open PDF preview on this device.',
                                             );
+                                          }
                                         }
                                       },
                                 icon: const Icon(
@@ -395,33 +381,24 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () async {
-                                  final messenger = ScaffoldMessenger.of(
-                                    context,
-                                  );
                                   Navigator.of(sheetContext).pop();
                                   try {
                                     await Clipboard.setData(
                                       ClipboardData(text: csvText),
                                     );
-                                    messenger
-                                      ..hideCurrentSnackBar()
-                                      ..showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Sample quotation CSV copied for Excel/Sheets',
-                                          ),
-                                        ),
+                                    if (context.mounted) {
+                                      TerraSnack.success(
+                                        context,
+                                        'Sample quotation CSV copied for Excel/Sheets',
                                       );
+                                    }
                                   } catch (_) {
-                                    messenger
-                                      ..hideCurrentSnackBar()
-                                      ..showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Could not access clipboard.',
-                                          ),
-                                        ),
+                                    if (context.mounted) {
+                                      TerraSnack.error(
+                                        context,
+                                        'Could not access clipboard.',
                                       );
+                                    }
                                   }
                                 },
                                 icon: const Icon(
@@ -589,7 +566,8 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
             spacing: AppConstants.gutterSm,
             runSpacing: AppConstants.gutterSm,
             children: [
-              for (final room in tile.rooms) Chip(label: Text(room.label)),
+              for (final roomLabel in tile.effectiveRoomLabels)
+                Chip(label: Text(roomLabel)),
             ],
           ),
           const SizedBox(height: AppConstants.gutterLg),
@@ -815,15 +793,11 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                       ? () {
                           if (customRate <= 0) {
                             setState(() => _rateRequiredError = true);
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Please enter a rate (₹/sq.ft) before adding to Inquiry.',
-                                  ),
-                                ),
-                              );
+                            TerraSnack.show(
+                              context,
+                              'Please enter a rate (₹/sq.ft) before adding to Inquiry.',
+                              tone: TerraSnackTone.warning,
+                            );
                             return;
                           }
                           ref.read(inquiryItemsProvider.notifier).addTile(
@@ -831,16 +805,6 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                                 boxes: calcResult.boxesNeeded,
                                 customRatePerSqFt: customRate,
                               );
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Added ${calcResult.boxesNeeded} boxes of ${tile.name} to Inquiry',
-                                ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
                           ref
                               .read(inquiryReturnRouteProvider.notifier)
                               .setRoute('${AppConstants.tileDetailRoute}/${tile.id}');

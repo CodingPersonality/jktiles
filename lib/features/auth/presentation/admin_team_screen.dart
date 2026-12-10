@@ -13,6 +13,7 @@ import '../../../core/theme/responsive.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../domain/app_user.dart';
 import 'auth_providers.dart';
 
@@ -94,10 +95,9 @@ class _AdminTeamScreenState extends ConsumerState<AdminTeamScreen> {
               await Clipboard.setData(ClipboardData(text: credsText));
               if (dlgCtx.mounted) {
                 Navigator.of(dlgCtx).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Login credentials copied to clipboard'),
-                  ),
+                TerraSnack.success(
+                  context,
+                  'Login credentials copied to clipboard',
                 );
               }
             },
@@ -142,21 +142,16 @@ class _AdminTeamScreenState extends ConsumerState<AdminTeamScreen> {
             isActive: nextActive,
           );
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              nextActive
-                  ? '${member.name} reactivated'
-                  : '${member.name} deactivated',
-            ),
-          ),
+        TerraSnack.success(
+          context,
+          nextActive
+              ? '${member.name} reactivated'
+              : '${member.name} deactivated',
         );
       }
     } on AppException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     }
   }
@@ -167,17 +162,14 @@ class _AdminTeamScreenState extends ConsumerState<AdminTeamScreen> {
           .read(authControllerProvider.notifier)
           .sendPasswordReset(member.email);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Password reset email sent to ${member.email}'),
-          ),
+        TerraSnack.success(
+          context,
+          'Password reset email sent to ${member.email}',
         );
       }
     } on AppException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     }
   }

@@ -156,6 +156,7 @@ class TestFixtures {
   static List<Override> providerOverrides({
     bool? authGateEnabled,
     List<TileProduct>? customTiles,
+    AppUser? initialUser,
   }) {
     return [
       tileCatalogRepositoryProvider.overrideWithValue(
@@ -168,7 +169,10 @@ class TestFixtures {
         ),
       ),
       authRepositoryProvider.overrideWithValue(
-        PreviewAuthRepository(initialTeamAccounts: teamAccounts),
+        PreviewAuthRepository(
+          initialUser: initialUser,
+          initialTeamAccounts: teamAccounts,
+        ),
       ),
       if (authGateEnabled != null)
         authGateEnabledProvider.overrideWithValue(authGateEnabled),

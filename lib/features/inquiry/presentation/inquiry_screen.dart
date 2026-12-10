@@ -10,6 +10,7 @@ import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../../catalog/presentation/widgets/tile_swatch_preview.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_formatter.dart';
@@ -121,13 +122,11 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     final address = _addressController.text.trim();
 
     if (name.isEmpty || phone.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Please enter customer name and phone number.'),
-          ),
-        );
+      TerraSnack.show(
+        context,
+        'Please enter customer name and phone number.',
+        tone: TerraSnackTone.warning,
+      );
       return;
     }
 
@@ -148,13 +147,10 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
         _phoneController.clear();
         _addressController.clear();
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text('Updated quote (${updated.displayQuoteNumber})'),
-              ),
-            );
+          TerraSnack.success(
+            context,
+            'Updated quote (${updated.displayQuoteNumber})',
+          );
           context.push(AppConstants.inquiryHistoryRoute);
         }
         return;
@@ -170,35 +166,37 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
       _phoneController.clear();
       _addressController.clear();
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                saved.isPendingSync
-                    ? 'Offline: Saved with temporary ID ${saved.displayQuoteNumber}. It will update automatically when online.'
-                    : 'Quote saved (${saved.displayQuoteNumber})',
-              ),
-            ),
+        if (saved.isPendingSync) {
+          TerraSnack.important(
+            context,
+            'Offline: Saved with temporary ID ${saved.displayQuoteNumber}. Updates automatically when online.',
+            tone: TerraSnackTone.warning,
+            actionLabel: 'OK',
           );
+        } else {
+          TerraSnack.important(
+            context,
+            'Quote saved (${saved.displayQuoteNumber})',
+            tone: TerraSnackTone.success,
+            actionLabel: 'Open',
+            onAction: () {
+              if (context.mounted) {
+                context.push(AppConstants.inquiryHistoryRoute);
+              }
+            },
+          );
+        }
       }
     } on AppException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(e.message)));
+        TerraSnack.error(context, e.message);
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Could not save quote. Please check connection and try again.',
-              ),
-            ),
-          );
+        TerraSnack.error(
+          context,
+          'Could not save quote. Please check connection and try again.',
+        );
       }
     } finally {
       if (mounted) {

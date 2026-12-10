@@ -93,6 +93,7 @@ class TileProduct {
     this.customCategory = '',
     this.customFinish = '',
     this.customOptions = const [],
+    this.customRooms = const [],
   });
 
   final String id;
@@ -133,6 +134,28 @@ class TileProduct {
 
   /// Customizable option groups (e.g. "Available Sizes": ["600x600", "600x1200"]).
   final List<TileCustomOption> customOptions;
+
+  /// Admin-defined custom recommended rooms (e.g. "Bedroom", "Pooja Room", "Balcony").
+  final List<String> customRooms;
+
+  List<String> get effectiveRoomLabels {
+    final labels = <String>[];
+    final seen = <String>{};
+    for (final room in rooms) {
+      final key = room.label.trim().toLowerCase();
+      if (seen.add(key)) {
+        labels.add(room.label);
+      }
+    }
+    for (final custom in customRooms) {
+      final trimmed = custom.trim();
+      if (trimmed.isEmpty) continue;
+      if (seen.add(trimmed.toLowerCase())) {
+        labels.add(trimmed);
+      }
+    }
+    return List<String>.unmodifiable(labels);
+  }
 
   String get effectiveCategoryLabel =>
       customCategory.trim().isNotEmpty ? customCategory.trim() : category.label;
@@ -185,6 +208,7 @@ class TileProduct {
     String? customCategory,
     String? customFinish,
     List<TileCustomOption>? customOptions,
+    List<String>? customRooms,
   }) => TileProduct(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -210,5 +234,6 @@ class TileProduct {
     customCategory: customCategory ?? this.customCategory,
     customFinish: customFinish ?? this.customFinish,
     customOptions: customOptions ?? this.customOptions,
+    customRooms: customRooms ?? this.customRooms,
   );
 }

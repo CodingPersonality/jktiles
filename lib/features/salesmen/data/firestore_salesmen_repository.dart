@@ -108,6 +108,32 @@ class FirestoreSalesmenRepository implements SalesmenRepository {
   }
 
   @override
+  Future<void> updateLedgerEntry(SalesmanLedgerEntry entry) async {
+    try {
+      // Use partial update omitting immutable createdByUid/createdAt so
+      // Timestamp sub-microsecond precision stays untouched under Firestore Rules.
+      await _ledgerCol(entry.salesmanId).doc(entry.id.trim()).update({
+        'salesmanId': entry.salesmanId,
+        'entryType': entry.entryType.firestoreValue,
+        'referenceNo': entry.referenceNo.trim(),
+        'customerName': entry.customerName.trim(),
+        'tileSummary': entry.tileSummary.trim(),
+        'totalBoxes': entry.totalBoxes < 0 ? 0 : entry.totalBoxes,
+        'totalSqFt': entry.totalSqFt < 0 ? 0.0 : entry.totalSqFt,
+        'amountInr': entry.amountInr < 0 ? 0.0 : entry.amountInr,
+        'paymentMode': entry.paymentMode.trim(),
+        'notes': entry.notes.trim(),
+        'entryDate': Timestamp.fromDate(entry.entryDate),
+      });
+    } on FirebaseException catch (e) {
+      throw UnexpectedException(
+        e.message ?? 'Could not update ledger entry.',
+        cause: e,
+      );
+    }
+  }
+
+  @override
   Future<void> deleteLedgerEntry({
     required String salesmanId,
     required String entryId,

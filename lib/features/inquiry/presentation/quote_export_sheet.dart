@@ -5,6 +5,7 @@ import 'package:printing/printing.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_pdf_generator.dart';
 
@@ -86,7 +87,6 @@ void showQuoteExportSheet(
                       onPressed: !ready
                           ? null
                           : () async {
-                              final messenger = ScaffoldMessenger.of(context);
                               Navigator.of(sheetContext).pop();
                               try {
                                 await Printing.sharePdf(
@@ -94,15 +94,12 @@ void showQuoteExportSheet(
                                   filename: fileName,
                                 );
                               } catch (_) {
-                                messenger
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Could not open PDF share sheet on this device.',
-                                      ),
-                                    ),
+                                if (context.mounted) {
+                                  TerraSnack.error(
+                                    context,
+                                    'Could not open PDF share sheet on this device.',
                                   );
+                                }
                               }
                             },
                       icon: !ready &&
@@ -131,7 +128,6 @@ void showQuoteExportSheet(
                       onPressed: !ready
                           ? null
                           : () async {
-                              final messenger = ScaffoldMessenger.of(context);
                               Navigator.of(sheetContext).pop();
                               try {
                                 await Printing.layoutPdf(
@@ -139,15 +135,12 @@ void showQuoteExportSheet(
                                   onLayout: (_) async => pdfBytes,
                                 );
                               } catch (_) {
-                                messenger
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Could not open PDF print preview on this device.',
-                                      ),
-                                    ),
+                                if (context.mounted) {
+                                  TerraSnack.error(
+                                    context,
+                                    'Could not open PDF print preview on this device.',
                                   );
+                                }
                               }
                             },
                       icon: const Icon(Icons.print_outlined, size: 18),
@@ -203,18 +196,15 @@ Future<void> _copyAndClose(
   required String text,
   required String message,
 }) async {
-  final messenger = ScaffoldMessenger.of(hostContext);
   Navigator.of(sheetContext).pop();
   try {
     await Clipboard.setData(ClipboardData(text: text));
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (hostContext.mounted) {
+      TerraSnack.success(hostContext, message);
+    }
   } catch (_) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Could not access clipboard.')),
-      );
+    if (hostContext.mounted) {
+      TerraSnack.error(hostContext, 'Could not access clipboard.');
+    }
   }
 }

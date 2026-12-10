@@ -79,6 +79,11 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
           'customFinish': tile.customFinish.trim(),
         if (tile.customOptions.isNotEmpty)
           'customOptions': tile.customOptions.map((o) => o.toMap()).toList(),
+        if (tile.customRooms.isNotEmpty)
+          'customRooms': tile.customRooms
+              .map((r) => r.trim())
+              .where((r) => r.isNotEmpty)
+              .toList(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
       await _firestore.collection('tiles').doc(tile.id).set(payload);
@@ -121,14 +126,20 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
       (f) => f.name == finishName,
       orElse: () => TileFinish.matte,
     );
-    final rooms = roomNames
-        .map(
-          (name) => TileRoom.values.firstWhere(
-            (r) => r.name == name,
-            orElse: () => TileRoom.livingRoom,
-          ),
-        )
-        .toSet()
+    final rooms = <TileRoom>[];
+    for (final name in roomNames) {
+      for (final r in TileRoom.values) {
+        if (r.name == name && !rooms.contains(r)) {
+          rooms.add(r);
+          break;
+        }
+      }
+    }
+
+    final customRooms = (data['customRooms'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
         .toList();
 
     final baseRate =
@@ -153,7 +164,9 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
       name: data['name'] as String? ?? 'Tile',
       sku: data['sku'] as String? ?? id,
       category: category,
-      rooms: rooms.isEmpty ? const [TileRoom.livingRoom] : rooms,
+      rooms: rooms.isEmpty && customRooms.isEmpty
+          ? const [TileRoom.livingRoom]
+          : rooms,
       sizeLabel: data['sizeLabel'] as String? ?? '600x600 mm',
       widthMm: (data['widthMm'] as num?)?.toInt() ?? 600,
       heightMm: (data['heightMm'] as num?)?.toInt() ?? 600,
@@ -174,6 +187,7 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
       customCategory: (data['customCategory'] as String? ?? '').trim(),
       customFinish: (data['customFinish'] as String? ?? '').trim(),
       customOptions: customOptions,
+      customRooms: customRooms,
     );
   }
 }

@@ -9,6 +9,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../data/tile_media_service.dart';
 import '../domain/tile_product.dart';
@@ -57,6 +58,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
   late final TextEditingController _skuController;
   late final TextEditingController _customCategoryController;
   late final TextEditingController _customFinishController;
+  late final TextEditingController _customRoomController;
   late final TextEditingController _widthController;
   late final TextEditingController _heightController;
   late final TextEditingController _tilesPerBoxController;
@@ -70,6 +72,8 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
   late TileFinish _finish;
   late bool _useCustomFinish;
   late Set<TileRoom> _rooms;
+  late List<String> _customRooms;
+  bool _showCustomRoomInput = false;
   late bool _inStock;
   late List<String> _imageUrls;
 
@@ -100,6 +104,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     _customFinishController = TextEditingController(
       text: t?.customFinish ?? '',
     );
+    _customRoomController = TextEditingController();
     _widthController = TextEditingController(text: '${t?.widthMm ?? 600}');
     _heightController = TextEditingController(text: '${t?.heightMm ?? 1200}');
     _tilesPerBoxController = TextEditingController(
@@ -125,6 +130,8 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     _finish = t?.finish ?? TileFinish.glossy;
     _useCustomFinish = (t?.customFinish ?? '').trim().isNotEmpty;
     _rooms = (t?.rooms ?? const [TileRoom.livingRoom]).toSet();
+    _customRooms = List<String>.from(t?.customRooms ?? const []);
+    _showCustomRoomInput = _customRooms.isNotEmpty;
     _inStock = t?.effectiveInStock ?? true;
     _imageUrls = List<String>.from(t?.imageUrls ?? const []);
   }
@@ -135,6 +142,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     _skuController.dispose();
     _customCategoryController.dispose();
     _customFinishController.dispose();
+    _customRoomController.dispose();
     _widthController.dispose();
     _heightController.dispose();
     _tilesPerBoxController.dispose();
@@ -171,7 +179,8 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
       name: _nameController.text.trim(),
       sku: sku,
       category: _category,
-      rooms: _rooms.isEmpty ? const [TileRoom.livingRoom] : _rooms.toList(),
+      rooms: _rooms.toList(),
+      customRooms: List<String>.unmodifiable(_customRooms),
       sizeLabel: TerraFormat.dimensionsMm(widthMm, heightMm),
       widthMm: widthMm,
       heightMm: heightMm,
@@ -197,12 +206,10 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
   Future<void> _uploadFiles(List<XFile> files) async {
     if (files.isEmpty) return;
     if (!isFirebaseAvailable) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Cloud Storage requires live Firebase connection. Use Image URL offline.',
-          ),
-        ),
+      TerraSnack.important(
+        context,
+        'Cloud Storage requires live Firebase connection. Use Image URL offline.',
+        tone: TerraSnackTone.warning,
       );
       return;
     }
@@ -227,15 +234,11 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
         });
       }
       if (mounted && added > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Uploaded $added photo(s) successfully')),
-        );
+        // Photo thumbnails immediately appear in the strip below; no noisy toast needed.
       }
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -248,9 +251,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
       await _uploadFiles(files);
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     }
   }
@@ -263,17 +264,17 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
       }
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     }
   }
 
   Future<void> _addImageUrlDialog() async {
     if (_imageUrls.length >= 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 10 images per tile.')),
+      TerraSnack.show(
+        context,
+        'Maximum 10 images per tile.',
+        tone: TerraSnackTone.warning,
       );
       return;
     }
@@ -330,11 +331,38 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     }
   }
 
+  void _addCustomRoom() {
+    final raw = _customRoomController.text.trim();
+    if (raw.isEmpty) return;
+    final matchedBuiltIn = TileRoom.values.cast<TileRoom?>().firstWhere(
+      (r) => r?.label.toLowerCase() == raw.toLowerCase(),
+      orElse: () => null,
+    );
+    setState(() {
+      if (matchedBuiltIn != null) {
+        _rooms.add(matchedBuiltIn);
+      } else {
+        final alreadyExists = _customRooms.any(
+          (r) => r.toLowerCase() == raw.toLowerCase(),
+        );
+        if (!alreadyExists && _customRooms.length < 10) {
+          _customRooms.add(raw);
+        }
+      }
+      _customRoomController.clear();
+    });
+  }
+
   Future<void> _save() async {
     if (_isSaving || !(_formKey.currentState?.validate() ?? false)) return;
-    if (_rooms.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select at least one room suitability.')),
+    if (_customRoomController.text.trim().isNotEmpty) {
+      _addCustomRoom();
+    }
+    if (_rooms.isEmpty && _customRooms.isEmpty) {
+      TerraSnack.show(
+        context,
+        'Select or add at least one room suitability.',
+        tone: TerraSnackTone.warning,
       );
       return;
     }
@@ -345,16 +373,12 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
       await ref.read(tileCatalogRepositoryProvider).saveTile(tile);
       ref.invalidate(catalogTilesProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Saved ${tile.name}')),
-        );
+        TerraSnack.success(context, 'Saved ${tile.name}');
         context.pop();
       }
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -576,6 +600,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
                 Expanded(
                   child: DropdownButtonFormField<TileCategory?>(
                     initialValue: _useCustomCategory ? null : _category,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Category'),
                     items: [
                       for (final c in TileCategory.values)
@@ -604,6 +629,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
                 Expanded(
                   child: DropdownButtonFormField<TileFinish?>(
                     initialValue: _useCustomFinish ? null : _finish,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Finish'),
                     items: [
                       for (final f in TileFinish.values)
@@ -682,8 +708,53 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
                       });
                     },
                   ),
+                for (final customRoom in _customRooms)
+                  InputChip(
+                    label: Text(customRoom),
+                    selected: true,
+                    onDeleted: () =>
+                        setState(() => _customRooms.remove(customRoom)),
+                    onPressed: () =>
+                        setState(() => _customRooms.remove(customRoom)),
+                  ),
+                FilterChip(
+                  avatar: Icon(
+                    _showCustomRoomInput ? Icons.close_rounded : Icons.add_rounded,
+                    size: 16,
+                  ),
+                  label: Text(_showCustomRoomInput ? 'Hide Other' : 'Other / Custom'),
+                  selected: _showCustomRoomInput,
+                  onSelected: (selected) {
+                    setState(() => _showCustomRoomInput = selected);
+                  },
+                ),
               ],
             ),
+            if (_showCustomRoomInput) ...[
+              const SizedBox(height: AppConstants.spaceSm),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _customRoomController,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _addCustomRoom(),
+                      decoration: const InputDecoration(
+                        labelText: 'Custom Room Name',
+                        hintText: 'e.g. Bedroom, Balcony, Pooja Room, Lobby',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppConstants.spaceSm),
+                  FilledButton.tonalIcon(
+                    onPressed: _addCustomRoom,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Add'),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppConstants.spaceMd),
 
             // Quick Size Presets + Width / Height

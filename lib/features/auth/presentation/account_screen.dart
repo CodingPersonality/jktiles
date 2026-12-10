@@ -8,6 +8,7 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import 'auth_providers.dart';
 
 /// Team Member & Admin Account screen connected to Firebase Auth & Firestore.
@@ -37,16 +38,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       await action();
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Authentication failed. Please try again.'),
-          ),
+        TerraSnack.error(
+          context,
+          'Authentication failed. Please try again.',
         );
       }
     } finally {
@@ -58,10 +56,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (email.isEmpty || !email.contains('@') || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter your team email and password.'),
-        ),
+      TerraSnack.show(
+        context,
+        'Enter your team email and password.',
+        tone: TerraSnackTone.warning,
       );
       return;
     }
@@ -178,9 +176,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     confirmController.dispose();
 
     if (changed == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password updated securely')),
-      );
+      TerraSnack.success(context, 'Password updated securely');
     }
   }
 

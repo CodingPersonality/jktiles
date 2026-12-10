@@ -435,12 +435,14 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
         backgroundColor: colorScheme.inverseSurface,
+        actionTextColor: colorScheme.inversePrimary,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: colorScheme.onInverseSurface,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+          borderRadius: BorderRadius.circular(14),
         ),
       ),
       sliderTheme: SliderThemeData(

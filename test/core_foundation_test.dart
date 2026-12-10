@@ -27,6 +27,7 @@ import 'package:jktiles/features/inquiry/domain/quote_formatter.dart';
 import 'package:jktiles/features/inquiry/domain/quote_pdf_generator.dart';
 import 'package:jktiles/features/salesmen/domain/salesman_models.dart';
 import 'package:jktiles/shared/widgets/error_view.dart';
+import 'package:jktiles/shared/widgets/terra_feedback.dart';
 
 import 'test_fixtures.dart';
 
@@ -1431,6 +1432,230 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Showroom Collection'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'TerraSnack enforces <=3s standard and <=4s important popups with action buttons',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  TextButton(
+                    onPressed: () => TerraSnack.show(
+                      context,
+                      'Standard notice',
+                      duration: const Duration(seconds: 9),
+                    ),
+                    child: const Text('Show Standard'),
+                  ),
+                  TextButton(
+                    onPressed: () => TerraSnack.important(
+                      context,
+                      'Important notice',
+                      duration: const Duration(seconds: 12),
+                    ),
+                    child: const Text('Show Important'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Show Standard'));
+      await tester.pump();
+      final stdSnack = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(stdSnack.duration.inSeconds, lessThanOrEqualTo(3));
+      expect(stdSnack.action, isNull);
+
+      await tester.tap(find.text('Show Important'));
+      await tester.pump();
+      final impSnack = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(impSnack.duration.inSeconds, lessThanOrEqualTo(4));
+      expect(impSnack.action?.label, 'OK');
+    },
+  );
+
+  testWidgets(
+    'Admin adds custom Recommended Room on Tile Form and views it on Tile Detail',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const adminUser = AppUser(
+        id: 'admin-1',
+        name: 'Kunal Admin',
+        email: 'admin@jktiles.co',
+        role: UserRole.team,
+        isAdmin: true,
+        companyName: 'JK Trading Co.',
+        isActive: true,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: TestFixtures.providerOverrides(
+            authGateEnabled: false,
+            initialUser: adminUser,
+          ),
+          child: const JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      final openCatalogBtn = find.text('Admin Catalog Editor');
+      await tester.ensureVisible(openCatalogBtn);
+      await tester.tap(openCatalogBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Add Tile'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Tile Name *'),
+        'Mandir Pearl Onyx',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'SKU Code *'),
+        'JK-MPO-600',
+      );
+
+      final otherRoomChip = find.text('Other / Custom');
+      await tester.ensureVisible(otherRoomChip);
+      await tester.tap(otherRoomChip);
+      await tester.pumpAndSettle();
+
+      final customRoomField = find.widgetWithText(TextField, 'Custom Room Name');
+      await tester.ensureVisible(customRoomField);
+      await tester.enterText(customRoomField, 'Pooja Room');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add').last);
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(InputChip, 'Pooja Room'), findsOneWidget);
+
+      final saveBtn = find.text('Save Tile');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      // Pop back to Catalog and open newly created tile
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Catalog'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mandir Pearl Onyx'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Chip, 'Pooja Room'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Admin Add to Transaction credits Admin record instead of Nitesh/Arjun, and Admin can edit ledger entries',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const adminUser = AppUser(
+        id: 'admin-owner-1',
+        name: 'JK Owner',
+        email: 'owner@jktiles.co',
+        role: UserRole.team,
+        isAdmin: true,
+        companyName: 'JK Trading Co.',
+        isActive: true,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: TestFixtures.providerOverrides(
+            authGateEnabled: false,
+            initialUser: adminUser,
+          ),
+          child: const JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Admin calculates & adds tile to Inquiry, saves quote
+      await tester.tap(find.text('Calacatta Aurelia Gold').first);
+      await tester.pumpAndSettle();
+      final addBtn = find.text('Add 8 Boxes to Inquiry');
+      await tester.ensureVisible(addBtn);
+      await tester.tap(addBtn);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter customer name'),
+        'Admin Direct Buyer',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter phone number'),
+        '9988776655',
+      );
+      final saveQuoteBtn = find.text('Save Quote');
+      await tester.ensureVisible(saveQuoteBtn);
+      await tester.tap(saveQuoteBtn);
+      await tester.pumpAndSettle();
+
+      // Dismiss saved quote SnackBar via its Open button to jump straight to Inquiry History
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final addTxBtn = find.text('Add to Transaction').first;
+      await tester.ensureVisible(addTxBtn);
+      await tester.tap(addTxBtn);
+      await tester.pumpAndSettle();
+
+      // Must default to Admin's own record (JK Owner (Admin)), NOT first salesman (Arjun Rao)
+      expect(find.textContaining('JK Owner (Admin)'), findsOneWidget);
+
+      await tester.tap(find.text('Confirm & Clear Transaction'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cleared · JK Owner (Admin)'), findsOneWidget);
+
+      // Jump to Admin's ledger via SnackBar Open button & verify entry is there + Admin can Edit it
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.byType(CustomScrollView).last,
+        const Offset(0, -550),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Admin Direct Buyer'), findsOneWidget);
+      final editEntryBtn = find.byTooltip('Edit entry').first;
+      await tester.ensureVisible(editEntryBtn);
+      await tester.tap(editEntryBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Ledger Entry'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Customer / Buyer / Site *'),
+        'Admin Direct Buyer Edited',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Amount (INR) *'),
+        '25000',
+      );
+      final saveChangesBtn = find.text('Save Changes');
+      await tester.ensureVisible(saveChangesBtn);
+      await tester.tap(saveChangesBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Admin Direct Buyer Edited'), findsOneWidget);
+      expect(find.textContaining('25,000'), findsWidgets);
     },
   );
 }

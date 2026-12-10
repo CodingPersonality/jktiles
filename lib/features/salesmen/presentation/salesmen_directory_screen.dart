@@ -11,6 +11,7 @@ import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/salesman_models.dart';
 import 'salesmen_providers.dart';
@@ -85,10 +86,9 @@ class _SalesmenDirectoryScreenState
                 onPressed: () async {
                   final saved = await showSalesmanFormSheet(context: context);
                   if (saved && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Salesman added to live directory'),
-                      ),
+                    TerraSnack.success(
+                      context,
+                      'Salesman added to live directory',
                     );
                   }
                 },

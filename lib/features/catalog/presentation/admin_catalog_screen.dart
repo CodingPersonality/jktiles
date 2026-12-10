@@ -10,6 +10,7 @@ import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../../shared/widgets/terra_feedback.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/tile_product.dart';
 import 'admin_tile_form_screen.dart';
@@ -47,9 +48,7 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
       ref.invalidate(catalogTilesProvider);
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     }
   }
@@ -80,15 +79,11 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
       await ref.read(tileCatalogRepositoryProvider).deleteTile(tile.id);
       ref.invalidate(catalogTilesProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Deleted ${tile.name}')),
-        );
+        TerraSnack.success(context, 'Deleted ${tile.name}');
       }
     } on AppException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        TerraSnack.error(context, e.message);
       }
     }
   }
