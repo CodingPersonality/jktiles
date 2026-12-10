@@ -42,7 +42,7 @@ class TerraTypography {
   }
 }
 
-/// Terra Atelier Material 3 themes for JK Tiles & Ceramics across Android & iOS.
+/// Terra Atelier Material 3 themes for JK Trading Co. across Android & iOS.
 class AppTheme {
   const AppTheme._();
 

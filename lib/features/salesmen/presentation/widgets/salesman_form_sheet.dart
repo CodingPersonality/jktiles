@@ -53,7 +53,7 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
       text: p?.code ?? 'JK-SLM-${DateTime.now().millisecond.toString().padLeft(3, '0')}',
     );
     _companyController = TextEditingController(
-      text: p?.companyName ?? 'JK Tiles Co.',
+      text: p?.companyName ?? 'JK Trading Co.',
     );
     _phoneController = TextEditingController(text: p?.phone ?? '');
     _territoryController = TextEditingController(text: p?.territory ?? '');
@@ -198,7 +198,7 @@ class _SalesmanFormSheetState extends ConsumerState<_SalesmanFormSheet> {
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Showroom / Branch',
-                  hintText: 'JK Tiles Co. · Branch',
+                  hintText: 'JK Trading Co. · Branch',
                 ),
               ),
               const SizedBox(height: AppConstants.gutterSm),

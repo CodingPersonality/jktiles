@@ -342,7 +342,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   ),
                   const SizedBox(height: AppConstants.gutterXs),
                   Text(
-                    'Accounts are created exclusively by JK Tiles Co. Admin.',
+                    'Accounts are created exclusively by JK Trading Co. Admin.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

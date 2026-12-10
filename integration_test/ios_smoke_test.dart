@@ -21,7 +21,7 @@ Future<void> _capture(
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('JKtiles iOS Simulator end-to-end smoke walkthrough', (
+  testWidgets('JK Trading Co. iOS Simulator end-to-end smoke walkthrough', (
     WidgetTester tester,
   ) async {
     await app.main();
@@ -30,7 +30,7 @@ void main() {
     // When connected to live Firebase without an active team login, the app
     // must gate access strictly behind the invite-only Team Login screen.
     if (find.text('Team Sign In').evaluate().isNotEmpty) {
-      expect(find.text('JK Tiles Co.'), findsOneWidget);
+      expect(find.text('JK Trading Co.'), findsOneWidget);
       expect(find.text('Salesmen & Team Portal'), findsOneWidget);
       expect(find.text('Register'), findsNothing);
       expect(find.text('Create Account'), findsNothing);
@@ -40,7 +40,7 @@ void main() {
     }
 
     // 1. Catalog tab renders cleanly
-    expect(find.text('JK Tiles Co.'), findsOneWidget);
+    expect(find.text('JK Trading Co.'), findsOneWidget);
     await _capture(binding, '01_catalog_ios');
 
     // 2. Tile Detail with integrated Box Calculator & direct redirect to Inquiry

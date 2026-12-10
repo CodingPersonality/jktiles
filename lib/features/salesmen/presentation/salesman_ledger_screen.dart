@@ -58,6 +58,7 @@ class SalesmanLedgerScreen extends ConsumerStatefulWidget {
 class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
   final _searchController = TextEditingController();
   LedgerEntryFilter _filter = LedgerEntryFilter.all;
+  SalesmanReportPeriod _reportPeriod = SalesmanReportPeriod.weekly;
   String _searchQuery = '';
 
   @override
@@ -148,6 +149,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
     BuildContext context,
     SalesmanProfile profile,
     SalesmanLedgerSummary summary,
+    SalesmanPeriodReports periodReports,
     List<LedgerEntryWithBalance> entries,
   ) async {
     final buf = StringBuffer()
@@ -173,6 +175,16 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
       ..writeln(
         'Volume: ${summary.totalBoxes} boxes (${TerraFormat.sqFt(summary.totalSqFt)})',
       )
+      ..writeln('---')
+      ..writeln('Personal Period Reports:');
+    for (final r in periodReports.all) {
+      buf.writeln(
+        '- ${r.period.label} (${r.rangeLabel}): Sales ${TerraFormat.inr(r.totalSalesInr, decimals: 0)}, '
+        'Collected ${TerraFormat.inr(r.totalPaymentsInr, decimals: 0)}, '
+        '${r.totalBoxes} boxes (${r.saleCount} sales)',
+      );
+    }
+    buf
       ..writeln('---')
       ..writeln('Transactions (${entries.length}):');
 
@@ -317,6 +329,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
 
     final entries = ledgerAsync.value ?? const <SalesmanLedgerEntry>[];
     final (summary, rowsWithBalance) = SalesmanLedgerSummary.compute(entries);
+    final periodReports = SalesmanLedgerSummary.computePeriodReports(entries);
     final filteredRows = rowsWithBalance.where((row) {
       final entry = row.entry;
       final matchesFilter = switch (_filter) {
@@ -364,8 +377,13 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
         actions: [
           IconButton(
             tooltip: 'Statement',
-            onPressed: () =>
-                _openStatementSheet(context, profile, summary, rowsWithBalance),
+            onPressed: () => _openStatementSheet(
+              context,
+              profile,
+              summary,
+              periodReports,
+              rowsWithBalance,
+            ),
             icon: const Icon(Icons.share_rounded),
           ),
           if (isAdmin)
@@ -400,6 +418,13 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
                       profile: profile,
                       summary: summary,
                       semantic: semantic,
+                    ),
+                    const SizedBox(height: AppConstants.gutterMd),
+                    _PersonalReportsCard(
+                      reports: periodReports,
+                      selectedPeriod: _reportPeriod,
+                      semantic: semantic,
+                      onPeriodChanged: (p) => setState(() => _reportPeriod = p),
                     ),
                     const SizedBox(height: AppConstants.gutterMd),
                     Row(
@@ -946,6 +971,238 @@ class _BreakdownStat extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _PersonalReportsCard extends StatelessWidget {
+  const _PersonalReportsCard({
+    required this.reports,
+    required this.selectedPeriod,
+    required this.semantic,
+    required this.onPeriodChanged,
+  });
+
+  final SalesmanPeriodReports reports;
+  final SalesmanReportPeriod selectedPeriod;
+  final TerraSemanticColors semantic;
+  final ValueChanged<SalesmanReportPeriod> onPeriodChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final active = reports.byPeriod(selectedPeriod);
+
+    return TerraCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'PERSONAL REPORTS',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.primary,
+                    letterSpacing: 0.9,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.gutterSm,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(AppConstants.radiusFull),
+                ),
+                child: Text(
+                  active.rangeLabel,
+                  style: TerraTypography.tabular(
+                    theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          Row(
+            children: [
+              for (var i = 0; i < SalesmanReportPeriod.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppConstants.gutterXs),
+                Expanded(
+                  child: _LedgerFilterChip(
+                    label: SalesmanReportPeriod.values[i].label,
+                    selected:
+                        selectedPeriod == SalesmanReportPeriod.values[i],
+                    onTap: () =>
+                        onPeriodChanged(SalesmanReportPeriod.values[i]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          Row(
+            children: [
+              Expanded(
+                child: _BreakdownStat(
+                  label: '${active.period.label} Sales',
+                  value: TerraFormat.inr(active.totalSalesInr, decimals: 0),
+                  subtitle:
+                      '${active.saleCount} ${active.saleCount == 1 ? 'sale' : 'sales'}',
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(width: AppConstants.gutterSm),
+              Expanded(
+                child: _BreakdownStat(
+                  label: 'Collected',
+                  value: TerraFormat.inr(active.totalPaymentsInr, decimals: 0),
+                  subtitle:
+                      '${active.entryCount} ${active.entryCount == 1 ? 'entry' : 'entries'}',
+                  color: semantic.success,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          Row(
+            children: [
+              Expanded(
+                child: _BreakdownStat(
+                  label: 'Period Net',
+                  value: TerraFormat.inr(active.netBalanceInr, decimals: 0),
+                  subtitle:
+                      'Returns/Adj: ${TerraFormat.inr(active.totalReturnsInr + active.totalAdjustmentsInr, decimals: 0)}',
+                  color: active.netBalanceInr > 0
+                      ? semantic.warning
+                      : semantic.success,
+                ),
+              ),
+              const SizedBox(width: AppConstants.gutterSm),
+              Expanded(
+                child: _BreakdownStat(
+                  label: 'Volume Sold',
+                  value: '${active.totalBoxes} boxes',
+                  subtitle: TerraFormat.sqFt(active.totalSqFt),
+                  color: colorScheme.tertiary,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: AppConstants.gutterXl),
+          Text(
+            'Weekly · Monthly · Yearly Overview',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppConstants.gutterXs),
+          for (var i = 0; i < reports.all.length; i++) ...[
+            if (i > 0) const SizedBox(height: 6),
+            _PeriodSummaryRow(
+              report: reports.all[i],
+              selected: selectedPeriod == reports.all[i].period,
+              onTap: () => onPeriodChanged(reports.all[i].period),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PeriodSummaryRow extends StatelessWidget {
+  const _PeriodSummaryRow({
+    required this.report,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SalesmanPeriodReport report;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final semantic = context.terraColors;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppConstants.gutterSm,
+          vertical: AppConstants.gutterSm,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? colorScheme.surfaceContainer
+              : colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppConstants.radiusDefault),
+          border: Border.all(
+            color: selected
+                ? colorScheme.primary.withValues(alpha: 0.55)
+                : colorScheme.outlineVariant,
+          ),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 62,
+              child: Text(
+                report.period.label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: selected ? colorScheme.primary : colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                '${report.totalBoxes} boxes · ${report.saleCount} deals',
+                style: TerraTypography.tabular(
+                  theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: AppConstants.gutterSm),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  TerraFormat.inr(report.totalSalesInr, decimals: 0),
+                  style: TerraTypography.tabular(
+                    theme.textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Paid ${TerraFormat.inr(report.totalPaymentsInr, decimals: 0)}',
+                  style: TerraTypography.tabular(
+                    theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 10,
+                      color: semantic.success,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -257,6 +257,66 @@ class LedgerEntryWithBalance {
   final double runningBalanceInr;
 }
 
+enum SalesmanReportPeriod {
+  weekly('Weekly'),
+  monthly('Monthly'),
+  yearly('Yearly');
+
+  const SalesmanReportPeriod(this.label);
+
+  final String label;
+}
+
+class SalesmanPeriodReport {
+  const SalesmanPeriodReport({
+    required this.period,
+    required this.rangeLabel,
+    required this.totalSalesInr,
+    required this.totalPaymentsInr,
+    required this.totalReturnsInr,
+    required this.totalAdjustmentsInr,
+    required this.netBalanceInr,
+    required this.totalBoxes,
+    required this.totalSqFt,
+    required this.saleCount,
+    required this.entryCount,
+  });
+
+  final SalesmanReportPeriod period;
+  final String rangeLabel;
+  final double totalSalesInr;
+  final double totalPaymentsInr;
+  final double totalReturnsInr;
+  final double totalAdjustmentsInr;
+  final double netBalanceInr;
+  final int totalBoxes;
+  final double totalSqFt;
+  final int saleCount;
+  final int entryCount;
+}
+
+class SalesmanPeriodReports {
+  const SalesmanPeriodReports({
+    required this.weekly,
+    required this.monthly,
+    required this.yearly,
+  });
+
+  final SalesmanPeriodReport weekly;
+  final SalesmanPeriodReport monthly;
+  final SalesmanPeriodReport yearly;
+
+  List<SalesmanPeriodReport> get all => [weekly, monthly, yearly];
+
+  SalesmanPeriodReport byPeriod(SalesmanReportPeriod period) {
+    return switch (period) {
+      SalesmanReportPeriod.weekly => weekly,
+      SalesmanReportPeriod.monthly => monthly,
+      SalesmanReportPeriod.yearly => yearly,
+    };
+  }
+}
+
 class SalesmanLedgerSummary {
   const SalesmanLedgerSummary({
     required this.totalSalesInr,
@@ -299,6 +359,145 @@ class SalesmanLedgerSummary {
   int targetPercent(double monthlyTargetInr) {
     if (monthlyTargetInr <= 0) return 0;
     return ((totalSalesInr / monthlyTargetInr) * 100).round();
+  }
+
+  static const _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static const _fullMonthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static String _shortDayMonth(DateTime d) {
+    final day = d.day.toString().padLeft(2, '0');
+    return '$day ${_monthNames[d.month - 1]}';
+  }
+
+  /// Computes personal Weekly (Mon-Sun), Monthly, and Yearly performance
+  /// reports from a salesman's ledger entries relative to [now].
+  static SalesmanPeriodReports computePeriodReports(
+    List<SalesmanLedgerEntry> entries, {
+    DateTime? now,
+  }) {
+    final ref = now ?? DateTime.now();
+    final weekStart = DateTime(ref.year, ref.month, ref.day)
+        .subtract(Duration(days: ref.weekday - 1));
+    final weekEnd = DateTime(
+      weekStart.year,
+      weekStart.month,
+      weekStart.day + 6,
+      23,
+      59,
+      59,
+      999,
+    );
+
+    final monthStart = DateTime(ref.year, ref.month, 1);
+    final monthEnd = DateTime(ref.year, ref.month + 1, 0, 23, 59, 59, 999);
+
+    final yearStart = DateTime(ref.year, 1, 1);
+    final yearEnd = DateTime(ref.year, 12, 31, 23, 59, 59, 999);
+
+    final weekRange =
+        '${_shortDayMonth(weekStart)} – ${_shortDayMonth(weekEnd)} ${weekEnd.year}';
+    final monthRange = '${_fullMonthNames[ref.month - 1]} ${ref.year}';
+    final yearRange = 'Year ${ref.year}';
+
+    SalesmanPeriodReport summarizePeriod(
+      SalesmanReportPeriod period,
+      String rangeLabel,
+      DateTime start,
+      DateTime end,
+    ) {
+      double sales = 0;
+      double payments = 0;
+      double returns = 0;
+      double adjustments = 0;
+      double net = 0;
+      int boxes = 0;
+      double sqFt = 0;
+      int saleCount = 0;
+      int entryCount = 0;
+
+      for (final e in entries) {
+        if (e.entryDate.isBefore(start) || e.entryDate.isAfter(end)) continue;
+        entryCount++;
+        switch (e.entryType) {
+          case LedgerEntryType.sale:
+            sales += e.amountInr;
+            boxes += e.totalBoxes;
+            sqFt += e.totalSqFt;
+            saleCount++;
+          case LedgerEntryType.payment:
+            payments += e.amountInr;
+          case LedgerEntryType.returnCredit:
+            returns += e.amountInr;
+            boxes = (boxes - e.totalBoxes).clamp(0, 1 << 30);
+            sqFt = (sqFt - e.totalSqFt).clamp(0.0, double.infinity);
+          case LedgerEntryType.adjustment:
+            adjustments += e.amountInr;
+        }
+        net += e.signedImpact;
+      }
+
+      return SalesmanPeriodReport(
+        period: period,
+        rangeLabel: rangeLabel,
+        totalSalesInr: sales,
+        totalPaymentsInr: payments,
+        totalReturnsInr: returns,
+        totalAdjustmentsInr: adjustments,
+        netBalanceInr: net,
+        totalBoxes: boxes,
+        totalSqFt: sqFt,
+        saleCount: saleCount,
+        entryCount: entryCount,
+      );
+    }
+
+    return SalesmanPeriodReports(
+      weekly: summarizePeriod(
+        SalesmanReportPeriod.weekly,
+        weekRange,
+        weekStart,
+        weekEnd,
+      ),
+      monthly: summarizePeriod(
+        SalesmanReportPeriod.monthly,
+        monthRange,
+        monthStart,
+        monthEnd,
+      ),
+      yearly: summarizePeriod(
+        SalesmanReportPeriod.yearly,
+        yearRange,
+        yearStart,
+        yearEnd,
+      ),
+    );
   }
 
   /// Computes cumulative summary and running balances (returned newest-first).

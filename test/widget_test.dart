@@ -17,7 +17,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('JK Tiles Co.'), findsOneWidget);
+    expect(find.text('JK Trading Co.'), findsOneWidget);
     expect(find.text('No Tiles in Catalog Yet'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsNothing);
 
@@ -39,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Catalog tab renders tiles without a separate Calculator tab
-    expect(find.text('JK Tiles Co.'), findsOneWidget);
+    expect(find.text('JK Trading Co.'), findsOneWidget);
     expect(find.text('Calacatta Aurelia Gold'), findsOneWidget);
     expect(find.text('Calculator'), findsNothing);
 

@@ -8,7 +8,7 @@ import '../domain/app_user.dart';
 import 'auth_repository.dart';
 
 /// Firebase Authentication + Firestore `users/{uid}` implementation strictly
-/// locked down for Admin-provisioned JK Tiles Co. salesmen & team accounts.
+/// locked down for Admin-provisioned JK Trading Co. salesmen & team accounts.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository({
     FirebaseAuth? auth,
@@ -87,7 +87,7 @@ class FirebaseAuthRepository implements AuthRepository {
           : (user.email ?? 'Admin'),
       email: user.email ?? '',
       role: UserRole.team,
-      companyName: 'JK Tiles Co. · Admin',
+      companyName: 'JK Trading Co. · Admin',
       isPreviewSession: false,
       isAdmin: true,
       isActive: true,
@@ -118,7 +118,7 @@ class FirebaseAuthRepository implements AuthRepository {
         if (!isAdmin) {
           await _auth.signOut();
           throw const AuthException(
-            'Account not authorized. Ask JK Tiles Co. Admin to create your access.',
+            'Account not authorized. Ask JK Trading Co. Admin to create your access.',
           );
         }
         return AppUser(
@@ -128,7 +128,7 @@ class FirebaseAuthRepository implements AuthRepository {
               : cleanEmail.split('@').first,
           email: user.email ?? cleanEmail,
           role: UserRole.team,
-          companyName: 'JK Tiles Co. · Admin',
+          companyName: 'JK Trading Co. · Admin',
           isPreviewSession: false,
           isAdmin: true,
           isActive: true,
@@ -144,7 +144,7 @@ class FirebaseAuthRepository implements AuthRepository {
       if (!profile.isActive && !isAdmin) {
         await _auth.signOut();
         throw const AuthException(
-          'Your account is currently deactivated. Contact JK Tiles Co. Admin.',
+          'Your account is currently deactivated. Contact JK Trading Co. Admin.',
         );
       }
 
@@ -291,7 +291,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
     final cleanName = name.trim();
     final cleanEmail = email.trim().toLowerCase();
-    final cleanCompany = _cleanOptional(companyName) ?? 'JK Tiles Co.';
+    final cleanCompany = _cleanOptional(companyName) ?? 'JK Trading Co.';
     final cleanCode =
         _cleanOptional(salesmanCode)?.toUpperCase() ??
         'JK-SLM-${DateTime.now().millisecond.toString().padLeft(3, '0')}';
@@ -489,7 +489,7 @@ class FirebaseAuthRepository implements AuthRepository {
       'invalid-credential' =>
         'Incorrect email or password.',
       'user-disabled' =>
-        'This login has been disabled. Contact JK Tiles Co. Admin.',
+        'This login has been disabled. Contact JK Trading Co. Admin.',
       'too-many-requests' =>
         'Too many sign-in attempts. Please wait a few minutes and try again.',
       'email-already-in-use' =>

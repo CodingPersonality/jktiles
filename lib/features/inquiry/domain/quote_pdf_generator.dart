@@ -1,12 +1,14 @@
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../core/utils/terra_format.dart';
+import '../../catalog/data/tile_media_service.dart';
 import 'inquiry_item.dart';
 
 /// Generates the JK Trading Co. architectural A4 Quotation PDF with dynamic
-/// client details, 7-column materials table, CGST/SGST split, and UPI QR.
+/// client details, 8-column materials table with product image, CGST/SGST split, and UPI QR.
 class QuotePdfGenerator {
   const QuotePdfGenerator._();
 
@@ -57,11 +59,13 @@ class QuotePdfGenerator {
       '<svg viewBox="0 0 24 24"><path fill="#604630" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>';
   static const _bankSvg =
       '<svg viewBox="0 0 24 24"><path fill="#604630" d="M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zM11.5 1 2 6v2h19V6l-9.5-5z"/></svg>';
+  static const _imagePlaceholderSvg =
+      '<svg viewBox="0 0 24 24"><path fill="#81756C" d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
 
   /// Safe filename for sharing via Android/iOS native share sheets.
   static String buildFileName(String quoteCode) {
     final safe = quoteCode.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
-    return 'JKtiles_$safe.pdf';
+    return 'JK_Trading_Co_$safe.pdf';
   }
 
   /// Generates valid A4 Landscape PDF bytes matching the JK Trading Co. template.
@@ -79,6 +83,8 @@ class QuotePdfGenerator {
     bool loadBundledAssets = true,
     bool isSampleQuotation = false,
     String? disclaimerText,
+    Map<String, Uint8List>? resolvedImages,
+    bool resolveNetworkImages = true,
   }) async {
     pw.Font? displayFont;
     pw.Font? regularFont;
@@ -143,12 +149,18 @@ class QuotePdfGenerator {
         phone.trim().isEmpty ? 'Not provided' : phone.trim();
     final displayAddress = _resolveCustomerAddress(site: site, notes: notes);
 
+    final resolvedItemImages = await _resolvePdfImages(
+      items,
+      providedImages: resolvedImages,
+      resolveNetworkImages: resolveNetworkImages,
+    );
+
     final itemChunks = <({int startIndex, List<InquiryItem> rows})>[];
     if (items.isEmpty) {
       itemChunks.add((startIndex: 0, rows: const []));
     } else {
-      const firstPageMaxRows = 6;
-      const nextPageMaxRows = 9;
+      const firstPageMaxRows = 5;
+      const nextPageMaxRows = 8;
       var cursor = 0;
       while (cursor < items.length) {
         final limit = cursor == 0 ? firstPageMaxRows : nextPageMaxRows;
@@ -473,13 +485,14 @@ class QuotePdfGenerator {
                         pw.BorderSide(color: _border, width: 0.6),
                   ),
                   columnWidths: const {
-                    0: pw.FlexColumnWidth(0.65),
-                    1: pw.FlexColumnWidth(2.6),
-                    2: pw.FlexColumnWidth(1.3),
+                    0: pw.FlexColumnWidth(0.55),
+                    1: pw.FlexColumnWidth(0.85),
+                    2: pw.FlexColumnWidth(2.35),
                     3: pw.FlexColumnWidth(1.15),
-                    4: pw.FlexColumnWidth(1.5),
-                    5: pw.FlexColumnWidth(1.05),
-                    6: pw.FlexColumnWidth(1.3),
+                    4: pw.FlexColumnWidth(1.05),
+                    5: pw.FlexColumnWidth(1.30),
+                    6: pw.FlexColumnWidth(0.95),
+                    7: pw.FlexColumnWidth(1.25),
                   },
                   children: [
                     pw.TableRow(
@@ -487,6 +500,11 @@ class QuotePdfGenerator {
                       children: [
                         _headerCell(
                           'S.No.',
+                          baseBold,
+                          align: pw.TextAlign.center,
+                        ),
+                        _headerCell(
+                          'Image',
                           baseBold,
                           align: pw.TextAlign.center,
                         ),
@@ -518,6 +536,8 @@ class QuotePdfGenerator {
                       _buildMaterialRow(
                         serial: itemChunks[c].startIndex + i + 1,
                         item: itemChunks[c].rows[i],
+                        rowImage:
+                            resolvedItemImages[itemChunks[c].startIndex + i],
                         shaded: (itemChunks[c].startIndex + i).isOdd,
                         baseRegular: baseRegular,
                         baseBold: baseBold,
@@ -1032,6 +1052,7 @@ class QuotePdfGenerator {
   static pw.TableRow _buildMaterialRow({
     required int serial,
     required InquiryItem item,
+    required pw.MemoryImage? rowImage,
     required bool shaded,
     required pw.Font baseRegular,
     required pw.Font baseBold,
@@ -1044,13 +1065,41 @@ class QuotePdfGenerator {
 
     return pw.TableRow(
       decoration: pw.BoxDecoration(color: shaded ? _lowCard : _whiteBg),
+      verticalAlignment: pw.TableCellVerticalAlignment.middle,
       children: [
         pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: pw.Text(
             '$serial',
             textAlign: pw.TextAlign.center,
             style: pw.TextStyle(font: baseBold, fontSize: 9.5, color: _ink),
+          ),
+        ),
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: pw.Center(
+            child: pw.Container(
+              width: 34,
+              height: 34,
+              decoration: pw.BoxDecoration(
+                color: _lowCard,
+                borderRadius: pw.BorderRadius.circular(4),
+                border: pw.Border.all(color: _border, width: 0.7),
+              ),
+              child: rowImage != null
+                  ? pw.ClipRRect(
+                      horizontalRadius: 3.5,
+                      verticalRadius: 3.5,
+                      child: pw.Image(rowImage, fit: pw.BoxFit.cover),
+                    )
+                  : pw.Center(
+                      child: pw.SvgImage(
+                        svg: _imagePlaceholderSvg,
+                        width: 14,
+                        height: 14,
+                      ),
+                    ),
+            ),
           ),
         ),
         pw.Padding(
@@ -1202,6 +1251,71 @@ class QuotePdfGenerator {
         ),
       ],
     );
+  }
+
+  static Future<Map<int, pw.MemoryImage?>> _resolvePdfImages(
+    List<InquiryItem> items, {
+    Map<String, Uint8List>? providedImages,
+    bool resolveNetworkImages = true,
+  }) async {
+    final decodedCache = <String, pw.MemoryImage?>{};
+    final resolved = <int, pw.MemoryImage?>{};
+
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      final source = item.tile.imageUrls.isNotEmpty
+          ? item.tile.imageUrls.first.trim()
+          : '';
+      final cacheKey = source.isNotEmpty ? source : item.tile.id;
+
+      if (cacheKey.isNotEmpty && decodedCache.containsKey(cacheKey)) {
+        resolved[i] = decodedCache[cacheKey];
+        continue;
+      }
+
+      Uint8List? rawBytes = providedImages?[item.tile.id];
+      if (rawBytes == null && source.isNotEmpty) {
+        rawBytes = providedImages?[source];
+      }
+
+      if (rawBytes == null && source.isNotEmpty) {
+        rawBytes = await TileMediaService.resolveMediaBytes(source);
+        if (rawBytes == null &&
+            resolveNetworkImages &&
+            (source.startsWith('https://') || source.startsWith('http://'))) {
+          try {
+            final uri = Uri.tryParse(source);
+            if (uri != null) {
+              final resp = await http
+                  .get(uri)
+                  .timeout(const Duration(seconds: 4));
+              if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
+                rawBytes = resp.bodyBytes;
+              }
+            }
+          } catch (_) {
+            // Gracefully use placeholder frame when offline or unreachable.
+          }
+        }
+      }
+
+      pw.MemoryImage? memImg;
+      if (rawBytes != null && rawBytes.isNotEmpty) {
+        try {
+          // Probe decode before PDF assembly so corrupt or unsupported (e.g. WebP)
+          // bytes never abort `doc.save()` and instead fall back to the empty frame.
+          PdfImage.file(PdfDocument(), bytes: rawBytes);
+          memImg = pw.MemoryImage(rawBytes);
+        } catch (_) {
+          memImg = null;
+        }
+      }
+      if (cacheKey.isNotEmpty) {
+        decodedCache[cacheKey] = memImg;
+      }
+      resolved[i] = memImg;
+    }
+    return resolved;
   }
 
   static Future<pw.Font?> _tryLoadFont(String assetPath) async {

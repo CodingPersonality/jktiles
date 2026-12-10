@@ -1,4 +1,4 @@
-/// Base exception type for controlled, user-safe failures across JKtiles.
+/// Base exception type for controlled, user-safe failures across JK Trading Co.
 sealed class AppException implements Exception {
   const AppException(this.message, {this.cause});
 

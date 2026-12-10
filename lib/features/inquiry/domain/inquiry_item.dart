@@ -62,6 +62,7 @@ class InquiryItem {
     'primaryColorHex': tile.primaryColorHex,
     'veinColorHex': tile.veinColorHex,
     'boxes': boxes,
+    if (tile.imageUrls.isNotEmpty) 'imageUrl': tile.imageUrls.first,
     if (customRatePerSqFt != null) 'customRatePerSqFt': customRatePerSqFt,
     if (customSqFt != null) 'customSqFt': customSqFt,
   };
@@ -72,6 +73,7 @@ class InquiryItem {
       (f) => f.name == finishName,
       orElse: () => TileFinish.matte,
     );
+    final rawImageUrl = (json['imageUrl'] as String?)?.trim() ?? '';
     final tile = TileProduct(
       id: json['tileId'] as String? ?? '',
       name: json['tileName'] as String? ?? 'Tile',
@@ -91,6 +93,7 @@ class InquiryItem {
       primaryColorHex: (json['primaryColorHex'] as num?)?.toInt() ?? 0xFFF3EFE6,
       veinColorHex: (json['veinColorHex'] as num?)?.toInt() ?? 0xFF7A5E46,
       description: '',
+      imageUrls: rawImageUrl.isEmpty ? const [] : [rawImageUrl],
     );
     return InquiryItem(
       tile: tile,

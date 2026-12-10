@@ -103,7 +103,7 @@ class PreviewAuthRepository implements AuthRepository {
       name: derivedName.isEmpty ? 'Salesman' : derivedName,
       email: trimmedEmail,
       role: UserRole.salesman,
-      companyName: 'JK Tiles Co.',
+      companyName: 'JK Trading Co.',
       isPreviewSession: true,
       isActive: true,
     );

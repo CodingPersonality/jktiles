@@ -1,6 +1,6 @@
-# jktiles
+# JK Trading Co.
 
-A new Flutter project.
+Mobile showroom catalog, quotation PDF generator, and salesman sales ledger application for JK Trading Co. (Bengaluru).
 
 ## Getting Started
 

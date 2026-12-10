@@ -46,24 +46,21 @@ void showQuoteExportSheet(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Quote Export Preview',
-                    style: Theme.of(sheetContext).textTheme.headlineMedium,
-                  ),
-                ),
-                const SizedBox(width: AppConstants.gutterSm),
-                TerraMonoBadge(text: fileName),
-              ],
+            Text(
+              'Quote Export Preview',
+              style: Theme.of(sheetContext).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: AppConstants.gutterXs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TerraMonoBadge(text: fileName),
             ),
             const SizedBox(height: AppConstants.gutterMd),
             TerraCard(
               tone: TerraCardTone.container,
               padding: const EdgeInsets.all(AppConstants.gutterMd),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 200),
+                constraints: const BoxConstraints(maxHeight: 156),
                 child: SingleChildScrollView(
                   child: SelectableText(
                     summaryText,

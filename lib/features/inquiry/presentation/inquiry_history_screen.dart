@@ -8,6 +8,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../catalog/domain/tile_product.dart';
+import '../../catalog/presentation/catalog_providers.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_formatter.dart';
 import '../domain/quote_pdf_generator.dart';
@@ -95,6 +97,28 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
     return '';
   }
 
+  List<InquiryItem> _enrichItemsWithCatalogImages(List<InquiryItem> items) {
+    final catalogTiles =
+        ref.read(catalogTilesProvider).value ?? const <TileProduct>[];
+    if (catalogTiles.isEmpty) return items;
+
+    final byId = {for (final t in catalogTiles) t.id: t};
+    final bySku = {for (final t in catalogTiles) t.sku.toLowerCase(): t};
+
+    return items.map((item) {
+      if (item.tile.imageUrls.isNotEmpty) return item;
+      final matched =
+          byId[item.tile.id] ?? bySku[item.tile.sku.toLowerCase()];
+      if (matched == null || matched.imageUrls.isEmpty) return item;
+      return InquiryItem(
+        tile: item.tile.copyWith(imageUrls: matched.imageUrls),
+        boxes: item.boxes,
+        customRatePerSqFt: item.customRatePerSqFt,
+        customSqFt: item.customSqFt,
+      );
+    }).toList(growable: false);
+  }
+
   Future<void> _viewSubmissionPdf(
     BuildContext context,
     InquirySubmission entry,
@@ -104,11 +128,12 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
     final code = entry.displayQuoteNumber;
     final address = _extractAddress(entry.notes);
     final fileName = QuotePdfGenerator.buildFileName(code);
+    final enrichedItems = _enrichItemsWithCatalogImages(entry.items);
 
     try {
       final pdfBytes = await QuotePdfGenerator.generate(
         quoteCode: code,
-        items: entry.items,
+        items: enrichedItems,
         contactName: entry.contactName,
         phone: entry.phone,
         site: address,
@@ -141,24 +166,25 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
   void _shareSubmission(BuildContext context, InquirySubmission entry) {
     final code = entry.displayQuoteNumber;
     final address = _extractAddress(entry.notes);
-    final total = entry.items.fold<double>(
+    final enrichedItems = _enrichItemsWithCatalogImages(entry.items);
+    final total = enrichedItems.fold<double>(
       0.0,
       (sum, item) => sum + item.estimatedCost,
     );
     final summaryText = QuoteFormatter.formatTextSummary(
-      items: entry.items,
+      items: enrichedItems,
       total: total,
       contactName: entry.contactName,
       phone: entry.phone,
       notes: entry.notes,
       quoteNumber: code,
     );
-    final csvText = QuoteFormatter.formatCsv(items: entry.items);
+    final csvText = QuoteFormatter.formatCsv(items: enrichedItems);
 
     showQuoteExportSheet(
       context,
       quoteCode: code,
-      items: entry.items,
+      items: enrichedItems,
       contactName: entry.contactName,
       phone: entry.phone,
       address: address,

@@ -43,7 +43,7 @@ class ErrorHandler {
   }) {
     developer.log(
       error.toString(),
-      name: context ?? 'JKtiles.Error',
+      name: context ?? 'JKTradingCo.Error',
       error: error,
       stackTrace: stackTrace,
     );

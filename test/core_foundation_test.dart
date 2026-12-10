@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,7 +145,7 @@ void main() {
       total: 4 * tile.coverageSqFtPerBox * 110,
       contactName: 'Apex Studio',
     );
-    expect(text, contains('JK Tiles Co. Quote Summary'));
+    expect(text, contains('JK Trading Co. Quote Summary'));
     expect(text, isNot(contains('(Dealer)')));
     expect(text, contains(tile.sku));
     expect(text, contains('110.00/sq.ft'));
@@ -609,7 +610,9 @@ void main() {
     expect(find.text('Quote Export Preview'), findsOneWidget);
     expect(find.text('Share PDF'), findsOneWidget);
     expect(find.text('Preview / Print PDF'), findsOneWidget);
-    await tester.tap(find.text('Copy Text'));
+    final copyTextBtn = find.text('Copy Text');
+    await tester.ensureVisible(copyTextBtn);
+    await tester.tap(copyTextBtn);
     await tester.pumpAndSettle();
 
     // Save Quote -> clears Inquiry and stores in Inquiry History
@@ -721,9 +724,13 @@ void main() {
 
     expect(
       QuotePdfGenerator.buildFileName('QT-2026-041'),
-      'JKtiles_QT-2026-041.pdf',
+      'JK_Trading_Co_QT-2026-041.pdf',
     );
 
+    final tinyPng = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+    final invalidImgBytes = Uint8List.fromList([0x52, 0x49, 0x46, 0x46, 0x00]);
     final bytes = await QuotePdfGenerator.generate(
       quoteCode: 'QT-2026-041',
       items: items,
@@ -735,6 +742,11 @@ void main() {
       gstPercent: 18,
       statusLabel: 'Estimate',
       loadBundledAssets: false,
+      resolvedImages: {
+        tiles[0].id: tinyPng,
+        tiles[1].id: invalidImgBytes,
+      },
+      resolveNetworkImages: false,
     );
 
     expect(bytes.length, greaterThan(500));
@@ -851,6 +863,53 @@ void main() {
       60000,
       100000,
     ]);
+
+    // Personal Weekly / Monthly / Yearly breakdown relative to Dec 10, 2026
+    final periodEntries = [
+      ...entries, // Dec 1, Dec 5, Dec 6 (same month, prior week)
+      SalesmanLedgerEntry(
+        id: '4',
+        salesmanId: 'slm-1',
+        entryType: LedgerEntryType.sale,
+        referenceNo: 'INV-WK-1',
+        customerName: 'This Week Builder',
+        tileSummary: 'Carrara',
+        totalBoxes: 10,
+        totalSqFt: 155,
+        amountInr: 22000,
+        paymentMode: 'UPI',
+        notes: '',
+        createdByUid: 'u1',
+        entryDate: DateTime(2026, 12, 9),
+        createdAt: DateTime(2026, 12, 9),
+      ),
+      SalesmanLedgerEntry(
+        id: '5',
+        salesmanId: 'slm-1',
+        entryType: LedgerEntryType.sale,
+        referenceNo: 'INV-YR-1',
+        customerName: 'Early Year Builder',
+        tileSummary: 'Onyx',
+        totalBoxes: 20,
+        totalSqFt: 310,
+        amountInr: 50000,
+        paymentMode: 'NEFT',
+        notes: '',
+        createdByUid: 'u1',
+        entryDate: DateTime(2026, 3, 15),
+        createdAt: DateTime(2026, 3, 15),
+      ),
+    ];
+    final reports = SalesmanLedgerSummary.computePeriodReports(
+      periodEntries,
+      now: DateTime(2026, 12, 10),
+    );
+    expect(reports.weekly.totalSalesInr, 22000);
+    expect(reports.weekly.totalBoxes, 10);
+    expect(reports.monthly.totalSalesInr, 122000);
+    expect(reports.monthly.totalPaymentsInr, 40000);
+    expect(reports.yearly.totalSalesInr, 172000);
+    expect(reports.yearly.totalBoxes, 75);
   });
 
   testWidgets(
@@ -869,8 +928,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // App name updated cleanly to JK Tiles Co.
-      expect(find.text('JK Tiles Co.'), findsOneWidget);
+      // App name updated cleanly to JK Trading Co.
+      expect(find.text('JK Trading Co.'), findsOneWidget);
 
       // Navigate to Salesmen tab
       await tester.tap(find.text('Salesmen'));
@@ -909,14 +968,24 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ACCOUNT BALANCE'), findsOneWidget);
+      expect(find.text('PERSONAL REPORTS'), findsOneWidget);
+      expect(find.text('Weekly'), findsAtLeastNWidgets(1));
+      expect(find.text('Monthly'), findsAtLeastNWidgets(1));
+      expect(find.text('Yearly'), findsAtLeastNWidgets(1));
+      final monthlyPill = find.text('Monthly').first;
+      await tester.ensureVisible(monthlyPill);
+      await tester.tap(monthlyPill);
+      await tester.pumpAndSettle();
+
+      final customScroll = find.byType(CustomScrollView).last;
+      await tester.drag(customScroll, const Offset(0, -450));
+      await tester.pumpAndSettle();
       expect(find.text('RCP-2026-109'), findsOneWidget);
-      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -350));
+      await tester.drag(customScroll, const Offset(0, -350));
       await tester.pumpAndSettle();
       expect(find.text('INV-2026-412'), findsOneWidget);
 
       // Record a new live ledger sale entry
-      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 350));
-      await tester.pumpAndSettle();
       final addEntryBtn = find.text('Add Entry');
       await tester.ensureVisible(addEntryBtn);
       await tester.tap(addEntryBtn);
@@ -936,8 +1005,7 @@ void main() {
       await tester.tap(saveEntryBtn);
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -180));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Babusapalya Project'));
       expect(find.text('Babusapalya Project'), findsOneWidget);
     },
   );

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Terra Atelier color palette for JK Tiles & Ceramics (light & dark themes).
+/// Terra Atelier color palette for JK Trading Co. (light & dark themes).
 class AppColors {
   const AppColors._();
 

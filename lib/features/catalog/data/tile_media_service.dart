@@ -185,7 +185,7 @@ class TileMediaService {
   /// Formats crisp WhatsApp/client product details for a [TileProduct].
   static String formatShareCaption(TileProduct tile) {
     final buf = StringBuffer()
-      ..writeln('*JK Tiles Co.* — Product Specification')
+      ..writeln('*JK Trading Co.* — Product Specification')
       ..writeln('*${tile.name}* (${tile.sku})');
     if (tile.brand.isNotEmpty) {
       buf.writeln('Brand / Collection: ${tile.brand}');

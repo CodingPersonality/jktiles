@@ -171,7 +171,7 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
     required double customRate,
   }) {
     final buffer = StringBuffer()
-      ..writeln('JK Tiles Co. — Sample Quotation')
+      ..writeln('JK Trading Co. — Sample Quotation')
       ..writeln('DISCLAIMER: This is a sample quotation, not a final quotation.')
       ..writeln('Material: ${tile.name} (${tile.sku})')
       ..writeln('Rate: ${TerraFormat.inr(customRate)}/sq.ft')

@@ -13,7 +13,7 @@ import 'auth_providers.dart';
 /// Mandatory invite-only team login screen shown when unauthenticated.
 ///
 /// Self-registration and guest access are intentionally omitted: only accounts
-/// provisioned by a JK Tiles Co. Admin can authenticate.
+/// provisioned by a JK Trading Co. Admin can authenticate.
 class TeamLoginScreen extends ConsumerStatefulWidget {
   const TeamLoginScreen({super.key});
 
@@ -274,7 +274,7 @@ class _TeamLoginScreenState extends ConsumerState<TeamLoginScreen> {
               const SizedBox(width: AppConstants.gutterSm),
               Expanded(
                 child: Text(
-                  'Internal Company App: Self-registration and guest browsing are disabled. Ask JK Tiles Co. Admin to set up your salesman or team login.',
+                  'Internal Company App: Self-registration and guest browsing are disabled. Ask JK Trading Co. Admin to set up your salesman or team login.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),

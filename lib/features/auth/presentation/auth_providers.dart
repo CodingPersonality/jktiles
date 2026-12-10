@@ -130,7 +130,7 @@ class AuthController extends Notifier<AppUser?> {
     state = AppUser(
       id: 'preview-${role.name}',
       name: isAdmin
-          ? 'JK Tiles Co. Admin'
+          ? 'JK Trading Co. Admin'
           : (role == UserRole.dealer
                 ? 'Partner Studio'
                 : (role == UserRole.team ? 'Team Member' : 'Salesman')),
@@ -143,8 +143,8 @@ class AuthController extends Notifier<AppUser?> {
                       : 'salesman@jktiles.co')),
       role: role,
       companyName: (role == UserRole.dealer || role == UserRole.team)
-          ? 'JK Tiles Co. · Team'
-          : 'JK Tiles Co. · Salesman',
+          ? 'JK Trading Co. · Team'
+          : 'JK Trading Co. · Salesman',
       isPreviewSession: true,
       isAdmin: isAdmin,
       isActive: true,

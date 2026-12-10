@@ -17,7 +17,7 @@ import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
 
-/// Main JK Tiles & Ceramics catalog screen with search, attribute filters,
+/// Main JK Trading Co. catalog screen with search, attribute filters,
 /// and Terra Atelier editorial card hierarchy.
 class CatalogScreen extends ConsumerStatefulWidget {
   const CatalogScreen({super.key});

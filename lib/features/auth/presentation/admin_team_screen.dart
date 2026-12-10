@@ -193,7 +193,7 @@ class _AdminTeamScreenState extends ConsumerState<AdminTeamScreen> {
         body: const ErrorView(
           title: 'Admin Access Required',
           message:
-              'Only authorized JK Tiles Co. Admins can view or create salesman and team logins.',
+              'Only authorized JK Trading Co. Admins can view or create salesman and team logins.',
         ),
       );
     }

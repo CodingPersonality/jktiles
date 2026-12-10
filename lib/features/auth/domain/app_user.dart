@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Account roles supported by JK Tiles Co. internal platform.
+/// Account roles supported by JK Trading Co. internal platform.
 enum UserRole {
   salesman('Salesman', 'Browse catalog, estimate quotes & track live sales ledger'),
   team('Company Team', 'Internal office & management access with trade cost rates'),
@@ -23,7 +23,7 @@ enum UserRole {
   }
 }
 
-/// Authenticated (or preview-mode) team user profile for JK Tiles Co.
+/// Authenticated (or preview-mode) team user profile for JK Trading Co.
 @immutable
 class AppUser {
   const AppUser({

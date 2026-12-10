@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
-  <title>JK Tiles Co. — Account Recovery</title>
+  <title>JK Trading Co. — Account Recovery</title>
   <style>
     :root {
       --bg: #F7F3EE;
@@ -187,7 +187,7 @@
 <body>
   <main class="shell">
     <header class="brand">
-      <h1 class="brand-title">JK Tiles Co.</h1>
+      <h1 class="brand-title">JK Trading Co.</h1>
       <span class="brand-sub">Salesmen &amp; Team Security</span>
     </header>
 
@@ -196,14 +196,14 @@
       <div class="spinner" aria-hidden="true"></div>
       <h2 style="text-align:center;">Verifying Security Link</h2>
       <p class="desc" style="text-align:center; margin-bottom:0;">
-        Checking your one-time token with JK Tiles Co. authentication servers...
+        Checking your one-time token with JK Trading Co. authentication servers...
       </p>
     </section>
 
     <!-- Reset Password Form Panel -->
     <section id="panel-reset" class="card hidden">
       <h2>Set New Password</h2>
-      <p class="desc">Create a strong password for your JK Tiles Co. account.</p>
+      <p class="desc">Create a strong password for your JK Trading Co. account.</p>
 
       <div id="verified-email-box" class="email-chip hidden">
         Account: <strong id="verified-email"></strong>
@@ -244,7 +244,7 @@
       <div class="alert success" id="success-banner">Password updated securely.</div>
       <h2 id="success-title">Password Reset Complete</h2>
       <p class="desc" id="success-desc" style="margin-bottom:0;">
-        Return to the <strong>JK Tiles Co.</strong> mobile app and sign in using your email and your new password. You can now close this window.
+        Return to the <strong>JK Trading Co.</strong> mobile app and sign in using your email and your new password. You can now close this window.
       </p>
     </section>
 
@@ -253,7 +253,7 @@
       <h2>Link Could Not Be Verified</h2>
       <div id="fatal-error" class="alert error"></div>
       <p class="desc">
-        If your email client altered the link, paste the full reset URL or reset code below, or tap <strong>Forgot Password?</strong> inside the JK Tiles Co. app to request a fresh link.
+        If your email client altered the link, paste the full reset URL or reset code below, or tap <strong>Forgot Password?</strong> inside the JK Trading Co. app to request a fresh link.
       </p>
       <form id="manual-form" novalidate>
         <div class="field">
@@ -264,7 +264,7 @@
       </form>
     </section>
 
-    <p class="footer-note">JK Tiles Co. · Encrypted Single-Use Recovery</p>
+    <p class="footer-note">JK Trading Co. · Encrypted Single-Use Recovery</p>
   </main>
 
   <script>
@@ -353,11 +353,11 @@
       function mapFirebaseError(code) {
         switch (code) {
           case 'EXPIRED_OOB_CODE':
-            return 'This password reset link has expired. Request a new one from the JK Tiles Co. login screen.';
+            return 'This password reset link has expired. Request a new one from the JK Trading Co. login screen.';
           case 'INVALID_OOB_CODE':
             return 'This password reset link is invalid or has already been used. Request a fresh link.';
           case 'USER_DISABLED':
-            return 'This account has been deactivated by JK Tiles Co. Admin.';
+            return 'This account has been deactivated by JK Trading Co. Admin.';
           case 'USER_NOT_FOUND':
             return 'No active team account matches this recovery link.';
           case 'WEAK_PASSWORD':
@@ -424,7 +424,7 @@
             document.getElementById('success-banner').textContent = 'Email verified.';
             document.getElementById('success-title').textContent = 'Verification Complete';
             document.getElementById('success-desc').textContent =
-              'Your team email is verified. Return to the JK Tiles Co. app to continue.';
+              'Your team email is verified. Return to the JK Trading Co. app to continue.';
             showPanel('success');
           } catch (err) {
             document.getElementById('fatal-error').textContent = err.message || 'Verification failed.';

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Reusable rounded JKtiles brand emblem loaded from bundled assets.
+/// Reusable rounded JK Trading Co. brand emblem loaded from bundled assets.
 class JKtilesLogo extends StatelessWidget {
   const JKtilesLogo({
     super.key,

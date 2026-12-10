@@ -15,7 +15,7 @@ import 'admin_tile_form_screen.dart';
 import 'catalog_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
 
-/// Admin screen to add, edit, toggle stock, or remove JK Tiles & Ceramics SKUs.
+/// Admin screen to add, edit, toggle stock, or remove JK Trading Co. SKUs.
 class AdminCatalogScreen extends ConsumerStatefulWidget {
   const AdminCatalogScreen({super.key});
 
@@ -101,7 +101,7 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
         body: ErrorView(
           title: 'Admin Access Required',
           message:
-              'Sign in with an authorized JKtiles Admin account to add or edit catalog items.',
+              'Sign in with an authorized JK Trading Co. Admin account to add or edit catalog items.',
           onRetry: () => context.go(AppConstants.accountRoute),
           retryLabel: 'Go to Account',
         ),
