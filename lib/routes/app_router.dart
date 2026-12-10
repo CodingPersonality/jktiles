@@ -223,13 +223,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppConstants.adminTileFormRoute,
         name: 'adminTileForm',
         pageBuilder: (context, state) {
-          final existingTile = state.extra is TileProduct
-              ? state.extra as TileProduct
-              : null;
+          final extra = state.extra;
+          final AdminTileFormArgs? args = extra is AdminTileFormArgs
+              ? extra
+              : (extra is TileProduct ? AdminTileFormArgs(tile: extra) : null);
           return _terraPage(
             context: context,
             state: state,
-            child: AdminTileFormScreen(existingTile: existingTile),
+            child: AdminTileFormScreen(
+              existingTile: args?.tile,
+              isCloning: args?.isCloning ?? false,
+            ),
           );
         },
       ),

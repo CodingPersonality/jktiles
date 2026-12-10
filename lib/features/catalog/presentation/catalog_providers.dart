@@ -15,9 +15,9 @@ final tileCatalogRepositoryProvider = Provider<TileCatalogRepository>((ref) {
   return LocalTileCatalogRepository();
 });
 
-/// Loads the tile catalog.
-final catalogTilesProvider = FutureProvider<List<TileProduct>>((ref) async {
-  return ref.read(tileCatalogRepositoryProvider).fetchTiles();
+/// Live real-time tile catalog stream across all salesmen & Admin devices.
+final catalogTilesProvider = StreamProvider<List<TileProduct>>((ref) {
+  return ref.watch(tileCatalogRepositoryProvider).watchTiles();
 });
 
 @immutable
@@ -117,7 +117,7 @@ List<TileProduct> filterTiles(
   final q = filter.query.trim().toLowerCase();
   return tiles.where((tile) {
     if (filter.onlyFavorites && !favoriteIds.contains(tile.id)) return false;
-    if (filter.onlyInStock && !tile.inStock) return false;
+    if (filter.onlyInStock && !tile.effectiveInStock) return false;
     if (filter.room != null && !tile.rooms.contains(filter.room)) return false;
     if (filter.finish != null && tile.finish != filter.finish) return false;
     if (filter.sizeLabel != null && tile.sizeLabel != filter.sizeLabel) {
@@ -126,9 +126,11 @@ List<TileProduct> filterTiles(
     if (q.isNotEmpty) {
       final matches = tile.name.toLowerCase().contains(q) ||
           tile.sku.toLowerCase().contains(q) ||
+          tile.brand.toLowerCase().contains(q) ||
           tile.colorName.toLowerCase().contains(q) ||
           tile.sizeLabel.toLowerCase().contains(q) ||
-          tile.finish.label.toLowerCase().contains(q);
+          tile.effectiveFinishLabel.toLowerCase().contains(q) ||
+          tile.effectiveCategoryLabel.toLowerCase().contains(q);
       if (!matches) return false;
     }
     return true;

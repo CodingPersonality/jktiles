@@ -6,8 +6,8 @@ import '../../../../core/utils/terra_format.dart';
 import '../../../../shared/widgets/terra_components.dart';
 import '../../domain/tile_product.dart';
 
-/// Pure-Flutter procedural stone/marble visual swatch for a [TileProduct]
-/// styled with Terra Atelier chamfered corners and semantic capsule badges.
+/// Displays the tile's primary uploaded photo when available, or falls back
+/// seamlessly to a procedural stone/marble Terra Atelier swatch.
 class TileSwatchPreview extends StatelessWidget {
   const TileSwatchPreview({
     super.key,
@@ -26,8 +26,7 @@ class TileSwatchPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final baseColor = Color(tile.primaryColorHex);
-    final veinColor = Color(tile.veinColorHex);
+    final hasPhoto = tile.imageUrls.isNotEmpty;
     final pillBg = colorScheme.surfaceContainerLowest.withValues(alpha: 0.92);
 
     return ClipRRect(
@@ -35,29 +34,71 @@ class TileSwatchPreview extends StatelessWidget {
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              baseColor,
-              Color.lerp(baseColor, veinColor, 0.22) ?? baseColor,
-              baseColor,
-              Color.lerp(baseColor, veinColor, 0.35) ?? veinColor,
-            ],
-            stops: const [0.0, 0.35, 0.65, 1.0],
-          ),
           border: Border.all(color: colorScheme.outlineVariant),
         ),
         child: Stack(
+          fit: StackFit.expand,
           children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _MarbleVeinPainter(
-                  veinColor: veinColor,
-                  isGlossy: tile.finish == TileFinish.glossy,
+            if (hasPhoto)
+              Image.network(
+                tile.imageUrls.first,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _ProceduralSwatch(tile: tile),
+                loadingBuilder: (ctx, child, progress) {
+                  if (progress == null) return child;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _ProceduralSwatch(tile: tile),
+                      const Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator.adaptive(
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              )
+            else
+              _ProceduralSwatch(tile: tile),
+            if (tile.imageUrls.length > 1)
+              Positioned(
+                bottom: AppConstants.gutterSm,
+                right: AppConstants.gutterSm,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.62),
+                    borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.photo_library_outlined,
+                        size: 12,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${tile.imageUrls.length}',
+                        style: TerraTypography.tabular(
+                          theme.textTheme.labelSmall?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             if (showBadges) ...[
               Positioned(
                 top: AppConstants.gutterSm,
@@ -74,7 +115,7 @@ class TileSwatchPreview extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    tile.finish.label,
+                    tile.effectiveFinishLabel,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurface,
                     ),
@@ -85,9 +126,11 @@ class TileSwatchPreview extends StatelessWidget {
                 top: AppConstants.gutterSm,
                 right: AppConstants.gutterSm,
                 child: TerraStatusPill(
-                  label: tile.inStock ? 'In Stock' : 'Made to Order',
-                  tone: tile.inStock
-                      ? TerraPillTone.success
+                  label: tile.stockStatusLabel,
+                  tone: tile.effectiveInStock
+                      ? (tile.isLowStock
+                            ? TerraPillTone.warning
+                            : TerraPillTone.success)
                       : TerraPillTone.warning,
                 ),
               ),
@@ -116,6 +159,251 @@ class TileSwatchPreview extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive multi-image swipeable gallery for [TileDetailScreen] with
+/// tap-to-zoom lightbox and procedural swatch fallback when no images exist.
+class TileImageGallery extends StatefulWidget {
+  const TileImageGallery({
+    super.key,
+    required this.tile,
+    this.height = 240,
+  });
+
+  final TileProduct tile;
+  final double height;
+
+  @override
+  State<TileImageGallery> createState() => _TileImageGalleryState();
+}
+
+class _TileImageGalleryState extends State<TileImageGallery> {
+  final PageController _pageController = PageController();
+  int _activeIndex = 0;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _openLightbox(BuildContext context, int initialPage) {
+    final urls = widget.tile.imageUrls;
+    if (urls.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      builder: (dlgCtx) {
+        final ctrl = PageController(initialPage: initialPage);
+        return Dialog.fullscreen(
+          backgroundColor: Colors.black,
+          child: Stack(
+            children: [
+              PageView.builder(
+                controller: ctrl,
+                itemCount: urls.length,
+                itemBuilder: (_, idx) => InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: Image.network(
+                      urls[idx],
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.broken_image_outlined,
+                        color: Colors.white54,
+                        size: 48,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 16,
+                right: 16,
+                child: SafeArea(
+                  child: IconButton.filled(
+                    onPressed: () {
+                      ctrl.dispose();
+                      Navigator.of(dlgCtx).pop();
+                    },
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.tile.imageUrls;
+    if (urls.isEmpty) {
+      return TileSwatchPreview(
+        tile: widget.tile,
+        height: widget.height,
+        borderRadius: AppConstants.radiusMd,
+        showBadges: false,
+      );
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+          child: Container(
+            height: widget.height,
+            decoration: BoxDecoration(
+              border: Border.all(color: colorScheme.outlineVariant),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  itemCount: urls.length,
+                  onPageChanged: (idx) => setState(() => _activeIndex = idx),
+                  itemBuilder: (ctx, idx) => GestureDetector(
+                    onTap: () => _openLightbox(ctx, idx),
+                    child: Image.network(
+                      urls[idx],
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          _ProceduralSwatch(tile: widget.tile),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: AppConstants.gutterSm,
+                  right: AppConstants.gutterSm,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.zoom_out_map_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${_activeIndex + 1}/${urls.length}',
+                          style: TerraTypography.tabular(
+                            Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (urls.length > 1) ...[
+          const SizedBox(height: AppConstants.gutterSm),
+          SizedBox(
+            height: 54,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: urls.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(width: AppConstants.gutterSm),
+              itemBuilder: (_, idx) {
+                final selected = idx == _activeIndex;
+                return GestureDetector(
+                  onTap: () {
+                    _pageController.animateToPage(
+                      idx,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                    );
+                  },
+                  child: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusSm,
+                      ),
+                      border: Border.all(
+                        color: selected
+                            ? colorScheme.primary
+                            : colorScheme.outlineVariant,
+                        width: selected ? 2 : 1,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        AppConstants.radiusSm - 1,
+                      ),
+                      child: Image.network(
+                        urls[idx],
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            _ProceduralSwatch(tile: widget.tile),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ProceduralSwatch extends StatelessWidget {
+  const _ProceduralSwatch({required this.tile});
+
+  final TileProduct tile;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseColor = Color(tile.primaryColorHex);
+    final veinColor = Color(tile.veinColorHex);
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            baseColor,
+            Color.lerp(baseColor, veinColor, 0.22) ?? baseColor,
+            baseColor,
+            Color.lerp(baseColor, veinColor, 0.35) ?? veinColor,
+          ],
+          stops: const [0.0, 0.35, 0.65, 1.0],
+        ),
+      ),
+      child: CustomPaint(
+        painter: _MarbleVeinPainter(
+          veinColor: veinColor,
+          isGlossy: tile.finish == TileFinish.glossy,
         ),
       ),
     );

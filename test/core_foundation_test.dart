@@ -16,7 +16,9 @@ import 'package:jktiles/features/auth/domain/app_user.dart';
 import 'package:jktiles/routes/app_router.dart';
 import 'package:jktiles/features/auth/presentation/auth_providers.dart';
 import 'package:jktiles/features/calculator/domain/tile_calculation.dart';
+import 'package:jktiles/features/catalog/data/tile_media_service.dart';
 import 'package:jktiles/features/catalog/domain/tile_product.dart';
+import 'package:jktiles/features/catalog/presentation/admin_tile_form_screen.dart';
 import 'package:jktiles/features/catalog/presentation/catalog_providers.dart';
 import 'package:jktiles/features/inquiry/data/inquiry_repository.dart';
 import 'package:jktiles/features/inquiry/domain/inquiry_item.dart';
@@ -234,22 +236,42 @@ void main() {
 
     expect(find.text('Add New Tile'), findsOneWidget);
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Tile Name'),
+      find.widgetWithText(TextFormField, 'Tile Name *'),
       'Royal Carrara Test',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'SKU Code'),
+      find.widgetWithText(TextFormField, 'SKU Code *'),
       'JK-ROY-999',
     );
+    final stockField = find.widgetWithText(TextFormField, 'Stock Boxes (Optional)');
+    await tester.ensureVisible(stockField);
+    await tester.enterText(stockField, '12');
 
-    final saveBtn = find.text('Save Tile');
+    final saveBtn = find.widgetWithText(FilledButton, 'Save Tile');
+    final formScroller = find.descendant(
+      of: find.byType(AdminTileFormScreen),
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.drag(formScroller, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.drag(formScroller, const Offset(0, -500));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(saveBtn);
+    await tester.pumpAndSettle();
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('Royal Carrara Test'), findsOneWidget);
+    expect(find.text('12 boxes'), findsOneWidget);
 
-    // Optional Default Rate left empty hides Standard Rate on Product Detail
+    // Clone tile opens prefilled Clone form
+    await tester.tap(find.byTooltip('Clone tile').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Clone Tile'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Optional Default Rate left empty hides Standard Rate on Product Detail and shows Low Stock + Share button
     await tester.pageBack();
     await tester.pumpAndSettle();
     final newTileFinder = find.text('Royal Carrara Test');
@@ -259,6 +281,51 @@ void main() {
     expect(find.text('Standard Rate'), findsNothing);
     expect(find.text('Per Box Estimate'), findsNothing);
     expect(find.text('—'), findsOneWidget);
+    expect(find.text('Low Stock · 12 boxes'), findsOneWidget);
+    expect(find.byTooltip('Share tile specs'), findsOneWidget);
+  });
+
+  test('TileProduct live stock status, custom labels, and WhatsApp share caption format accurately', () {
+    const tile = TileProduct(
+      id: 't-custom',
+      name: 'Nero Sugar Slab',
+      sku: 'JK-SUG-800',
+      category: TileCategory.floor,
+      rooms: [TileRoom.livingRoom],
+      sizeLabel: '800 × 1600 mm',
+      widthMm: 800,
+      heightMm: 1600,
+      tilesPerBox: 2,
+      coverageSqFtPerBox: 27.55,
+      finish: TileFinish.matte,
+      colorName: 'Graphite',
+      ratePerSqFt: 112,
+      inStock: true,
+      primaryColorHex: 0xFF222222,
+      veinColorHex: 0xFFD4AF37,
+      description: 'Rectified Italian sugar finish.',
+      stockBoxes: 14,
+      brand: 'Atelier Elite',
+      thicknessMm: 9,
+      customCategory: 'Parking',
+      customFinish: 'Sugar',
+      customOptions: [
+        TileCustomOption(label: 'Edge', values: ['Rectified']),
+      ],
+    );
+
+    expect(tile.effectiveCategoryLabel, 'Parking');
+    expect(tile.effectiveFinishLabel, 'Sugar');
+    expect(tile.isLowStock, isTrue);
+    expect(tile.stockStatusLabel, 'Low Stock · 14 boxes');
+
+    final caption = TileMediaService.formatShareCaption(tile);
+    expect(caption, contains('*Nero Sugar Slab* (JK-SUG-800)'));
+    expect(caption, contains('Atelier Elite'));
+    expect(caption, contains('9 mm thick'));
+    expect(caption, contains('Parking · Sugar'));
+    expect(caption, contains('Low Stock · 14 boxes'));
+    expect(caption, contains('Edge: Rectified'));
   });
 
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {

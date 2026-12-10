@@ -18,6 +18,7 @@ import '../../inquiry/domain/inquiry_item.dart';
 import '../../inquiry/domain/quote_formatter.dart';
 import '../../inquiry/domain/quote_pdf_generator.dart';
 import '../../inquiry/presentation/inquiry_providers.dart';
+import '../data/tile_media_service.dart';
 import '../domain/tile_product.dart';
 import 'catalog_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
@@ -85,6 +86,8 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
   late final TextEditingController _areaController;
   late final TextEditingController _rateController;
 
+  bool _isSharingProduct = false;
+
   @override
   void initState() {
     super.initState();
@@ -133,6 +136,33 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
       ..writeln()
       ..writeln('Total Area (sq.ft),${areaSqFt.toStringAsFixed(2)}');
     return buf.toString();
+  }
+
+  Future<void> _shareProductCard(BuildContext context, TileProduct tile) async {
+    if (_isSharingProduct) return;
+    setState(() => _isSharingProduct = true);
+    try {
+      await TileMediaService.shareTileProduct(tile);
+    } catch (_) {
+      if (context.mounted) {
+        await Clipboard.setData(
+          ClipboardData(text: TileMediaService.formatShareCaption(tile)),
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text('Product specs copied — ready to paste in WhatsApp'),
+              ),
+            );
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSharingProduct = false);
+      }
+    }
   }
 
   String _buildSampleSummaryText({
@@ -419,6 +449,19 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
       title: tile.name,
       actions: [
         IconButton(
+          tooltip: 'Share tile specs',
+          icon: _isSharingProduct
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                )
+              : const Icon(Icons.share_outlined),
+          onPressed: _isSharingProduct
+              ? null
+              : () => _shareProductCard(context, tile),
+        ),
+        IconButton(
           tooltip: isFavorite ? 'Remove favorite' : 'Save favorite',
           icon: Icon(
             isFavorite
@@ -432,13 +475,18 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TileSwatchPreview(
-            tile: tile,
-            height: 224,
-            borderRadius: AppConstants.radiusMd,
-            showBadges: false,
-          ),
+          TileImageGallery(tile: tile, height: 236),
           const SizedBox(height: AppConstants.gutterLg),
+          if (tile.brand.isNotEmpty) ...[
+            Text(
+              tile.brand.toUpperCase(),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colorScheme.primary,
+                letterSpacing: 0.9,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
           Text(
             tile.name,
             style: theme.textTheme.headlineLarge,
@@ -451,13 +499,15 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
             children: [
               TerraMonoBadge(text: tile.sku),
               TerraStatusPill(
-                label: tile.inStock ? 'In Stock' : 'Made to Order',
-                tone: tile.inStock
-                    ? TerraPillTone.success
+                label: tile.stockStatusLabel,
+                tone: tile.effectiveInStock
+                    ? (tile.isLowStock
+                          ? TerraPillTone.warning
+                          : TerraPillTone.success)
                     : TerraPillTone.warning,
               ),
               TerraStatusPill(
-                label: tile.category.label,
+                label: tile.effectiveCategoryLabel,
                 tone: TerraPillTone.tertiary,
               ),
             ],
@@ -524,8 +574,10 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
               ),
             ),
           ],
-          const SizedBox(height: AppConstants.gutterLg),
-          Text(tile.description, style: theme.textTheme.bodyLarge),
+          if (tile.description.trim().isNotEmpty) ...[
+            const SizedBox(height: AppConstants.gutterLg),
+            Text(tile.description, style: theme.textTheme.bodyLarge),
+          ],
           const SizedBox(height: AppConstants.gutterMd),
           Wrap(
             spacing: AppConstants.gutterSm,
@@ -534,6 +586,40 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
               for (final room in tile.rooms) Chip(label: Text(room.label)),
             ],
           ),
+          if (tile.customOptions.isNotEmpty) ...[
+            const SizedBox(height: AppConstants.gutterLg),
+            TerraCard(
+              tone: TerraCardTone.container,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Available Options',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: AppConstants.gutterSm),
+                  for (var i = 0; i < tile.customOptions.length; i++) ...[
+                    if (i > 0) const SizedBox(height: AppConstants.gutterSm),
+                    Text(
+                      tile.customOptions[i].label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: AppConstants.gutterXs,
+                      runSpacing: AppConstants.gutterXs,
+                      children: [
+                        for (final val in tile.customOptions[i].values)
+                          Chip(label: Text(val)),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: AppConstants.gutterLg),
           TerraCard(
             padding: EdgeInsets.zero,
@@ -547,10 +633,19 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                   ),
                   useMono: true,
                 ),
+                if (tile.thicknessMm != null && tile.thicknessMm! > 0) ...[
+                  const Divider(height: 1),
+                  _SpecRow(
+                    label: 'Thickness',
+                    value:
+                        '${tile.thicknessMm == tile.thicknessMm!.roundToDouble() ? tile.thicknessMm!.toStringAsFixed(0) : tile.thicknessMm} mm',
+                    useTabular: true,
+                  ),
+                ],
                 const Divider(height: 1),
                 _SpecRow(
                   label: 'Surface Finish',
-                  value: tile.finish.label,
+                  value: tile.effectiveFinishLabel,
                 ),
                 const Divider(height: 1),
                 _SpecRow(label: 'Color Tone', value: tile.colorName),
@@ -561,7 +656,27 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                       '${tile.tilesPerBox} tiles / box (${TerraFormat.sqFt(tile.coverageSqFtPerBox)})',
                   useTabular: true,
                 ),
+                if (tile.stockBoxes != null) ...[
+                  const Divider(height: 1),
+                  _SpecRow(
+                    label: 'Available Stock',
+                    value: '${tile.stockBoxes} boxes',
+                    useTabular: true,
+                  ),
+                ],
               ],
+            ),
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          OutlinedButton.icon(
+            onPressed: _isSharingProduct
+                ? null
+                : () => _shareProductCard(context, tile),
+            icon: const Icon(Icons.share_rounded, size: 18),
+            label: Text(
+              _isSharingProduct
+                  ? 'Preparing Product Card...'
+                  : 'Share Product Details (WhatsApp)',
             ),
           ),
           const SizedBox(height: AppConstants.gutterXl),

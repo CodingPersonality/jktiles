@@ -60,6 +60,14 @@ rules_version = '2';
 //   - primaryColorHex: int (required)
 //   - veinColorHex: int (required)
 //   - description: string (required, 0..500 chars)
+//   - imageUrls: list (optional, <= 10 items)
+//   - stockBoxes: int | null (optional, 0..10000000 when non-null)
+//   - brand: string (optional, 0..100 chars)
+//   - thicknessMm: number (optional, 0..200)
+//   - customCategory: string (optional, 0..80 chars)
+//   - customFinish: string (optional, 0..80 chars)
+//   - customOptions: list (optional, <= 15 items)
+//   - updatedAt: timestamp (optional)
 //   - Readable only by active company team members & admins (isTeamMember());
 //     creates, updates, and deletes allowed only for provisioned admins.
 //
@@ -372,7 +380,7 @@ service cloud.firestore {
 
     // Validate tile catalog product schema (called on both create and update)
     function isValidTile(data) {
-      let tileFields = [
+      let requiredTileFields = [
         'name',
         'sku',
         'category',
@@ -390,8 +398,34 @@ service cloud.firestore {
         'veinColorHex',
         'description'
       ];
-      return hasRequiredFields(tileFields) &&
-             hasOnlyAllowedFields(tileFields) &&
+      let allowedTileFields = [
+        'name',
+        'sku',
+        'category',
+        'rooms',
+        'sizeLabel',
+        'widthMm',
+        'heightMm',
+        'tilesPerBox',
+        'coverageSqFtPerBox',
+        'finish',
+        'colorName',
+        'customerPricePerSqFt',
+        'inStock',
+        'primaryColorHex',
+        'veinColorHex',
+        'description',
+        'imageUrls',
+        'stockBoxes',
+        'brand',
+        'thicknessMm',
+        'customCategory',
+        'customFinish',
+        'customOptions',
+        'updatedAt'
+      ];
+      return hasRequiredFields(requiredTileFields) &&
+             hasOnlyAllowedFields(allowedTileFields) &&
              data.name is string &&
              data.name.size() > 0 &&
              data.name.size() <= 100 &&
@@ -432,7 +466,27 @@ service cloud.firestore {
              data.primaryColorHex is int &&
              data.veinColorHex is int &&
              data.description is string &&
-             data.description.size() <= 500;
+             data.description.size() <= 500 &&
+             (!('imageUrls' in data) ||
+              (data.imageUrls is list && data.imageUrls.size() <= 10)) &&
+             (!('stockBoxes' in data) ||
+              data.stockBoxes == null ||
+              (data.stockBoxes is int &&
+               data.stockBoxes >= 0 &&
+               data.stockBoxes <= 10000000)) &&
+             (!('brand' in data) ||
+              (data.brand is string && data.brand.size() <= 100)) &&
+             (!('thicknessMm' in data) ||
+              (data.thicknessMm is number &&
+               data.thicknessMm >= 0 &&
+               data.thicknessMm <= 200)) &&
+             (!('customCategory' in data) ||
+              (data.customCategory is string && data.customCategory.size() <= 80)) &&
+             (!('customFinish' in data) ||
+              (data.customFinish is string && data.customFinish.size() <= 80)) &&
+             (!('customOptions' in data) ||
+              (data.customOptions is list && data.customOptions.size() <= 15)) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     // Validate dealer price schema (called on both create and update)

@@ -11,6 +11,7 @@ import '../../../shared/widgets/error_view.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/tile_product.dart';
+import 'admin_tile_form_screen.dart';
 import 'catalog_providers.dart';
 
 /// Admin screen to add, edit, toggle stock, or remove JK Tiles & Ceramics SKUs.
@@ -32,24 +33,11 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
   }
 
   Future<void> _toggleStock(TileProduct tile, bool inStock) async {
-    final updated = TileProduct(
-      id: tile.id,
-      name: tile.name,
-      sku: tile.sku,
-      category: tile.category,
-      rooms: tile.rooms,
-      sizeLabel: tile.sizeLabel,
-      widthMm: tile.widthMm,
-      heightMm: tile.heightMm,
-      tilesPerBox: tile.tilesPerBox,
-      coverageSqFtPerBox: tile.coverageSqFtPerBox,
-      finish: tile.finish,
-      colorName: tile.colorName,
-      ratePerSqFt: tile.ratePerSqFt,
+    final updated = tile.copyWith(
       inStock: inStock,
-      primaryColorHex: tile.primaryColorHex,
-      veinColorHex: tile.veinColorHex,
-      description: tile.description,
+      stockBoxes: (!inStock && tile.stockBoxes != null)
+          ? 0
+          : (inStock && tile.stockBoxes == 0 ? 1 : tile.stockBoxes),
     );
 
     try {
@@ -206,14 +194,34 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                           ),
                           child: Row(
                             children: [
-                              CircleAvatar(
-                                backgroundColor: Color(tile.primaryColorHex),
-                                child: Icon(
-                                  Icons.grid_on_rounded,
-                                  size: 18,
-                                  color: Color(tile.veinColorHex),
+                              if (tile.imageUrls.isNotEmpty)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Image.network(
+                                    tile.imageUrls.first,
+                                    width: 40,
+                                    height: 40,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => CircleAvatar(
+                                      backgroundColor:
+                                          Color(tile.primaryColorHex),
+                                      child: Icon(
+                                        Icons.grid_on_rounded,
+                                        size: 18,
+                                        color: Color(tile.veinColorHex),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                CircleAvatar(
+                                  backgroundColor: Color(tile.primaryColorHex),
+                                  child: Icon(
+                                    Icons.grid_on_rounded,
+                                    size: 18,
+                                    color: Color(tile.veinColorHex),
+                                  ),
                                 ),
-                              ),
                               const SizedBox(width: AppConstants.gutterMd),
                               Expanded(
                                 child: Column(
@@ -233,6 +241,16 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                                           WrapCrossAlignment.center,
                                       children: [
                                         TerraMonoBadge(text: tile.sku),
+                                        if (tile.stockBoxes != null)
+                                          TerraStatusPill(
+                                            label:
+                                                '${tile.stockBoxes} boxes',
+                                            tone: tile.effectiveInStock
+                                                ? (tile.isLowStock
+                                                      ? TerraPillTone.warning
+                                                      : TerraPillTone.success)
+                                                : TerraPillTone.warning,
+                                          ),
                                         if (tile.ratePerSqFt > 0)
                                           Text(
                                             '${TerraFormat.inr(tile.ratePerSqFt)}/sq.ft',
@@ -246,12 +264,25 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                                 ),
                               ),
                               Switch.adaptive(
-                                value: tile.inStock,
+                                value: tile.effectiveInStock,
                                 onChanged: (v) => _toggleStock(tile, v),
                               ),
                               IconButton(
+                                tooltip: 'Clone tile',
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.copy_outlined, size: 20),
+                                onPressed: () => context.push(
+                                  AppConstants.adminTileFormRoute,
+                                  extra: AdminTileFormArgs(
+                                    tile: tile,
+                                    isCloning: true,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
                                 tooltip: 'Edit tile',
-                                icon: const Icon(Icons.edit_outlined),
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.edit_outlined, size: 20),
                                 onPressed: () => context.push(
                                   AppConstants.adminTileFormRoute,
                                   extra: tile,
@@ -259,7 +290,11 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                               ),
                               IconButton(
                                 tooltip: 'Delete tile',
-                                icon: const Icon(Icons.delete_outline_rounded),
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 20,
+                                ),
                                 onPressed: () => _confirmDelete(tile),
                               ),
                             ],

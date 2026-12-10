@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
@@ -394,13 +395,26 @@ class _TileProductCard extends ConsumerWidget {
             children: [
               TerraMonoBadge(text: tile.sku),
               Text(
-                '${tile.finish.label} · ${TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm)}',
+                '${tile.effectiveFinishLabel} · ${TerraFormat.dimensionsMm(tile.widthMm, tile.heightMm)}',
                 style: TerraTypography.tabular(
                   theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
+              if (tile.stockBoxes != null || !tile.effectiveInStock)
+                Text(
+                  tile.stockStatusLabel,
+                  style: TerraTypography.tabular(
+                    theme.textTheme.labelSmall?.copyWith(
+                      color: tile.effectiveInStock
+                          ? (tile.isLowStock
+                                ? context.terraColors.warning
+                                : context.terraColors.success)
+                          : colorScheme.error,
+                    ),
+                  ),
+                ),
             ],
           ),
           if (tile.ratePerSqFt > 0) ...[

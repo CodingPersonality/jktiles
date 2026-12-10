@@ -24,6 +24,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take tile product photos directly from the Admin Catalog Editor.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Select multiple tile product images from your photo library.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save or share tile product photos to WhatsApp and other apps.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

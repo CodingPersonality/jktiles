@@ -4,13 +4,25 @@ import '../../../core/errors/app_exception.dart';
 import '../domain/tile_product.dart';
 import 'tile_catalog_repository.dart';
 
-/// Reads and writes the live tile catalog in Cloud Firestore (`tiles`).
+/// Reads, streams in real time, and writes the live tile catalog in Cloud
+/// Firestore (`tiles` collection).
 class FirestoreTileCatalogRepository implements TileCatalogRepository {
   FirestoreTileCatalogRepository({
     FirebaseFirestore? firestore,
   }) : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
+
+  @override
+  Stream<List<TileProduct>> watchTiles() {
+    return _firestore.collection('tiles').snapshots().map((snapshot) {
+      final tiles = snapshot.docs
+          .map((doc) => _fromFirestore(doc.id, doc.data()))
+          .toList()
+        ..sort((a, b) => a.sku.compareTo(b.sku));
+      return tiles;
+    });
+  }
 
   @override
   Future<List<TileProduct>> fetchTiles() async {
@@ -38,7 +50,7 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
   @override
   Future<void> saveTile(TileProduct tile) async {
     try {
-      await _firestore.collection('tiles').doc(tile.id).set({
+      final payload = <String, dynamic>{
         'name': tile.name,
         'sku': tile.sku,
         'category': tile.category.name,
@@ -51,11 +63,20 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
         'finish': tile.finish.name,
         'colorName': tile.colorName,
         'customerPricePerSqFt': tile.ratePerSqFt,
-        'inStock': tile.inStock,
+        'inStock': tile.effectiveInStock,
         'primaryColorHex': tile.primaryColorHex,
         'veinColorHex': tile.veinColorHex,
         'description': tile.description,
-      });
+        'imageUrls': tile.imageUrls,
+        'stockBoxes': tile.stockBoxes,
+        'brand': tile.brand,
+        'thicknessMm': tile.thicknessMm,
+        'customCategory': tile.customCategory,
+        'customFinish': tile.customFinish,
+        'customOptions': tile.customOptions.map((o) => o.toMap()).toList(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      await _firestore.collection('tiles').doc(tile.id).set(payload);
     } on FirebaseException catch (e) {
       throw NetworkException(
         e.code == 'permission-denied'
@@ -110,6 +131,18 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
         (data['customerPricePerSqFt'] as num?)?.toDouble() ??
         0.0;
 
+    final imageUrls = (data['imageUrls'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final customOptions = (data['customOptions'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(TileCustomOption.fromMap)
+        .where((o) => o.label.isNotEmpty && o.values.isNotEmpty)
+        .toList();
+
     return TileProduct(
       id: id,
       name: data['name'] as String? ?? 'Tile',
@@ -129,6 +162,13 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
       primaryColorHex: (data['primaryColorHex'] as num?)?.toInt() ?? 0xFF34373D,
       veinColorHex: (data['veinColorHex'] as num?)?.toInt() ?? 0xFFD4AF37,
       description: data['description'] as String? ?? '',
+      imageUrls: imageUrls,
+      stockBoxes: (data['stockBoxes'] as num?)?.toInt(),
+      brand: (data['brand'] as String? ?? '').trim(),
+      thicknessMm: (data['thicknessMm'] as num?)?.toDouble(),
+      customCategory: (data['customCategory'] as String? ?? '').trim(),
+      customFinish: (data['customFinish'] as String? ?? '').trim(),
+      customOptions: customOptions,
     );
   }
 }
