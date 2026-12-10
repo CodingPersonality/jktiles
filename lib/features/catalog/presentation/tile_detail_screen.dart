@@ -606,18 +606,6 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
               ],
             ),
           ),
-          const SizedBox(height: AppConstants.gutterMd),
-          OutlinedButton.icon(
-            onPressed: _isSharingProduct
-                ? null
-                : () => _shareProductCard(context, tile),
-            icon: const Icon(Icons.share_rounded, size: 18),
-            label: Text(
-              _isSharingProduct
-                  ? 'Preparing Product Card...'
-                  : 'Share Product Details (WhatsApp)',
-            ),
-          ),
           const SizedBox(height: AppConstants.gutterXl),
 
           // Integrated Box Calculator + Custom Rate + Direct Inquiry

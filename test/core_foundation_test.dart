@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -269,15 +270,9 @@ void main() {
 
     expect(find.text('Royal Carrara Test'), findsOneWidget);
     expect(find.text('12 boxes'), findsOneWidget);
+    expect(find.byTooltip('Clone tile'), findsNothing);
 
-    // Clone tile opens prefilled Clone form
-    await tester.tap(find.byTooltip('Clone tile').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Clone Tile'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    // Optional Default Rate left empty hides Standard Rate on Product Detail and shows Low Stock + Share button
+    // Optional Default Rate left empty hides Standard Rate on Product Detail and keeps Share only in header
     await tester.pageBack();
     await tester.pumpAndSettle();
     final newTileFinder = find.text('Royal Carrara Test');
@@ -292,6 +287,7 @@ void main() {
     expect(find.text('Color Tone'), findsNothing);
     expect(find.text('Available Options'), findsNothing);
     expect(find.byTooltip('Share tile specs'), findsOneWidget);
+    expect(find.text('Share Product Details (WhatsApp)'), findsNothing);
   });
 
   test('TileProduct live stock status, custom labels, and WhatsApp share caption format accurately', () {
@@ -329,21 +325,45 @@ void main() {
     expect(tile.stockStatusLabel, 'Low Stock · 14 boxes');
 
     final caption = TileMediaService.formatShareCaption(tile);
-    expect(caption, contains('*Nero Sugar Slab* (JK-SUG-800)'));
-    expect(caption, contains('Atelier Elite'));
-    expect(caption, contains('9 mm thick'));
-    expect(caption, contains('Parking · Sugar'));
-    expect(caption, contains('Low Stock · 14 boxes'));
-    expect(caption, contains('Edge: Rectified'));
+    expect(caption, contains('> *Nero Sugar Slab*  `JK-SUG-800`'));
+    expect(caption, contains('━━━━━━━━━━━━━━━━━━━━'));
+    expect(caption, contains('*Size:* *800 × 1600 mm (9 mm)*'));
+    expect(caption, contains('*Category:* *Parking*'));
+    expect(caption, contains('*Finish:* Sugar'));
+    expect(caption, contains('*Brand:* Atelier Elite'));
+    expect(caption, contains('*Availability:* Low Stock · 14 boxes'));
+    expect(caption, contains('*Edge:* Rectified'));
+    expect(caption, contains('\n\n'));
   });
 
-  test('TileMediaService.resolveMediaBytes decodes and caches base64 data URIs cleanly', () async {
-    final sampleBytes = base64Encode(utf8.encode('JK_TILE_PHOTO_TEST'));
+  test('TileMediaService.resolveMediaBytes and prepareShareFiles handle multiple product images', () async {
+    final sample1 = base64Encode(utf8.encode('JK_TILE_PHOTO_1'));
+    final sample2 = base64Encode(utf8.encode('JK_TILE_PHOTO_2'));
     final resolved = await TileMediaService.resolveMediaBytes(
-      'data:image/jpeg;base64,$sampleBytes',
+      'data:image/jpeg;base64,$sample1',
     );
     expect(resolved, isNotNull);
-    expect(utf8.decode(resolved!), 'JK_TILE_PHOTO_TEST');
+    expect(utf8.decode(resolved!), 'JK_TILE_PHOTO_1');
+
+    final tmp = await Directory.systemTemp.createTemp('jk_share_test_');
+    addTearDown(() async {
+      if (await tmp.exists()) {
+        await tmp.delete(recursive: true);
+      }
+    });
+    final multiTile = TestFixtures.tiles.first.copyWith(
+      imageUrls: [
+        'data:image/jpeg;base64,$sample1',
+        'data:image/png;base64,$sample2',
+      ],
+    );
+    final files = await TileMediaService.prepareShareFiles(
+      multiTile,
+      outputDir: tmp,
+    );
+    expect(files.length, 2);
+    expect(files[0].path, endsWith('_1.jpg'));
+    expect(files[1].path, endsWith('_2.png'));
   });
 
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {

@@ -13,7 +13,6 @@ import '../../../shared/widgets/terra_components.dart';
 import '../../../shared/widgets/terra_feedback.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/tile_product.dart';
-import 'admin_tile_form_screen.dart';
 import 'catalog_providers.dart';
 import 'widgets/tile_swatch_preview.dart';
 
@@ -278,18 +277,6 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                               Switch.adaptive(
                                 value: tile.effectiveInStock,
                                 onChanged: (v) => _toggleStock(tile, v),
-                              ),
-                              IconButton(
-                                tooltip: 'Clone tile',
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.copy_outlined, size: 20),
-                                onPressed: () => context.push(
-                                  AppConstants.adminTileFormRoute,
-                                  extra: AdminTileFormArgs(
-                                    tile: tile,
-                                    isCloning: true,
-                                  ),
-                                ),
                               ),
                               IconButton(
                                 tooltip: 'Edit tile',
