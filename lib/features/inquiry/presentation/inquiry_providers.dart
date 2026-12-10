@@ -318,6 +318,20 @@ class InquiryDraftsNotifier extends Notifier<List<InquiryDraft>> {
   }
 }
 
+final editingInquiryProvider =
+    NotifierProvider<EditingInquiryNotifier, InquirySubmission?>(
+  EditingInquiryNotifier.new,
+);
+
+class EditingInquiryNotifier extends Notifier<InquirySubmission?> {
+  @override
+  InquirySubmission? build() => null;
+
+  void setEditing(InquirySubmission? submission) => state = submission;
+
+  void clear() => state = null;
+}
+
 final inquiryHistoryProvider =
     NotifierProvider<InquiryHistoryNotifier, List<InquirySubmission>>(
   InquiryHistoryNotifier.new,
@@ -412,6 +426,76 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
     return saved;
   }
 
+  void startEditing(InquirySubmission submission) {
+    ref.read(editingInquiryProvider.notifier).setEditing(submission);
+    final extractedAddress = _extractAddressFromNotes(submission.notes);
+    ref.read(inquiryCustomerProvider.notifier).setAll(
+          name: submission.contactName,
+          phone: submission.phone,
+          address: extractedAddress,
+        );
+    ref.read(inquiryItemsProvider.notifier).replaceAll(submission.items);
+  }
+
+  void cancelEditing() {
+    ref.read(editingInquiryProvider.notifier).clear();
+    ref.read(inquiryItemsProvider.notifier).clear();
+    ref.read(inquiryCustomerProvider.notifier).clear();
+  }
+
+  Future<InquirySubmission> saveEditedQuote({
+    required InquirySubmission original,
+    required String contactName,
+    required String phone,
+    required String notes,
+  }) async {
+    final items = ref.read(inquiryItemsProvider);
+    final edited = InquirySubmission(
+      id: original.id,
+      contactName: contactName.trim(),
+      phone: phone.trim(),
+      role: original.role,
+      items: List<InquiryItem>.unmodifiable(items),
+      notes: notes.trim(),
+      createdAt: original.createdAt,
+      userId: original.userId,
+      userName: original.userName,
+      status: original.status,
+      quoteNumber: original.quoteNumber,
+      sequenceNumber: original.sequenceNumber,
+      isPendingSync: original.isPendingSync,
+      addedToTransactions: original.addedToTransactions,
+      transactionSalesmanId: original.transactionSalesmanId,
+      transactionSalesmanName: original.transactionSalesmanName,
+      transactionPaymentMode: original.transactionPaymentMode,
+      addedToTransactionsAt: original.addedToTransactionsAt,
+    );
+    final saved = await ref.read(inquiryRepositoryProvider).updateInquiry(edited);
+    final next = [
+      for (final item in state)
+        if (item.id == original.id) saved else item,
+    ];
+    state = next;
+    _updateSyncMonitor(next);
+    ref.read(editingInquiryProvider.notifier).clear();
+    ref.read(inquiryItemsProvider.notifier).clear();
+    return saved;
+  }
+
+  String _extractAddressFromNotes(String notes) {
+    for (final line in notes.split('\n')) {
+      final trimmed = line.trim();
+      final lower = trimmed.toLowerCase();
+      if (lower.startsWith('address:')) {
+        return trimmed.substring('address:'.length).trim();
+      }
+      if (lower.startsWith('site:')) {
+        return trimmed.substring('site:'.length).trim();
+      }
+    }
+    return '';
+  }
+
   Future<InquirySubmission> addSubmissionToTransactions({
     required InquirySubmission submission,
     required SalesmanProfile salesman,
@@ -452,38 +536,20 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
     final salesmenRepo = ref.read(salesmenRepositoryProvider);
     await salesmenRepo.addLedgerEntry(
       SalesmanLedgerEntry(
-        id: 'tx_${safeId}_sale',
+        id: 'tx_$safeId',
         salesmanId: salesman.id,
-        entryType: LedgerEntryType.sale,
+        entryType: LedgerEntryType.clearedSale,
         referenceNo: quoteCode,
         customerName: customer,
         tileSummary: tileSummary,
         totalBoxes: totalBoxes,
         totalSqFt: totalSqFt,
         amountInr: totalAmount,
-        paymentMode: '$paymentMode · Cleared',
-        notes: 'Confirmed & cleared from Inquiry ($quoteCode)',
+        paymentMode: '$paymentMode · Paid & Cleared',
+        notes: 'Confirmed, payment received & transaction cleared ($quoteCode)',
         createdByUid: actorUid,
         entryDate: now,
         createdAt: now,
-      ),
-    );
-    await salesmenRepo.addLedgerEntry(
-      SalesmanLedgerEntry(
-        id: 'tx_${safeId}_payment',
-        salesmanId: salesman.id,
-        entryType: LedgerEntryType.payment,
-        referenceNo: '$quoteCode-PMT',
-        customerName: customer,
-        tileSummary: 'Payment cleared · $tileSummary',
-        totalBoxes: 0,
-        totalSqFt: 0,
-        amountInr: totalAmount,
-        paymentMode: paymentMode,
-        notes: 'Payment received & transaction cleared ($quoteCode)',
-        createdByUid: actorUid,
-        entryDate: now,
-        createdAt: now.add(const Duration(milliseconds: 10)),
       ),
     );
 

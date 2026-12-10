@@ -59,20 +59,48 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
   final _searchController = TextEditingController();
   LedgerEntryFilter _filter = LedgerEntryFilter.all;
   SalesmanReportPeriod _reportPeriod = SalesmanReportPeriod.weekly;
-  DateTime _selectedReportDate = DateTime.now();
+  DateTimeRange _selectedDateRange = DateTimeRange(
+    start: DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    ).subtract(const Duration(days: 6)),
+    end: DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    ),
+  );
   String _searchQuery = '';
 
-  Future<void> _pickReportDate() async {
-    final picked = await showDatePicker(
+  Future<void> _pickReportDateRange() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initialRange = DateTimeRange(
+      start: DateTime(
+        _selectedDateRange.start.year,
+        _selectedDateRange.start.month,
+        _selectedDateRange.start.day,
+      ),
+      end: DateTime(
+        _selectedDateRange.end.year,
+        _selectedDateRange.end.month,
+        _selectedDateRange.end.day,
+      ),
+    );
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: _selectedReportDate,
+      initialDateRange: initialRange,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      helpText: 'Select Report Date',
+      lastDate: DateTime(today.year + 5, 12, 31),
+      helpText: 'Customize Date (From X to Y)',
+      saveText: 'Apply',
+      fieldStartLabelText: 'From date',
+      fieldEndLabelText: 'To date',
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _selectedReportDate = picked;
+      _selectedDateRange = picked;
       _reportPeriod = SalesmanReportPeriod.customDate;
     });
   }
@@ -206,10 +234,17 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
 
     for (final row in entries) {
       final e = row.entry;
-      final sign = e.entryType.increasesBalance ? '+' : '-';
+      final prefix = switch (e.entryType) {
+        LedgerEntryType.sale => '+',
+        LedgerEntryType.clearedSale => 'Cleared ',
+        LedgerEntryType.payment ||
+        LedgerEntryType.returnCredit ||
+        LedgerEntryType.adjustment =>
+          '-',
+      };
       buf.writeln(
         '- ${_formatLedgerDate(e.entryDate)} | ${e.entryType.label} | ${e.referenceNo} | '
-        '${e.customerName} | $sign${TerraFormat.inr(e.amountInr)} '
+        '${e.customerName} | $prefix${TerraFormat.inr(e.amountInr)} '
         '(Bal: ${TerraFormat.inr(row.runningBalanceInr)})',
       );
     }
@@ -346,9 +381,10 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
     final entries = ledgerAsync.value ?? const <SalesmanLedgerEntry>[];
     final (summary, rowsWithBalance) = SalesmanLedgerSummary.compute(entries);
     final periodReports = SalesmanLedgerSummary.computePeriodReports(entries);
-    final customDateReport = SalesmanLedgerSummary.computeCustomDateReport(
+    final customDateReport = SalesmanLedgerSummary.computeCustomRangeReport(
       entries,
-      _selectedReportDate,
+      startDate: _selectedDateRange.start,
+      endDate: _selectedDateRange.end,
     );
     final activePeriodReport =
         _reportPeriod == SalesmanReportPeriod.customDate
@@ -358,8 +394,8 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
       final entry = row.entry;
       final matchesFilter = switch (_filter) {
         LedgerEntryFilter.all => true,
-        LedgerEntryFilter.sale => entry.entryType == LedgerEntryType.sale,
-        LedgerEntryFilter.payment => entry.entryType == LedgerEntryType.payment,
+        LedgerEntryFilter.sale => entry.entryType.countsAsSale,
+        LedgerEntryFilter.payment => entry.entryType.countsAsPayment,
         LedgerEntryFilter.returnCredit =>
           entry.entryType == LedgerEntryType.returnCredit ||
               entry.entryType == LedgerEntryType.adjustment,
@@ -450,12 +486,12 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
                       semantic: semantic,
                       onPeriodChanged: (p) {
                         if (p == SalesmanReportPeriod.customDate) {
-                          _pickReportDate();
+                          _pickReportDateRange();
                         } else {
                           setState(() => _reportPeriod = p);
                         }
                       },
-                      onChangeDate: _pickReportDate,
+                      onChangeDate: _pickReportDateRange,
                     ),
                     const SizedBox(height: AppConstants.gutterMd),
                     Row(
@@ -1100,7 +1136,7 @@ class _PersonalReportsCard extends StatelessWidget {
               Expanded(
                 child: _BreakdownStat(
                   label: isCustomDate
-                      ? 'Day Sales'
+                      ? 'Custom Sales'
                       : '${active.period.label} Sales',
                   value: TerraFormat.inr(active.totalSalesInr, decimals: 0),
                   subtitle:
@@ -1225,6 +1261,11 @@ class _LedgerEntryCard extends StatelessWidget {
         TerraPillTone.warning,
         colorScheme.onSurface,
         '+',
+      ),
+      LedgerEntryType.clearedSale => (
+        TerraPillTone.success,
+        semantic.success,
+        '',
       ),
       LedgerEntryType.payment => (
         TerraPillTone.success,
@@ -1434,6 +1475,7 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
       _entryType = type;
       final prefix = switch (type) {
         LedgerEntryType.sale => 'INV',
+        LedgerEntryType.clearedSale => 'TXN',
         LedgerEntryType.payment => 'RCP',
         LedgerEntryType.returnCredit => 'CRN',
         LedgerEntryType.adjustment => 'ADJ',
@@ -1537,6 +1579,10 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
                     ButtonSegment(
                       value: LedgerEntryType.sale,
                       label: Text('Sale'),
+                    ),
+                    ButtonSegment(
+                      value: LedgerEntryType.clearedSale,
+                      label: Text('Sale & Paid'),
                     ),
                     ButtonSegment(
                       value: LedgerEntryType.payment,
@@ -1647,6 +1693,7 @@ class _AddLedgerEntrySheetState extends ConsumerState<_AddLedgerEntrySheet> {
                 ],
               ),
               if (_entryType == LedgerEntryType.sale ||
+                  _entryType == LedgerEntryType.clearedSale ||
                   _entryType == LedgerEntryType.returnCredit) ...[
                 const SizedBox(height: AppConstants.gutterSm),
                 Row(

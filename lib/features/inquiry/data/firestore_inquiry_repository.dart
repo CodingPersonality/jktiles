@@ -260,6 +260,59 @@ class FirestoreInquiryRepository implements InquiryRepository {
   }
 
   @override
+  Future<InquirySubmission> updateInquiry(InquirySubmission inquiry) async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      throw const NetworkException(
+        'Please sign in with your team account before editing a quote.',
+      );
+    }
+
+    if (inquiry.isPendingSync) {
+      final pending = await _pendingStore.loadPending(user.uid);
+      final updatedList = [
+        for (final p in pending)
+          if (p.id == inquiry.id) inquiry else p,
+      ];
+      await _pendingStore.savePending(user.uid, updatedList);
+      return inquiry;
+    }
+
+    try {
+      await _firestore.collection('inquiries').doc(inquiry.id).update({
+        'contactName': inquiry.contactName,
+        'phone': inquiry.phone,
+        'notes': inquiry.notes,
+        'totalBoxes': inquiry.totalBoxes,
+        'items': inquiry.items
+            .map(
+              (item) => {
+                'tileId': item.tile.id,
+                'tileName': item.tile.name,
+                'sku': item.tile.sku,
+                'sizeLabel': item.tile.sizeLabel,
+                'boxes': item.boxes,
+                'coverageSqFtPerBox': item.tile.coverageSqFtPerBox,
+                if (item.customSqFt != null) 'customSqFt': item.customSqFt,
+                if (item.tile.imageUrls.isNotEmpty)
+                  'imageUrl': item.tile.imageUrls.first,
+                'unitPricePerSqFt': item.effectiveRatePerSqFt,
+              },
+            )
+            .toList(),
+      });
+      return inquiry;
+    } on FirebaseException catch (e) {
+      throw NetworkException(
+        e.code == 'permission-denied'
+            ? 'You do not have permission to edit this quote.'
+            : (e.message ?? 'Could not update quote.'),
+        cause: e,
+      );
+    }
+  }
+
+  @override
   Future<int> syncPendingQuotes() async {
     final user = _auth.currentUser;
     if (user == null || user.isAnonymous) return 0;

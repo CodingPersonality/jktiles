@@ -113,7 +113,8 @@ rules_version = '2';
 //   - addedToTransactionsAt: timestamp | null (optional, timestamp when non-null)
 //   - Readable by active team members for their own inquiries or by admins;
 //     creatable only by active team members attributed to their own UID;
-//     owners or admins may mark a quote as addedToTransactions: true once.
+//     owners or admins may edit unconverted quotes (addedToTransactions != true)
+//     or mark a quote as addedToTransactions: true once.
 //
 // Collection: counters
 // Document ID: {counterId} (must match '^quotes_[0-9]{4}$')
@@ -147,7 +148,7 @@ rules_version = '2';
 // Document ID: {entryId}
 // Fields:
 //   - salesmanId: string (required, must equal parent {salesmanId})
-//   - entryType: string (required, 'sale' | 'payment' | 'return' | 'adjustment')
+//   - entryType: string (required, 'sale' | 'cleared_sale' | 'payment' | 'return' | 'adjustment')
 //   - referenceNo: string (required, 1..50 chars)
 //   - customerName: string (required, 1..120 chars)
 //   - tileSummary: string (required, 0..300 chars)
@@ -648,7 +649,7 @@ service cloud.firestore {
              data.salesmanId is string &&
              data.salesmanId == salesmanId &&
              data.entryType is string &&
-             data.entryType in ['sale', 'payment', 'return', 'adjustment'] &&
+             data.entryType in ['sale', 'cleared_sale', 'payment', 'return', 'adjustment'] &&
              data.referenceNo is string &&
              data.referenceNo.size() >= 1 &&
              data.referenceNo.size() <= 50 &&
@@ -740,7 +741,8 @@ service cloud.firestore {
     }
 
     // Quote/order inquiries: active team member create & own read (or admin read),
-    // one-time update by quote owner or admin to mark as confirmed/added to transactions
+    // unconverted quote edits by owner or admin, or one-time update by owner or
+    // admin to mark as confirmed/added to transactions
     match /inquiries/{inquiryId} {
       allow read: if isTeamMember() &&
                      (resource.data.userId == request.auth.uid || isAdmin());
@@ -752,26 +754,50 @@ service cloud.firestore {
       allow update: if isTeamMember() &&
                        (resource.data.userId == request.auth.uid || isAdmin()) &&
                        isValidInquiry(request.resource.data) &&
-                       areImmutableFieldsUnchanged([
-                         'userId',
-                         'contactName',
-                         'phone',
-                         'role',
-                         'notes',
-                         'items',
-                         'totalBoxes',
-                         'createdAt'
-                       ]) &&
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-                         'addedToTransactions',
-                         'transactionSalesmanId',
-                         'transactionSalesmanName',
-                         'transactionPaymentMode',
-                         'addedToTransactionsAt'
-                       ]) &&
                        (!('addedToTransactions' in resource.data) ||
                         resource.data.addedToTransactions == false) &&
-                       request.resource.data.addedToTransactions == true;
+                       (
+                         (
+                           // Edit unconverted quote
+                           areImmutableFieldsUnchanged([
+                             'userId',
+                             'quoteNumber',
+                             'sequenceNumber',
+                             'createdAt',
+                             'addedToTransactions'
+                           ]) &&
+                           (!('addedToTransactions' in request.resource.data) ||
+                            request.resource.data.addedToTransactions == false) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'contactName',
+                             'phone',
+                             'notes',
+                             'items',
+                             'totalBoxes'
+                           ])
+                         ) ||
+                         (
+                           // One-time confirm & clear (Add to Transaction)
+                           areImmutableFieldsUnchanged([
+                             'userId',
+                             'contactName',
+                             'phone',
+                             'role',
+                             'notes',
+                             'items',
+                             'totalBoxes',
+                             'createdAt'
+                           ]) &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                             'addedToTransactions',
+                             'transactionSalesmanId',
+                             'transactionSalesmanName',
+                             'transactionPaymentMode',
+                             'addedToTransactionsAt'
+                           ]) &&
+                           request.resource.data.addedToTransactions == true
+                         )
+                       );
       allow delete: if false;
     }
 

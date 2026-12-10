@@ -465,6 +465,34 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
                     isAddingTransaction: _addingTxId == history[i].id,
                     onViewPdf: () => _viewSubmissionPdf(context, history[i]),
                     onShare: () => _shareSubmission(context, history[i]),
+                    onEdit: history[i].addedToTransactions
+                        ? null
+                        : () {
+                            final enriched = history[i].copyWith();
+                            final enrichedItems = _enrichItemsWithCatalogImages(
+                              enriched.items,
+                            );
+                            ref
+                                .read(inquiryHistoryProvider.notifier)
+                                .startEditing(
+                                  InquirySubmission(
+                                    id: enriched.id,
+                                    contactName: enriched.contactName,
+                                    phone: enriched.phone,
+                                    role: enriched.role,
+                                    items: enrichedItems,
+                                    notes: enriched.notes,
+                                    createdAt: enriched.createdAt,
+                                    userId: enriched.userId,
+                                    userName: enriched.userName,
+                                    status: enriched.status,
+                                    quoteNumber: enriched.quoteNumber,
+                                    sequenceNumber: enriched.sequenceNumber,
+                                    isPendingSync: enriched.isPendingSync,
+                                  ),
+                                );
+                            context.go(AppConstants.inquiryRoute);
+                          },
                     onAddToTransactions: () =>
                         _onAddToTransactions(context, history[i]),
                     onOpenSalesmanLedger: history[i].addedToTransactions &&
@@ -491,6 +519,7 @@ class _HistoryQuoteCard extends StatelessWidget {
     required this.isAddingTransaction,
     required this.onViewPdf,
     required this.onShare,
+    this.onEdit,
     required this.onAddToTransactions,
     this.onOpenSalesmanLedger,
   });
@@ -503,6 +532,7 @@ class _HistoryQuoteCard extends StatelessWidget {
   final bool isAddingTransaction;
   final VoidCallback onViewPdf;
   final VoidCallback onShare;
+  final VoidCallback? onEdit;
   final VoidCallback onAddToTransactions;
   final VoidCallback? onOpenSalesmanLedger;
 
@@ -595,6 +625,7 @@ class _HistoryQuoteCard extends StatelessWidget {
                   onPressed: isOpeningPdf ? null : onViewPdf,
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: isOpeningPdf
@@ -606,7 +637,11 @@ class _HistoryQuoteCard extends StatelessWidget {
                           ),
                         )
                       : const Icon(Icons.picture_as_pdf_outlined, size: 17),
-                  label: Text(isOpeningPdf ? 'Opening...' : 'View (PDF)'),
+                  label: Text(
+                    isOpeningPdf ? 'Opening...' : (onEdit != null ? 'PDF' : 'View (PDF)'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               const SizedBox(width: AppConstants.gutterSm),
@@ -615,12 +650,28 @@ class _HistoryQuoteCard extends StatelessWidget {
                   onPressed: onShare,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: const Icon(Icons.share_outlined, size: 17),
                   label: const Text('Share'),
                 ),
               ),
+              if (onEdit != null) ...[
+                const SizedBox(width: AppConstants.gutterSm),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onEdit,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 17),
+                    label: const Text('Edit'),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: AppConstants.gutterSm),
@@ -635,7 +686,7 @@ class _HistoryQuoteCard extends StatelessWidget {
               label: Text(
                 entry.transactionSalesmanName.isNotEmpty
                     ? 'Added to ${entry.transactionSalesmanName} · View Record'
-                    : 'Added to Transactions',
+                    : 'Added to Transaction',
               ),
             )
           else
@@ -656,7 +707,7 @@ class _HistoryQuoteCard extends StatelessWidget {
                     )
                   : const Icon(Icons.check_circle_outline_rounded, size: 17),
               label: Text(
-                isAddingTransaction ? 'Recording...' : 'Add to Transactions',
+                isAddingTransaction ? 'Recording...' : 'Add to Transaction',
               ),
             ),
         ],
@@ -716,7 +767,7 @@ class _ConfirmTransactionSheetState extends State<_ConfirmTransactionSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Add to Transactions',
+            'Add to Transaction',
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: 4),

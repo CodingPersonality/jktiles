@@ -653,12 +653,28 @@ void main() {
     expect(find.text('Approved'), findsNothing);
     expect(find.text('Load'), findsNothing);
     expect(find.text('Delete'), findsNothing);
-    expect(find.text('View (PDF)'), findsOneWidget);
+    expect(find.text('PDF'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
-    expect(find.text('Add to Transactions'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Add to Transaction'), findsOneWidget);
 
-    // Tap Add to Transactions -> confirm payment received & cleared -> appears in Salesman ledger
-    final addTxBtn = find.text('Add to Transactions');
+    // Tap Edit -> modify Customer Name -> tap Update Quote -> keeps same sequential ID QT-2026-01
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editing QT-${DateTime.now().year}-01'), findsOneWidget);
+    expect(find.text('Update Quote'), findsOneWidget);
+    final editCustomerField = find.widgetWithText(TextField, 'Enter customer name');
+    await tester.enterText(editCustomerField, 'Aarav Mehta Updated');
+    await tester.pumpAndSettle();
+    final updateQuoteBtn = find.text('Update Quote');
+    await tester.ensureVisible(updateQuoteBtn);
+    await tester.tap(updateQuoteBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('QT-${DateTime.now().year}-01 · Aarav Mehta Updated'), findsOneWidget);
+
+    // Tap Add to Transaction -> confirm single combined Sale & Paid entry -> appears in Salesman ledger
+    final addTxBtn = find.text('Add to Transaction');
     await tester.ensureVisible(addTxBtn);
     await tester.tap(addTxBtn);
     await tester.pumpAndSettle();
@@ -669,6 +685,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cleared · Arjun Rao'), findsOneWidget);
+    expect(find.text('View (PDF)'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
     final viewRecordBtn = find.text('Added to Arjun Rao · View Record');
     expect(viewRecordBtn, findsOneWidget);
     await tester.ensureVisible(viewRecordBtn);
@@ -680,7 +698,8 @@ void main() {
       const Offset(0, -550),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Aarav Mehta'), findsAtLeastNWidgets(1));
+    expect(find.text('Aarav Mehta Updated'), findsOneWidget);
+    expect(find.text('Sale & Paid'), findsOneWidget);
   });
 
   test('Sequential Quote IDs increment globally across salesmen and sync offline temp IDs', () async {
@@ -954,13 +973,42 @@ void main() {
     expect(reports.yearly.totalSalesInr, 172000);
     expect(reports.yearly.totalBoxes, 75);
 
-    final dayReport = SalesmanLedgerSummary.computeCustomDateReport(
+    final customRangeReport = SalesmanLedgerSummary.computeCustomRangeReport(
       periodEntries,
-      DateTime(2026, 12, 9),
+      startDate: DateTime(2026, 12, 1),
+      endDate: DateTime(2026, 12, 6),
     );
-    expect(dayReport.totalSalesInr, 22000);
-    expect(dayReport.totalBoxes, 10);
-    expect(dayReport.rangeLabel, '09 Dec 2026');
+    expect(customRangeReport.totalSalesInr, 100000);
+    expect(customRangeReport.totalPaymentsInr, 40000);
+    expect(customRangeReport.totalReturnsInr, 10000);
+    expect(customRangeReport.totalBoxes, 45);
+    expect(customRangeReport.rangeLabel, '01 Dec – 06 Dec 2026');
+
+    // Combined Sale & Paid entry updates both Sales and Collected with zero balance due
+    final (combinedSummary, combinedRows) = SalesmanLedgerSummary.compute([
+      SalesmanLedgerEntry(
+        id: 'tx-comb-1',
+        salesmanId: 'slm-1',
+        entryType: LedgerEntryType.clearedSale,
+        referenceNo: 'QT-2026-09',
+        customerName: 'Cleared Customer',
+        tileSummary: 'Calacatta Gold',
+        totalBoxes: 12,
+        totalSqFt: 186,
+        amountInr: 25000,
+        paymentMode: 'UPI · Paid & Cleared',
+        notes: 'Cleared',
+        createdByUid: 'u1',
+        entryDate: DateTime(2026, 12, 10),
+        createdAt: DateTime(2026, 12, 10),
+      ),
+    ]);
+    expect(combinedSummary.entryCount, 1);
+    expect(combinedSummary.totalSalesInr, 25000);
+    expect(combinedSummary.totalPaymentsInr, 25000);
+    expect(combinedSummary.balanceDueInr, 0);
+    expect(combinedSummary.totalBoxes, 12);
+    expect(combinedRows.single.runningBalanceInr, 0);
   });
 
   testWidgets(
@@ -1024,14 +1072,15 @@ void main() {
       expect(find.text('Weekly'), findsOneWidget);
       expect(find.text('Monthly'), findsOneWidget);
       expect(find.text('Yearly'), findsOneWidget);
-      expect(find.text('Select Date'), findsOneWidget);
+      expect(find.text('Customize Date'), findsOneWidget);
+      expect(find.text('Select Date'), findsNothing);
 
       await tester.tap(find.text('Monthly'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Select Date'));
+      await tester.tap(find.text('Customize Date'));
       await tester.pumpAndSettle();
-      expect(find.text('Select Report Date'), findsOneWidget);
-      await tester.tap(find.text('OK'));
+      expect(find.text('Customize Date (From X to Y)'), findsOneWidget);
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
 
       final customScroll = find.byType(CustomScrollView).last;

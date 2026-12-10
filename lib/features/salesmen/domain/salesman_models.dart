@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum LedgerEntryType {
   sale('sale', 'Sale'),
+  clearedSale('cleared_sale', 'Sale & Paid'),
   payment('payment', 'Payment'),
   returnCredit('return', 'Return'),
   adjustment('adjustment', 'Credit Adj.');
@@ -13,8 +14,16 @@ enum LedgerEntryType {
 
   bool get increasesBalance => this == LedgerEntryType.sale;
 
+  bool get countsAsSale =>
+      this == LedgerEntryType.sale || this == LedgerEntryType.clearedSale;
+
+  bool get countsAsPayment =>
+      this == LedgerEntryType.payment || this == LedgerEntryType.clearedSale;
+
   static LedgerEntryType fromString(String? raw) {
     switch (raw) {
+      case 'cleared_sale':
+        return LedgerEntryType.clearedSale;
       case 'payment':
         return LedgerEntryType.payment;
       case 'return':
@@ -167,8 +176,14 @@ class SalesmanLedgerEntry {
   final DateTime entryDate;
   final DateTime createdAt;
 
-  double get signedImpact =>
-      entryType.increasesBalance ? amountInr : -amountInr;
+  double get signedImpact => switch (entryType) {
+    LedgerEntryType.sale => amountInr,
+    LedgerEntryType.clearedSale => 0.0,
+    LedgerEntryType.payment ||
+    LedgerEntryType.returnCredit ||
+    LedgerEntryType.adjustment =>
+      -amountInr,
+  };
 
   SalesmanLedgerEntry copyWith({
     String? id,
@@ -261,7 +276,7 @@ enum SalesmanReportPeriod {
   weekly('Weekly'),
   monthly('Monthly'),
   yearly('Yearly'),
-  customDate('Select Date');
+  customDate('Customize Date');
 
   const SalesmanReportPeriod(this.label);
 
@@ -453,6 +468,12 @@ class SalesmanLedgerSummary {
             boxes += e.totalBoxes;
             sqFt += e.totalSqFt;
             saleCount++;
+          case LedgerEntryType.clearedSale:
+            sales += e.amountInr;
+            payments += e.amountInr;
+            boxes += e.totalBoxes;
+            sqFt += e.totalSqFt;
+            saleCount++;
           case LedgerEntryType.payment:
             payments += e.amountInr;
           case LedgerEntryType.returnCredit:
@@ -502,22 +523,44 @@ class SalesmanLedgerSummary {
     );
   }
 
-  /// Computes a personal report for a single custom calendar [selectedDate].
-  static SalesmanPeriodReport computeCustomDateReport(
-    List<SalesmanLedgerEntry> entries,
-    DateTime selectedDate,
-  ) {
-    final start = DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
-    final end = DateTime(
-      selectedDate.year,
-      selectedDate.month,
-      selectedDate.day,
+  /// Computes a personal report for a custom date range (`From` [startDate] `To` [endDate]).
+  static SalesmanPeriodReport computeCustomRangeReport(
+    List<SalesmanLedgerEntry> entries, {
+    required DateTime startDate,
+    required DateTime endDate,
+  }) {
+    final normalizedStart = DateTime(
+      startDate.year,
+      startDate.month,
+      startDate.day,
+    );
+    final normalizedEnd = DateTime(
+      endDate.year,
+      endDate.month,
+      endDate.day,
       23,
       59,
       59,
       999,
     );
-    final rangeLabel = '${_shortDayMonth(start)} ${start.year}';
+    final start = normalizedStart.isAfter(normalizedEnd)
+        ? DateTime(endDate.year, endDate.month, endDate.day)
+        : normalizedStart;
+    final end = normalizedStart.isAfter(normalizedEnd)
+        ? DateTime(
+            startDate.year,
+            startDate.month,
+            startDate.day,
+            23,
+            59,
+            59,
+            999,
+          )
+        : normalizedEnd;
+
+    final rangeLabel = start.year == end.year
+        ? '${_shortDayMonth(start)} – ${_shortDayMonth(end)} ${end.year}'
+        : '${_shortDayMonth(start)} ${start.year} – ${_shortDayMonth(end)} ${end.year}';
 
     double sales = 0;
     double payments = 0;
@@ -535,6 +578,12 @@ class SalesmanLedgerSummary {
       switch (e.entryType) {
         case LedgerEntryType.sale:
           sales += e.amountInr;
+          boxes += e.totalBoxes;
+          sqFt += e.totalSqFt;
+          saleCount++;
+        case LedgerEntryType.clearedSale:
+          sales += e.amountInr;
+          payments += e.amountInr;
           boxes += e.totalBoxes;
           sqFt += e.totalSqFt;
           saleCount++;
@@ -595,6 +644,11 @@ class SalesmanLedgerSummary {
       switch (entry.entryType) {
         case LedgerEntryType.sale:
           sales += entry.amountInr;
+          boxes += entry.totalBoxes;
+          sqFt += entry.totalSqFt;
+        case LedgerEntryType.clearedSale:
+          sales += entry.amountInr;
+          payments += entry.amountInr;
           boxes += entry.totalBoxes;
           sqFt += entry.totalSqFt;
         case LedgerEntryType.payment:

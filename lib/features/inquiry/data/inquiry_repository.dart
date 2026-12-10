@@ -5,6 +5,7 @@ import '../domain/inquiry_item.dart';
 abstract interface class InquiryRepository {
   Future<List<InquirySubmission>> fetchHistory();
   Future<InquirySubmission> submitInquiry(InquirySubmission inquiry);
+  Future<InquirySubmission> updateInquiry(InquirySubmission inquiry);
   Future<int> syncPendingQuotes();
   Future<InquirySubmission> markAddedToTransactions({
     required InquirySubmission submission,
@@ -53,6 +54,15 @@ class LocalInquiryRepository implements InquiryRepository {
     );
     _history.insert(0, saved);
     return saved;
+  }
+
+  @override
+  Future<InquirySubmission> updateInquiry(InquirySubmission inquiry) async {
+    final idx = _history.indexWhere((e) => e.id == inquiry.id);
+    if (idx >= 0) {
+      _history[idx] = inquiry;
+    }
+    return inquiry;
   }
 
   @override

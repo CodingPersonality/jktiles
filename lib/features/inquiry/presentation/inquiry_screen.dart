@@ -73,6 +73,33 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
 
     setState(() => _isSubmitting = true);
     try {
+      final editingQuote = ref.read(editingInquiryProvider);
+      if (editingQuote != null) {
+        final updated = await ref
+            .read(inquiryHistoryProvider.notifier)
+            .saveEditedQuote(
+              original: editingQuote,
+              contactName: name,
+              phone: phone,
+              notes: _combinedAddressNotes(address),
+            );
+        ref.read(inquiryCustomerProvider.notifier).clear();
+        _nameController.clear();
+        _phoneController.clear();
+        _addressController.clear();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text('Updated quote (${updated.displayQuoteNumber})'),
+              ),
+            );
+          context.push(AppConstants.inquiryHistoryRoute);
+        }
+        return;
+      }
+
       final saved = await ref.read(inquiryHistoryProvider.notifier).submit(
             contactName: name,
             phone: phone,
@@ -127,6 +154,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     final totalBoxes = ref.watch(inquiryTotalBoxesProvider);
     final totalAmount = ref.watch(inquiryEstimatedTotalProvider);
     final historyCount = ref.watch(inquiryHistoryProvider).length;
+    final editingQuote = ref.watch(editingInquiryProvider);
 
     ref.listen<InquiryCustomerState>(inquiryCustomerProvider, (prev, next) {
       if (_nameController.text != next.name) {
@@ -168,6 +196,51 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (editingQuote != null) ...[
+                    TerraCard(
+                      tone: TerraCardTone.container,
+                      padding: const EdgeInsets.all(AppConstants.gutterMd),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.edit_note_rounded,
+                            size: 20,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: AppConstants.gutterSm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Editing ${editingQuote.displayQuoteNumber}',
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  'Make your changes below and tap Update Quote.',
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              ref
+                                  .read(inquiryHistoryProvider.notifier)
+                                  .cancelEditing();
+                              _nameController.clear();
+                              _phoneController.clear();
+                              _addressController.clear();
+                            },
+                            child: const Text('Cancel'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppConstants.gutterMd),
+                  ],
                   _CustomerDetailsCard(
                     nameController: _nameController,
                     phoneController: _phoneController,
@@ -198,6 +271,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                       totalSqFt: totalSqFt,
                       grandTotal: totalAmount,
                       isSubmitting: _isSubmitting,
+                      isEditingQuote: editingQuote != null,
                       onShareQuote: () {
                         final address = _addressController.text.trim();
                         final notes = _combinedAddressNotes(address);
@@ -207,19 +281,24 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                           contactName: _nameController.text.trim(),
                           phone: _phoneController.text.trim(),
                           notes: notes,
+                          quoteNumber: editingQuote?.displayQuoteNumber ?? '',
                         );
                         final csv = QuoteFormatter.formatCsv(items: items);
                         final now = DateTime.now();
                         showQuoteExportSheet(
                           context,
-                          quoteCode: 'QT-${now.year}-EST',
+                          quoteCode:
+                              editingQuote?.displayQuoteNumber ??
+                              'QT-${now.year}-EST',
                           items: items,
                           contactName: _nameController.text.trim(),
                           phone: _phoneController.text.trim(),
                           address: address,
                           notes: notes,
-                          statusLabel: 'Estimate',
-                          createdAt: now,
+                          statusLabel: editingQuote != null
+                              ? 'Quotation'
+                              : 'Estimate',
+                          createdAt: editingQuote?.createdAt ?? now,
                           summaryText: text,
                           csvText: csv,
                         );
@@ -851,6 +930,7 @@ class _GrandTotalSummaryCard extends StatelessWidget {
     required this.totalSqFt,
     required this.grandTotal,
     required this.isSubmitting,
+    required this.isEditingQuote,
     required this.onShareQuote,
     required this.onSaveQuote,
   });
@@ -859,6 +939,7 @@ class _GrandTotalSummaryCard extends StatelessWidget {
   final double totalSqFt;
   final double grandTotal;
   final bool isSubmitting;
+  final bool isEditingQuote;
   final VoidCallback onShareQuote;
   final VoidCallback onSaveQuote;
 
@@ -990,8 +1071,17 @@ class _GrandTotalSummaryCard extends StatelessWidget {
                           color: colorScheme.onPrimary,
                         ),
                       )
-                    : const Icon(Icons.bookmark_added_outlined, size: 18),
-                label: Text(isSubmitting ? 'Saving...' : 'Save Quote'),
+                    : Icon(
+                        isEditingQuote
+                            ? Icons.save_as_outlined
+                            : Icons.bookmark_added_outlined,
+                        size: 18,
+                      ),
+                label: Text(
+                  isSubmitting
+                      ? 'Saving...'
+                      : (isEditingQuote ? 'Update Quote' : 'Save Quote'),
+                ),
               );
 
               if (constraints.maxWidth < 300) {
