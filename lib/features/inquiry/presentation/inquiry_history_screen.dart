@@ -347,6 +347,7 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
 
     return AdaptiveScaffold(
       title: 'Inquiry History',
+      fallbackRoute: AppConstants.inquiryRoute,
       actions: [
         if (pendingCount > 0)
           Padding(
@@ -402,7 +403,13 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
                   ),
                   const SizedBox(height: AppConstants.gutterLg),
                   FilledButton(
-                    onPressed: () => context.go(AppConstants.inquiryRoute),
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(AppConstants.inquiryRoute);
+                      }
+                    },
                     child: const Text('Back to Inquiry'),
                   ),
                 ],

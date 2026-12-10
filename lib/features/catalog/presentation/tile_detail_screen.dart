@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../calculator/domain/tile_calculation.dart';
@@ -38,14 +39,23 @@ class TileDetailScreen extends ConsumerWidget {
     final tilesAsync = ref.watch(catalogTilesProvider);
 
     return tilesAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator.adaptive()),
+      loading: () => TerraBackScope(
+        child: Scaffold(
+          appBar: AppBar(leading: const TerraBackButton()),
+          body: const Center(child: CircularProgressIndicator.adaptive()),
+        ),
       ),
-      error: (err, _) => Scaffold(
-        body: ErrorView(
-          title: 'Failed to Load Tile',
-          message: err.toString(),
-          onRetry: () => context.go(AppConstants.catalogRoute),
+      error: (err, _) => TerraBackScope(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: const TerraBackButton(),
+            title: const Text('Tile Unavailable'),
+          ),
+          body: ErrorView(
+            title: 'Failed to Load Tile',
+            message: err.toString(),
+            onRetry: () => context.go(AppConstants.catalogRoute),
+          ),
         ),
       ),
       data: (tiles) {
@@ -57,12 +67,17 @@ class TileDetailScreen extends ConsumerWidget {
           }
         }
         if (tile == null) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Tile Not Found')),
-            body: ErrorView(
-              title: 'Tile Not Found',
-              message: 'This tile SKU could not be found in the catalog.',
-              onRetry: () => context.go(AppConstants.catalogRoute),
+          return TerraBackScope(
+            child: Scaffold(
+              appBar: AppBar(
+                leading: const TerraBackButton(),
+                title: const Text('Tile Not Found'),
+              ),
+              body: ErrorView(
+                title: 'Tile Not Found',
+                message: 'This tile SKU could not be found in the catalog.',
+                onRetry: () => context.go(AppConstants.catalogRoute),
+              ),
             ),
           );
         }
@@ -826,6 +841,9 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                                 duration: const Duration(seconds: 2),
                               ),
                             );
+                          ref
+                              .read(inquiryReturnRouteProvider.notifier)
+                              .setRoute('${AppConstants.tileDetailRoute}/${tile.id}');
                           context.go(AppConstants.inquiryRoute);
                         }
                       : null,

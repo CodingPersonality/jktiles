@@ -8,6 +8,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/jktiles_logo.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../data/auth_repository.dart';
 import 'auth_providers.dart';
@@ -137,16 +138,17 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     final colorScheme = theme.colorScheme;
     final semantic = context.terraColors;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Account Recovery'),
-        leading: IconButton(
-          tooltip: 'Back to Sign In',
-          onPressed: () => context.go(AppConstants.loginRoute),
-          icon: const Icon(Icons.arrow_back_rounded),
+    return TerraBackScope(
+      fallbackRoute: AppConstants.loginRoute,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Account Recovery'),
+          leading: const TerraBackButton(
+            fallbackRoute: AppConstants.loginRoute,
+            tooltip: 'Back to Sign In',
+          ),
         ),
-      ),
-      body: SafeArea(
+        body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppConstants.pageMargin),
@@ -360,6 +362,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -1320,4 +1320,117 @@ void main() {
       expect(find.text('Ready to Sign In'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Back button steps safely back from Quote Edit to Inquiry History, Tile Detail, and across tabs without exiting app',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: TestFixtures.providerOverrides(),
+          child: const JKtilesApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Tile Detail -> Add Boxes to Inquiry -> Back returns to Tile Detail -> Back returns to Catalog.
+      await tester.tap(find.text('Calacatta Aurelia Gold').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Share Sample Quotation'), findsOneWidget);
+
+      final addFromDetailBtn = find.text('Add 8 Boxes to Inquiry');
+      await tester.ensureVisible(addFromDetailBtn);
+      await tester.tap(addFromDetailBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Quote & Inquiry'), findsOneWidget);
+
+      // Wait for SnackBar auto-dismiss cleanly
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // Step back 1 step from Inquiry -> lands back on Tile Detail
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Share Sample Quotation'), findsOneWidget);
+
+      // Step back 1 step from Tile Detail -> lands back on Catalog
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Showroom Collection'), findsOneWidget);
+
+      // 2. Non-home tab history: Catalog -> Salesmen -> Account -> system Back -> Salesmen -> AppBar Back -> Catalog
+      await tester.tap(find.text('Salesmen'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Live Salesmen Ledgers'), findsOneWidget);
+
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Account & Role'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Live Salesmen Ledgers'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Showroom Collection'), findsOneWidget);
+
+      // 3. Save a quote, open Inquiry History, tap Edit, then step back WITHOUT tapping Update Quote.
+      await tester.tap(find.text('Inquiry'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter customer name'),
+        'Rohan Kapoor',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter phone number'),
+        '9876501234',
+      );
+      final saveQuoteBtn = find.text('Save Quote');
+      await tester.ensureVisible(saveQuoteBtn);
+      await tester.tap(saveQuoteBtn);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('History').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Inquiry History'), findsOneWidget);
+      expect(find.textContaining('Rohan Kapoor'), findsWidgets);
+
+      await tester.tap(find.text('Edit').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Quote & Inquiry'), findsOneWidget);
+      expect(find.text('Update Quote'), findsOneWidget);
+      expect(find.textContaining('Editing '), findsOneWidget);
+
+      // Simulate Android system Back while editing -> must cancel editing & return to Inquiry History!
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Inquiry History'), findsOneWidget);
+
+      // Tap Edit again, then tap AppBar Back -> must also return cleanly to Inquiry History!
+      await tester.tap(find.text('Edit').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Update Quote'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Inquiry History'), findsOneWidget);
+
+      // Step back from Inquiry History -> Inquiry -> Catalog without closing the app
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Quote & Inquiry'), findsOneWidget);
+      expect(find.text('Update Quote'), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Showroom Collection'), findsOneWidget);
+    },
+  );
 }

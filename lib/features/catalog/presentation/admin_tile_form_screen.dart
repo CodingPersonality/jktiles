@@ -370,6 +370,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
       title: widget.isCloning
           ? 'Clone Tile'
           : (_isEditingExisting ? 'Edit Tile' : 'Add New Tile'),
+      fallbackRoute: AppConstants.adminCatalogRoute,
       body: Form(
         key: _formKey,
         child: Column(

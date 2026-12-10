@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/tile_product.dart';
@@ -96,14 +97,22 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider);
     if (!(user?.isAdmin ?? false)) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Admin Catalog Editor')),
-        body: ErrorView(
-          title: 'Admin Access Required',
-          message:
-              'Sign in with an authorized JK Trading Co. Admin account to add or edit catalog items.',
-          onRetry: () => context.go(AppConstants.accountRoute),
-          retryLabel: 'Go to Account',
+      return TerraBackScope(
+        fallbackRoute: AppConstants.accountRoute,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: const TerraBackButton(
+              fallbackRoute: AppConstants.accountRoute,
+            ),
+            title: const Text('Admin Catalog Editor'),
+          ),
+          body: ErrorView(
+            title: 'Admin Access Required',
+            message:
+                'Sign in with an authorized JK Trading Co. Admin account to add or edit catalog items.',
+            onRetry: () => context.go(AppConstants.accountRoute),
+            retryLabel: 'Go to Account',
+          ),
         ),
       );
     }
@@ -111,10 +120,15 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
     final tilesAsync = ref.watch(catalogTilesProvider);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin Catalog Editor'),
-      ),
+    return TerraBackScope(
+      fallbackRoute: AppConstants.accountRoute,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: const TerraBackButton(
+            fallbackRoute: AppConstants.accountRoute,
+          ),
+          title: const Text('Admin Catalog Editor'),
+        ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppConstants.adminTileFormRoute),
         icon: const Icon(Icons.add_rounded),
@@ -311,6 +325,7 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

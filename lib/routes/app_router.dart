@@ -20,6 +20,7 @@ import '../features/salesmen/presentation/salesman_ledger_screen.dart';
 import '../features/salesmen/presentation/salesmen_directory_screen.dart';
 import '../shared/widgets/app_shell.dart';
 import '../shared/widgets/error_view.dart';
+import '../shared/widgets/navigation_back.dart';
 
 CustomTransitionPage<void> _terraPage({
   required BuildContext context,
@@ -256,12 +257,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
     ],
-    errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(title: const Text('Page Not Found')),
-      body: ErrorView(
-        title: 'Screen not found',
-        message: 'The requested screen could not be opened.',
-        onRetry: () => context.go(AppConstants.catalogRoute),
+    errorBuilder: (context, state) => TerraBackScope(
+      child: Scaffold(
+        appBar: AppBar(
+          leading: const TerraBackButton(),
+          title: const Text('Page Not Found'),
+        ),
+        body: ErrorView(
+          title: 'Screen not found',
+          message: 'The requested screen could not be opened.',
+          onRetry: () => context.go(AppConstants.catalogRoute),
+        ),
       ),
     ),
   );

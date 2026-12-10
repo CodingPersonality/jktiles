@@ -6,6 +6,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import 'auth_providers.dart';
 
@@ -193,6 +194,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
 
     return AdaptiveScaffold(
       title: 'Account & Role',
+      leading: const TerraBackButton(),
+      guardSystemBack: false,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

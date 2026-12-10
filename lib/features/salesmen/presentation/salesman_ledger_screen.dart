@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/presentation/auth_providers.dart';
@@ -367,14 +368,22 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
     final profile = _resolveProfile(listAsync.value);
 
     if (profile == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Sales Ledger')),
-        body: listAsync.isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : const ErrorView(
-                title: 'Salesman Not Found',
-                message: 'Salesman profile could not be found.',
-              ),
+      return TerraBackScope(
+        fallbackRoute: AppConstants.salesmenRoute,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: const TerraBackButton(
+              fallbackRoute: AppConstants.salesmenRoute,
+            ),
+            title: const Text('Sales Ledger'),
+          ),
+          body: listAsync.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : const ErrorView(
+                  title: 'Salesman Not Found',
+                  message: 'Salesman profile could not be found.',
+                ),
+        ),
       );
     }
 
@@ -410,10 +419,15 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
           entry.notes.toLowerCase().contains(q);
     }).toList(growable: false);
 
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 68,
-        title: Column(
+    return TerraBackScope(
+      fallbackRoute: AppConstants.salesmenRoute,
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 68,
+          leading: const TerraBackButton(
+            fallbackRoute: AppConstants.salesmenRoute,
+          ),
+          title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -645,6 +659,7 @@ class _SalesmanLedgerScreenState extends ConsumerState<SalesmanLedgerScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

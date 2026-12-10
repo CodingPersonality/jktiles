@@ -8,6 +8,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../catalog/presentation/widgets/tile_swatch_preview.dart';
 import '../domain/inquiry_item.dart';
@@ -30,6 +31,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
   final _addressController = TextEditingController();
 
   bool _isSubmitting = false;
+  AppShellNavigationController? _shellController;
 
   @override
   void initState() {
@@ -41,11 +43,69 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextShell = AppShellControllerScope.maybeOf(context);
+    if (!identical(_shellController, nextShell)) {
+      _shellController?.setBranchBackHandler(1, null);
+      _shellController = nextShell;
+      _shellController?.setBranchBackHandler(1, _handleBranchStepBack);
+    }
+  }
+
+  @override
   void dispose() {
+    _shellController?.setBranchBackHandler(1, null);
     _nameController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
     super.dispose();
+  }
+
+  void _clearControllers() {
+    _nameController.clear();
+    _phoneController.clear();
+    _addressController.clear();
+  }
+
+  bool _handleBranchStepBack() {
+    if (!mounted) return false;
+    final editingQuote = ref.read(editingInquiryProvider);
+    if (editingQuote != null) {
+      ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+      ref.read(inquiryHistoryProvider.notifier).cancelEditing();
+      _clearControllers();
+      context.push(AppConstants.inquiryHistoryRoute);
+      return true;
+    }
+    final returnRoute = ref.read(inquiryReturnRouteProvider);
+    if (returnRoute != null && returnRoute.isNotEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+      ref.read(inquiryReturnRouteProvider.notifier).clear();
+      _shellController?.goBranchDirect(0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          context.push(returnRoute);
+        }
+      });
+      return true;
+    }
+    return false;
+  }
+
+  void _handleAppBarBack() {
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    if (_handleBranchStepBack()) {
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    if (_shellController != null && _shellController!.stepBackTab()) {
+      return;
+    }
+    context.go(AppConstants.catalogRoute);
   }
 
   String _combinedAddressNotes(String address) {
@@ -174,6 +234,9 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surface,
       appBar: AppBar(
+        leading: TerraBackButton(
+          onPressedOverride: _handleAppBarBack,
+        ),
         title: const Text('Quote & Inquiry'),
         actions: [
           Padding(
@@ -252,7 +315,10 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
                   const SizedBox(height: AppConstants.gutterLg),
                   _LineItemsHeader(
                     itemCount: items.length,
-                    onAddTile: () => context.go(AppConstants.catalogRoute),
+                    onAddTile: () {
+                      ref.read(inquiryReturnRouteProvider.notifier).clear();
+                      context.go(AppConstants.catalogRoute);
+                    },
                   ),
                   const SizedBox(height: AppConstants.gutterMd),
                   if (items.isEmpty)

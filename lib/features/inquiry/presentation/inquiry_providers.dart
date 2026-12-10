@@ -323,6 +323,23 @@ final editingInquiryProvider =
   EditingInquiryNotifier.new,
 );
 
+/// Optional route remembered when navigating directly to Inquiry (for example
+/// after clicking "Add Boxes to Inquiry" from a Tile Detail page) so one-step
+/// back returns smoothly to that screen instead of leaving the app.
+final inquiryReturnRouteProvider =
+    NotifierProvider<InquiryReturnRouteNotifier, String?>(
+  InquiryReturnRouteNotifier.new,
+);
+
+class InquiryReturnRouteNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void setRoute(String route) => state = route;
+
+  void clear() => state = null;
+}
+
 class EditingInquiryNotifier extends Notifier<InquirySubmission?> {
   @override
   InquirySubmission? build() => null;
@@ -423,10 +440,12 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
     state = next;
     _updateSyncMonitor(next);
     ref.read(inquiryItemsProvider.notifier).clear();
+    ref.read(inquiryReturnRouteProvider.notifier).clear();
     return saved;
   }
 
   void startEditing(InquirySubmission submission) {
+    ref.read(inquiryReturnRouteProvider.notifier).clear();
     ref.read(editingInquiryProvider.notifier).setEditing(submission);
     final extractedAddress = _extractAddressFromNotes(submission.notes);
     ref.read(inquiryCustomerProvider.notifier).setAll(
@@ -441,6 +460,7 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
     ref.read(editingInquiryProvider.notifier).clear();
     ref.read(inquiryItemsProvider.notifier).clear();
     ref.read(inquiryCustomerProvider.notifier).clear();
+    ref.read(inquiryReturnRouteProvider.notifier).clear();
   }
 
   Future<InquirySubmission> saveEditedQuote({
@@ -479,6 +499,7 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
     _updateSyncMonitor(next);
     ref.read(editingInquiryProvider.notifier).clear();
     ref.read(inquiryItemsProvider.notifier).clear();
+    ref.read(inquiryReturnRouteProvider.notifier).clear();
     return saved;
   }
 

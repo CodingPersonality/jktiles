@@ -11,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../domain/app_user.dart';
 import 'auth_providers.dart';
@@ -188,22 +189,35 @@ class _AdminTeamScreenState extends ConsumerState<AdminTeamScreen> {
     final currentUser = ref.watch(authControllerProvider);
 
     if (!(currentUser?.isAdmin ?? false)) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Team Accounts')),
-        body: const ErrorView(
-          title: 'Admin Access Required',
-          message:
-              'Only authorized JK Trading Co. Admins can view or create salesman and team logins.',
+      return TerraBackScope(
+        fallbackRoute: AppConstants.accountRoute,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: const TerraBackButton(
+              fallbackRoute: AppConstants.accountRoute,
+            ),
+            title: const Text('Team Accounts'),
+          ),
+          body: const ErrorView(
+            title: 'Admin Access Required',
+            message:
+                'Only authorized JK Trading Co. Admins can view or create salesman and team logins.',
+          ),
         ),
       );
     }
 
     final teamAsync = ref.watch(teamAccountsProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 68,
-        title: Column(
+    return TerraBackScope(
+      fallbackRoute: AppConstants.accountRoute,
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 68,
+          leading: const TerraBackButton(
+            fallbackRoute: AppConstants.accountRoute,
+          ),
+          title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -372,6 +386,7 @@ class _AdminTeamScreenState extends ConsumerState<AdminTeamScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

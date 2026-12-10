@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/responsive.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/error_view.dart';
+import '../../../shared/widgets/navigation_back.dart';
 import '../../../shared/widgets/terra_components.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/salesman_models.dart';
@@ -54,7 +55,7 @@ class _SalesmenDirectoryScreenState
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
-        titleSpacing: AppConstants.pageMargin,
+        leading: const TerraBackButton(),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
