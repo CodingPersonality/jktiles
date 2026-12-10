@@ -455,7 +455,19 @@ void main() {
 
     final rateField = find.widgetWithText(TextField, '145');
     await tester.ensureVisible(rateField);
-    await tester.enterText(rateField, '100');
+    // Clearing rate and tapping Add must show required validation and block adding
+    await tester.enterText(rateField, '');
+    await tester.pumpAndSettle();
+    final blockedAddBtn = find.text('Add 13 Boxes to Inquiry');
+    await tester.ensureVisible(blockedAddBtn);
+    await tester.tap(blockedAddBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter rate/sq.ft'), findsOneWidget);
+    expect(find.text('Quote & Inquiry'), findsNothing);
+
+    final emptyRateField = find.widgetWithText(TextField, 'Required');
+    await tester.ensureVisible(emptyRateField);
+    await tester.enterText(emptyRateField, '100');
     await tester.pumpAndSettle();
 
     // 200 / 15.5 = 13 boxes -> 201.5 * 100 = ₹20,150
@@ -463,7 +475,12 @@ void main() {
     expect(find.text('₹20,150'), findsOneWidget);
     expect(find.text('Add 13 Boxes to Inquiry'), findsOneWidget);
 
-    // Open Share Sample Quotation sheet first -> verify disclaimer + Share as PDF, Preview, CSV options
+    // Dismiss rate-required SnackBar and scroll cleanly above bottom bar before tapping Share Sample Quotation
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    final detailScroller = find.byType(SingleChildScrollView).first;
+    await tester.drag(detailScroller, const Offset(0, -180));
+    await tester.pumpAndSettle();
     final shareSampleBtn = find.text('Share Sample Quotation');
     await tester.ensureVisible(shareSampleBtn);
     await tester.tap(shareSampleBtn);
@@ -638,6 +655,32 @@ void main() {
     expect(find.text('Delete'), findsNothing);
     expect(find.text('View (PDF)'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Add to Transactions'), findsOneWidget);
+
+    // Tap Add to Transactions -> confirm payment received & cleared -> appears in Salesman ledger
+    final addTxBtn = find.text('Add to Transactions');
+    await tester.ensureVisible(addTxBtn);
+    await tester.tap(addTxBtn);
+    await tester.pumpAndSettle();
+    final confirmTxBtn = find.text('Confirm & Clear Transaction');
+    expect(confirmTxBtn, findsOneWidget);
+    await tester.ensureVisible(confirmTxBtn);
+    await tester.tap(confirmTxBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cleared · Arjun Rao'), findsOneWidget);
+    final viewRecordBtn = find.text('Added to Arjun Rao · View Record');
+    expect(viewRecordBtn, findsOneWidget);
+    await tester.ensureVisible(viewRecordBtn);
+    await tester.tap(viewRecordBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('PERSONAL REPORTS'), findsOneWidget);
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, -550),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Aarav Mehta'), findsAtLeastNWidgets(1));
   });
 
   test('Sequential Quote IDs increment globally across salesmen and sync offline temp IDs', () async {
@@ -910,6 +953,14 @@ void main() {
     expect(reports.monthly.totalPaymentsInr, 40000);
     expect(reports.yearly.totalSalesInr, 172000);
     expect(reports.yearly.totalBoxes, 75);
+
+    final dayReport = SalesmanLedgerSummary.computeCustomDateReport(
+      periodEntries,
+      DateTime(2026, 12, 9),
+    );
+    expect(dayReport.totalSalesInr, 22000);
+    expect(dayReport.totalBoxes, 10);
+    expect(dayReport.rangeLabel, '09 Dec 2026');
   });
 
   testWidgets(
@@ -969,12 +1020,18 @@ void main() {
 
       expect(find.text('ACCOUNT BALANCE'), findsOneWidget);
       expect(find.text('PERSONAL REPORTS'), findsOneWidget);
-      expect(find.text('Weekly'), findsAtLeastNWidgets(1));
-      expect(find.text('Monthly'), findsAtLeastNWidgets(1));
-      expect(find.text('Yearly'), findsAtLeastNWidgets(1));
-      final monthlyPill = find.text('Monthly').first;
-      await tester.ensureVisible(monthlyPill);
-      await tester.tap(monthlyPill);
+      expect(find.text('Weekly · Monthly · Yearly Overview'), findsNothing);
+      expect(find.text('Weekly'), findsOneWidget);
+      expect(find.text('Monthly'), findsOneWidget);
+      expect(find.text('Yearly'), findsOneWidget);
+      expect(find.text('Select Date'), findsOneWidget);
+
+      await tester.tap(find.text('Monthly'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select Date'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Report Date'), findsOneWidget);
+      await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
       final customScroll = find.byType(CustomScrollView).last;

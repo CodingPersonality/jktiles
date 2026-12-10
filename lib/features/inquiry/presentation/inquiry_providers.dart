@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/domain/app_user.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../catalog/domain/tile_product.dart';
+import '../../salesmen/domain/salesman_models.dart';
+import '../../salesmen/presentation/salesmen_providers.dart';
 import '../data/firestore_inquiry_repository.dart';
 import '../data/inquiry_repository.dart';
 import '../domain/inquiry_item.dart';
@@ -395,6 +397,8 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
       items: List.unmodifiable(items),
       notes: notes.trim(),
       createdAt: DateTime.now(),
+      userId: user?.id ?? '',
+      userName: user?.name ?? '',
     );
     final saved = await ref.read(inquiryRepositoryProvider).submitInquiry(draft);
     // Refresh user state if auth state updated during submission.
@@ -406,6 +410,97 @@ class InquiryHistoryNotifier extends Notifier<List<InquirySubmission>> {
     _updateSyncMonitor(next);
     ref.read(inquiryItemsProvider.notifier).clear();
     return saved;
+  }
+
+  Future<InquirySubmission> addSubmissionToTransactions({
+    required InquirySubmission submission,
+    required SalesmanProfile salesman,
+    required String paymentMode,
+  }) async {
+    final user = ref.read(authControllerProvider);
+    final quoteCode = submission.displayQuoteNumber;
+    final safeId = submission.id
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+        .trim();
+    final totalAmount = submission.items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedCost,
+    );
+    final totalBoxes = submission.totalBoxes;
+    final totalSqFt = submission.items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.totalSqFt,
+    );
+
+    final firstNames = submission.items
+        .take(2)
+        .map((i) => i.tile.name)
+        .join(', ');
+    final extraCount = submission.items.length - 2;
+    final tileSummary = extraCount > 0
+        ? '$firstNames (+$extraCount more)'
+        : (firstNames.isEmpty ? 'Tile Order' : firstNames);
+
+    final customer = submission.contactName.trim().isEmpty
+        ? 'Showroom Client'
+        : submission.contactName.trim();
+    final actorUid = (user?.id ?? '').trim().isNotEmpty
+        ? user!.id
+        : salesman.id;
+    final now = DateTime.now();
+
+    final salesmenRepo = ref.read(salesmenRepositoryProvider);
+    await salesmenRepo.addLedgerEntry(
+      SalesmanLedgerEntry(
+        id: 'tx_${safeId}_sale',
+        salesmanId: salesman.id,
+        entryType: LedgerEntryType.sale,
+        referenceNo: quoteCode,
+        customerName: customer,
+        tileSummary: tileSummary,
+        totalBoxes: totalBoxes,
+        totalSqFt: totalSqFt,
+        amountInr: totalAmount,
+        paymentMode: '$paymentMode · Cleared',
+        notes: 'Confirmed & cleared from Inquiry ($quoteCode)',
+        createdByUid: actorUid,
+        entryDate: now,
+        createdAt: now,
+      ),
+    );
+    await salesmenRepo.addLedgerEntry(
+      SalesmanLedgerEntry(
+        id: 'tx_${safeId}_payment',
+        salesmanId: salesman.id,
+        entryType: LedgerEntryType.payment,
+        referenceNo: '$quoteCode-PMT',
+        customerName: customer,
+        tileSummary: 'Payment cleared · $tileSummary',
+        totalBoxes: 0,
+        totalSqFt: 0,
+        amountInr: totalAmount,
+        paymentMode: paymentMode,
+        notes: 'Payment received & transaction cleared ($quoteCode)',
+        createdByUid: actorUid,
+        entryDate: now,
+        createdAt: now.add(const Duration(milliseconds: 10)),
+      ),
+    );
+
+    final updated = await ref
+        .read(inquiryRepositoryProvider)
+        .markAddedToTransactions(
+          submission: submission,
+          salesmanId: salesman.id,
+          salesmanName: salesman.name,
+          paymentMode: paymentMode,
+        );
+
+    state = [
+      for (final item in state)
+        if (item.id == submission.id) updated else item,
+    ];
+    return updated;
   }
 
   /// Removes a test-only inquiry record from local session history.

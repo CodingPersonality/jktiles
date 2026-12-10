@@ -87,6 +87,7 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
   late final TextEditingController _rateController;
 
   bool _isSharingProduct = false;
+  bool _rateRequiredError = false;
 
   @override
   void initState() {
@@ -655,11 +656,18 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                       onChanged: (_) => setState(() {}),
                     );
                     final rateInput = _CalculatorNumberField(
-                      label: 'Rate (₹/sq.ft)',
+                      label: 'Rate * (₹/sq.ft)',
                       controller: _rateController,
-                      hintText: 'Enter rate',
+                      hintText: 'Required',
                       prefixText: '₹ ',
-                      onChanged: (_) => setState(() {}),
+                      errorText: _rateRequiredError && customRate <= 0
+                          ? 'Enter rate/sq.ft'
+                          : null,
+                      onChanged: (_) => setState(() {
+                        if (_rateRequiredError) {
+                          _rateRequiredError = false;
+                        }
+                      }),
                     );
 
                     if (constraints.maxWidth < 300) {
@@ -790,11 +798,23 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                 FilledButton.icon(
                   onPressed: calcResult.boxesNeeded > 0
                       ? () {
+                          if (customRate <= 0) {
+                            setState(() => _rateRequiredError = true);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Please enter a rate (₹/sq.ft) before adding to Inquiry.',
+                                  ),
+                                ),
+                              );
+                            return;
+                          }
                           ref.read(inquiryItemsProvider.notifier).addTile(
                                 tile,
                                 boxes: calcResult.boxesNeeded,
-                                customRatePerSqFt:
-                                    customRate > 0 ? customRate : null,
+                                customRatePerSqFt: customRate,
                               );
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()
@@ -849,6 +869,7 @@ class _CalculatorNumberField extends StatelessWidget {
     this.hintText,
     this.prefixText,
     this.suffixText,
+    this.errorText,
   });
 
   final String label;
@@ -857,6 +878,7 @@ class _CalculatorNumberField extends StatelessWidget {
   final String? hintText;
   final String? prefixText;
   final String? suffixText;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -871,7 +893,9 @@ class _CalculatorNumberField extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+            color: errorText != null
+                ? colorScheme.error
+                : colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppConstants.gutterXs),
@@ -890,6 +914,7 @@ class _CalculatorNumberField extends StatelessWidget {
             hintText: hintText,
             prefixText: prefixText,
             suffixText: suffixText,
+            errorText: errorText,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,

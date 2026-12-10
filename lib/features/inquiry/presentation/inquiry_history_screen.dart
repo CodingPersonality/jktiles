@@ -8,8 +8,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/terra_format.dart';
 import '../../../shared/widgets/adaptive_scaffold.dart';
 import '../../../shared/widgets/terra_components.dart';
+import '../../auth/presentation/auth_providers.dart';
 import '../../catalog/domain/tile_product.dart';
 import '../../catalog/presentation/catalog_providers.dart';
+import '../../salesmen/domain/salesman_models.dart';
+import '../../salesmen/presentation/salesmen_providers.dart';
 import '../domain/inquiry_item.dart';
 import '../domain/quote_formatter.dart';
 import '../domain/quote_pdf_generator.dart';
@@ -29,6 +32,7 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
     with WidgetsBindingObserver {
   bool _isSyncingNow = false;
   String? _openingPdfId;
+  String? _addingTxId;
 
   static const _months = [
     'Jan',
@@ -196,10 +200,147 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
     );
   }
 
+  SalesmanProfile? _findMatchingSalesman(
+    List<SalesmanProfile> salesmen,
+    InquirySubmission entry,
+  ) {
+    if (salesmen.isEmpty) return null;
+    final user = ref.read(authControllerProvider);
+    for (final s in salesmen) {
+      if (entry.userId.isNotEmpty && s.id == entry.userId) return s;
+    }
+    if (user != null) {
+      for (final s in salesmen) {
+        if (s.id == user.id) return s;
+      }
+      if (user.email.isNotEmpty) {
+        final lowerEmail = user.email.trim().toLowerCase();
+        for (final s in salesmen) {
+          if (s.email.trim().toLowerCase() == lowerEmail) return s;
+        }
+      }
+      if ((user.salesmanCode ?? '').isNotEmpty) {
+        for (final s in salesmen) {
+          if (s.code == user.salesmanCode) return s;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> _onAddToTransactions(
+    BuildContext context,
+    InquirySubmission entry,
+  ) async {
+    if (_addingTxId != null || entry.addedToTransactions) return;
+
+    if (entry.isPendingSync) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tap "Sync Now" first so this offline quote gets its final ID.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    var salesmen =
+        ref.read(salesmenListProvider).value ?? const <SalesmanProfile>[];
+    if (salesmen.isEmpty) {
+      try {
+        salesmen = await ref
+            .read(salesmenListProvider.future)
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
+    if (!context.mounted) return;
+    if (salesmen.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No salesman account found in Salesmen tab yet. Add a salesman profile first.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    final currentUser = ref.read(authControllerProvider);
+    final isAdmin = currentUser?.isAdmin ?? false;
+    final matched = _findMatchingSalesman(salesmen, entry);
+    final initialSalesman = matched ?? salesmen.first;
+
+    final result = await showModalBottomSheet<
+      ({SalesmanProfile salesman, String paymentMode})
+    >(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _ConfirmTransactionSheet(
+        entry: entry,
+        salesmen: salesmen,
+        initialSalesman: initialSalesman,
+        canSelectOtherSalesman: isAdmin || matched == null,
+      ),
+    );
+    if (result == null || !context.mounted) return;
+
+    setState(() => _addingTxId = entry.id);
+    try {
+      await ref
+          .read(inquiryHistoryProvider.notifier)
+          .addSubmissionToTransactions(
+            submission: entry,
+            salesman: result.salesman,
+            paymentMode: result.paymentMode,
+          );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Confirmed & added ${entry.displayQuoteNumber} to ${result.salesman.name}\'s transactions.',
+            ),
+            action: SnackBarAction(
+              label: 'View Record',
+              onPressed: () {
+                if (context.mounted) {
+                  context.push(
+                    '${AppConstants.salesmenRoute}/${result.salesman.id}',
+                    extra: result.salesman,
+                  );
+                }
+              },
+            ),
+          ),
+        );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _addingTxId = null);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    ref.watch(salesmenListProvider);
     final history = [...ref.watch(inquiryHistoryProvider)]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final pendingCount = history.where((e) => e.isPendingSync).length;
@@ -321,8 +462,17 @@ class _InquiryHistoryScreenState extends ConsumerState<InquiryHistoryScreen>
                     formattedDate: _formatShortDate(history[i].createdAt),
                     address: _extractAddress(history[i].notes),
                     isOpeningPdf: _openingPdfId == history[i].id,
+                    isAddingTransaction: _addingTxId == history[i].id,
                     onViewPdf: () => _viewSubmissionPdf(context, history[i]),
                     onShare: () => _shareSubmission(context, history[i]),
+                    onAddToTransactions: () =>
+                        _onAddToTransactions(context, history[i]),
+                    onOpenSalesmanLedger: history[i].addedToTransactions &&
+                            history[i].transactionSalesmanId.isNotEmpty
+                        ? () => context.push(
+                              '${AppConstants.salesmenRoute}/${history[i].transactionSalesmanId}',
+                            )
+                        : null,
                   ),
                 ],
               ],
@@ -338,8 +488,11 @@ class _HistoryQuoteCard extends StatelessWidget {
     required this.formattedDate,
     required this.address,
     required this.isOpeningPdf,
+    required this.isAddingTransaction,
     required this.onViewPdf,
     required this.onShare,
+    required this.onAddToTransactions,
+    this.onOpenSalesmanLedger,
   });
 
   final String code;
@@ -347,8 +500,11 @@ class _HistoryQuoteCard extends StatelessWidget {
   final String formattedDate;
   final String address;
   final bool isOpeningPdf;
+  final bool isAddingTransaction;
   final VoidCallback onViewPdf;
   final VoidCallback onShare;
+  final VoidCallback onAddToTransactions;
+  final VoidCallback? onOpenSalesmanLedger;
 
   @override
   Widget build(BuildContext context) {
@@ -384,6 +540,15 @@ class _HistoryQuoteCard extends StatelessWidget {
                         label: 'Offline · Temp ID',
                         tone: TerraPillTone.warning,
                         icon: Icons.schedule_rounded,
+                      ),
+                    ] else if (entry.addedToTransactions) ...[
+                      const SizedBox(height: 4),
+                      TerraStatusPill(
+                        label: entry.transactionSalesmanName.isNotEmpty
+                            ? 'Cleared · ${entry.transactionSalesmanName}'
+                            : 'Paid & Cleared',
+                        tone: TerraPillTone.success,
+                        icon: Icons.verified_rounded,
                       ),
                     ],
                   ],
@@ -457,6 +622,230 @@ class _HistoryQuoteCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppConstants.gutterSm),
+          if (entry.addedToTransactions)
+            OutlinedButton.icon(
+              onPressed: onOpenSalesmanLedger,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.check_circle_rounded, size: 17),
+              label: Text(
+                entry.transactionSalesmanName.isNotEmpty
+                    ? 'Added to ${entry.transactionSalesmanName} · View Record'
+                    : 'Added to Transactions',
+              ),
+            )
+          else
+            FilledButton.icon(
+              onPressed: isAddingTransaction ? null : onAddToTransactions,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: isAddingTransaction
+                  ? SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colorScheme.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline_rounded, size: 17),
+              label: Text(
+                isAddingTransaction ? 'Recording...' : 'Add to Transactions',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConfirmTransactionSheet extends StatefulWidget {
+  const _ConfirmTransactionSheet({
+    required this.entry,
+    required this.salesmen,
+    required this.initialSalesman,
+    required this.canSelectOtherSalesman,
+  });
+
+  final InquirySubmission entry;
+  final List<SalesmanProfile> salesmen;
+  final SalesmanProfile initialSalesman;
+  final bool canSelectOtherSalesman;
+
+  @override
+  State<_ConfirmTransactionSheet> createState() =>
+      _ConfirmTransactionSheetState();
+}
+
+class _ConfirmTransactionSheetState extends State<_ConfirmTransactionSheet> {
+  static const _paymentModes = ['UPI', 'NEFT / Bank', 'Cash', 'Card / Cheque'];
+
+  late SalesmanProfile _selectedSalesman;
+  String _paymentMode = _paymentModes.first;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedSalesman = widget.initialSalesman;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final total = widget.entry.items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedCost,
+    );
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppConstants.pageMargin,
+        0,
+        AppConstants.pageMargin,
+        AppConstants.gutterLg + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Add to Transactions',
+            style: theme.textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Marks ${widget.entry.displayQuoteNumber} as confirmed, payment received & cleared, and posts it to the salesman\'s live record.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          TerraCard(
+            tone: TerraCardTone.container,
+            padding: const EdgeInsets.all(AppConstants.gutterMd),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.entry.contactName.trim().isEmpty
+                            ? 'Showroom Client'
+                            : widget.entry.contactName.trim(),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    Text(
+                      TerraFormat.inr(total, decimals: 0),
+                      style: TerraTypography.tabular(
+                        theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${widget.entry.totalBoxes} boxes · ${widget.entry.items.length} ${widget.entry.items.length == 1 ? 'SKU' : 'SKUs'} · Payment Received & Cleared',
+                  style: TerraTypography.tabular(
+                    theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppConstants.gutterMd),
+          Text(
+            'Salesman Account',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppConstants.gutterXs),
+          if (widget.canSelectOtherSalesman && widget.salesmen.length > 1)
+            DropdownButtonFormField<SalesmanProfile>(
+              initialValue: _selectedSalesman,
+              isExpanded: true,
+              items: [
+                for (final s in widget.salesmen)
+                  DropdownMenuItem<SalesmanProfile>(
+                    value: s,
+                    child: Text(
+                      '${s.name} (${s.code})',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() => _selectedSalesman = val);
+                }
+              },
+            )
+          else
+            TerraCard(
+              tone: TerraCardTone.lowest,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppConstants.gutterMd,
+                vertical: AppConstants.gutterSm,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.badge_outlined,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
+                  const SizedBox(width: AppConstants.gutterSm),
+                  Expanded(
+                    child: Text(
+                      '${_selectedSalesman.name} (${_selectedSalesman.code})',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: AppConstants.gutterMd),
+          Text(
+            'Payment Mode Received',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppConstants.gutterXs),
+          Wrap(
+            spacing: AppConstants.gutterXs,
+            runSpacing: AppConstants.gutterXs,
+            children: [
+              for (final mode in _paymentModes)
+                ChoiceChip(
+                  label: Text(mode),
+                  selected: _paymentMode == mode,
+                  onSelected: (_) => setState(() => _paymentMode = mode),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppConstants.gutterLg),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).pop((
+              salesman: _selectedSalesman,
+              paymentMode: _paymentMode,
+            )),
+            icon: const Icon(Icons.verified_rounded, size: 18),
+            label: const Text('Confirm & Clear Transaction'),
           ),
         ],
       ),

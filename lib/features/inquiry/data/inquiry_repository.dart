@@ -6,6 +6,12 @@ abstract interface class InquiryRepository {
   Future<List<InquirySubmission>> fetchHistory();
   Future<InquirySubmission> submitInquiry(InquirySubmission inquiry);
   Future<int> syncPendingQuotes();
+  Future<InquirySubmission> markAddedToTransactions({
+    required InquirySubmission submission,
+    required String salesmanId,
+    required String salesmanName,
+    required String paymentMode,
+  });
 }
 
 /// In-memory inquiry repository with global sequential numbering + simulated
@@ -75,5 +81,26 @@ class LocalInquiryRepository implements InquiryRepository {
       synced++;
     }
     return synced;
+  }
+
+  @override
+  Future<InquirySubmission> markAddedToTransactions({
+    required InquirySubmission submission,
+    required String salesmanId,
+    required String salesmanName,
+    required String paymentMode,
+  }) async {
+    final updated = submission.copyWith(
+      addedToTransactions: true,
+      transactionSalesmanId: salesmanId,
+      transactionSalesmanName: salesmanName,
+      transactionPaymentMode: paymentMode,
+      addedToTransactionsAt: DateTime.now(),
+    );
+    final idx = _history.indexWhere((e) => e.id == submission.id);
+    if (idx >= 0) {
+      _history[idx] = updated;
+    }
+    return updated;
   }
 }

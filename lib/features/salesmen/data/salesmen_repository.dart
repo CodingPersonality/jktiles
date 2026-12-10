@@ -193,7 +193,12 @@ class LocalSalesmenRepository implements SalesmenRepository {
         : entry.id.trim();
     final stored = entry.copyWith(id: id);
     final list = _ledgers.putIfAbsent(stored.salesmanId, () => []);
-    list.add(stored);
+    final existingIdx = list.indexWhere((e) => e.id == id);
+    if (existingIdx >= 0) {
+      list[existingIdx] = stored;
+    } else {
+      list.add(stored);
+    }
     final idx = _salesmen.indexWhere((s) => s.id == stored.salesmanId);
     if (idx >= 0) {
       _salesmen[idx] = _salesmen[idx].copyWith(updatedAt: DateTime.now());

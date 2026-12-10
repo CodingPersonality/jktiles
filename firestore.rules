@@ -95,7 +95,8 @@ rules_version = '2';
 // Collection: inquiries
 // Document ID: {inquiryId}
 // Fields:
-//   - userId: string (required, immutable, must equal request.auth.uid)
+//   - userId: string (required, immutable, must equal request.auth.uid on create)
+//   - userName: string | null (optional, <= 100 chars when non-null)
 //   - contactName: string (required, 1..100 chars)
 //   - phone: string (required, 1..30 chars)
 //   - role: string (required, 'salesman' | 'team' | 'dealer' | 'customer')
@@ -104,10 +105,15 @@ rules_version = '2';
 //   - totalBoxes: int (required, 1..100000)
 //   - quoteNumber: string (optional, 3..40 chars)
 //   - sequenceNumber: int (optional, 1..10000000)
-//   - createdAt: timestamp (required)
+//   - createdAt: timestamp (required, immutable)
+//   - addedToTransactions: bool (optional, false or absent on create; one-time transition to true on update)
+//   - transactionSalesmanId: string | null (optional, <= 128 chars when non-null)
+//   - transactionSalesmanName: string | null (optional, <= 120 chars when non-null)
+//   - transactionPaymentMode: string | null (optional, <= 40 chars when non-null)
+//   - addedToTransactionsAt: timestamp | null (optional, timestamp when non-null)
 //   - Readable by active team members for their own inquiries or by admins;
 //     creatable only by active team members attributed to their own UID;
-//     immutable after creation.
+//     owners or admins may mark a quote as addedToTransactions: true once.
 //
 // Collection: counters
 // Document ID: {counterId} (must match '^quotes_[0-9]{4}$')
@@ -324,7 +330,7 @@ service cloud.firestore {
              data.savedAt is timestamp;
     }
 
-    // Validate inquiry submission schema
+    // Validate inquiry submission schema (called on both create and update)
     function isValidInquiry(data) {
       return hasRequiredFields([
                'userId',
@@ -338,6 +344,7 @@ service cloud.firestore {
              ]) &&
              hasOnlyAllowedFields([
                'userId',
+               'userName',
                'contactName',
                'phone',
                'role',
@@ -346,10 +353,19 @@ service cloud.firestore {
                'totalBoxes',
                'quoteNumber',
                'sequenceNumber',
-               'createdAt'
+               'createdAt',
+               'addedToTransactions',
+               'transactionSalesmanId',
+               'transactionSalesmanName',
+               'transactionPaymentMode',
+               'addedToTransactionsAt'
              ]) &&
              data.userId is string &&
-             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             (!('userName' in data) ||
+              data.userName == null ||
+              (data.userName is string && data.userName.size() <= 100)) &&
              data.contactName is string &&
              data.contactName.size() > 0 &&
              data.contactName.size() <= 100 &&
@@ -374,7 +390,24 @@ service cloud.firestore {
               (data.sequenceNumber is int &&
                data.sequenceNumber >= 1 &&
                data.sequenceNumber <= 10000000)) &&
-             data.createdAt is timestamp;
+             data.createdAt is timestamp &&
+             (!('addedToTransactions' in data) ||
+              data.addedToTransactions is bool) &&
+             (!('transactionSalesmanId' in data) ||
+              data.transactionSalesmanId == null ||
+              (data.transactionSalesmanId is string &&
+               data.transactionSalesmanId.size() <= 128)) &&
+             (!('transactionSalesmanName' in data) ||
+              data.transactionSalesmanName == null ||
+              (data.transactionSalesmanName is string &&
+               data.transactionSalesmanName.size() <= 120)) &&
+             (!('transactionPaymentMode' in data) ||
+              data.transactionPaymentMode == null ||
+              (data.transactionPaymentMode is string &&
+               data.transactionPaymentMode.size() <= 40)) &&
+             (!('addedToTransactionsAt' in data) ||
+              data.addedToTransactionsAt == null ||
+              data.addedToTransactionsAt is timestamp);
     }
 
     // Validate global quotation counter schema (called on both create and update)
@@ -706,13 +739,40 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Quote/order inquiries: active team member create & own read (or admin read), immutable after creation
+    // Quote/order inquiries: active team member create & own read (or admin read),
+    // one-time update by quote owner or admin to mark as confirmed/added to transactions
     match /inquiries/{inquiryId} {
       allow read: if isTeamMember() &&
                      (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isTeamMember() &&
-                       isValidInquiry(request.resource.data);
-      allow update, delete: if false;
+                       isValidInquiry(request.resource.data) &&
+                       request.resource.data.userId == request.auth.uid &&
+                       (!('addedToTransactions' in request.resource.data) ||
+                        request.resource.data.addedToTransactions == false);
+      allow update: if isTeamMember() &&
+                       (resource.data.userId == request.auth.uid || isAdmin()) &&
+                       isValidInquiry(request.resource.data) &&
+                       areImmutableFieldsUnchanged([
+                         'userId',
+                         'contactName',
+                         'phone',
+                         'role',
+                         'notes',
+                         'items',
+                         'totalBoxes',
+                         'createdAt'
+                       ]) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'addedToTransactions',
+                         'transactionSalesmanId',
+                         'transactionSalesmanName',
+                         'transactionPaymentMode',
+                         'addedToTransactionsAt'
+                       ]) &&
+                       (!('addedToTransactions' in resource.data) ||
+                        resource.data.addedToTransactions == false) &&
+                       request.resource.data.addedToTransactions == true;
+      allow delete: if false;
     }
 
     // Global quotation sequence counters: active team member read, create (seq=1),

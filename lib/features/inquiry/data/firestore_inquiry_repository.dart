@@ -56,6 +56,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
         final items = rawItems.whereType<Map<String, dynamic>>().map((m) {
           final tileId = m['tileId'] as String? ?? '';
           final unitRate = (m['unitPricePerSqFt'] as num?)?.toDouble();
+          final rawImageUrl = (m['imageUrl'] as String?)?.trim() ?? '';
           final tile = TileProduct(
             id: tileId,
             name: m['tileName'] as String? ?? 'Tile',
@@ -75,6 +76,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
             primaryColorHex: 0xFFF3EFE6,
             veinColorHex: 0xFF7A5E46,
             description: '',
+            imageUrls: rawImageUrl.isEmpty ? const [] : [rawImageUrl],
           );
           return InquiryItem(
             tile: tile,
@@ -93,11 +95,23 @@ class FirestoreInquiryRepository implements InquiryRepository {
             items: items,
             notes: data['notes'] as String? ?? '',
             createdAt: createdAt,
+            userId: data['userId'] as String? ?? user.uid,
+            userName: data['userName'] as String? ?? '',
             status: (data['status'] as String?)?.trim().isNotEmpty == true
                 ? data['status'] as String
                 : 'Submitted',
             quoteNumber: data['quoteNumber'] as String? ?? '',
             sequenceNumber: (data['sequenceNumber'] as num?)?.toInt(),
+            addedToTransactions: data['addedToTransactions'] as bool? ?? false,
+            transactionSalesmanId:
+                data['transactionSalesmanId'] as String? ?? '',
+            transactionSalesmanName:
+                data['transactionSalesmanName'] as String? ?? '',
+            transactionPaymentMode:
+                data['transactionPaymentMode'] as String? ?? '',
+            addedToTransactionsAt: data['addedToTransactionsAt'] is Timestamp
+                ? (data['addedToTransactionsAt'] as Timestamp).toDate()
+                : null,
           ),
         );
       }
@@ -144,6 +158,8 @@ class FirestoreInquiryRepository implements InquiryRepository {
 
       tx.set(inquiryRef, {
         'userId': user.uid,
+        if ((inquiry.userName).trim().isNotEmpty)
+          'userName': inquiry.userName.trim(),
         'contactName': inquiry.contactName,
         'phone': inquiry.phone,
         'role': inquiry.role.name,
@@ -151,6 +167,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
         'totalBoxes': inquiry.totalBoxes,
         'quoteNumber': quoteNumber,
         'sequenceNumber': nextSeq,
+        'addedToTransactions': false,
         'items': inquiry.items
             .map(
               (item) => {
@@ -161,6 +178,8 @@ class FirestoreInquiryRepository implements InquiryRepository {
                 'boxes': item.boxes,
                 'coverageSqFtPerBox': item.tile.coverageSqFtPerBox,
                 if (item.customSqFt != null) 'customSqFt': item.customSqFt,
+                if (item.tile.imageUrls.isNotEmpty)
+                  'imageUrl': item.tile.imageUrls.first,
                 'unitPricePerSqFt': item.effectiveRatePerSqFt,
               },
             )
@@ -173,6 +192,7 @@ class FirestoreInquiryRepository implements InquiryRepository {
 
     return inquiry.copyWith(
       id: inquiryRef.id,
+      userId: user.uid,
       quoteNumber: formatSequentialQuoteNumber(year, assignedSeq),
       sequenceNumber: assignedSeq,
       isPendingSync: false,
@@ -269,5 +289,35 @@ class FirestoreInquiryRepository implements InquiryRepository {
     }
 
     return syncedCount;
+  }
+
+  @override
+  Future<InquirySubmission> markAddedToTransactions({
+    required InquirySubmission submission,
+    required String salesmanId,
+    required String salesmanName,
+    required String paymentMode,
+  }) async {
+    try {
+      await _firestore.collection('inquiries').doc(submission.id).update({
+        'addedToTransactions': true,
+        'transactionSalesmanId': salesmanId.trim(),
+        'transactionSalesmanName': salesmanName.trim(),
+        'transactionPaymentMode': paymentMode.trim(),
+        'addedToTransactionsAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (e) {
+      throw NetworkException(
+        e.message ?? 'Could not mark inquiry as added to transactions.',
+        cause: e,
+      );
+    }
+    return submission.copyWith(
+      addedToTransactions: true,
+      transactionSalesmanId: salesmanId.trim(),
+      transactionSalesmanName: salesmanName.trim(),
+      transactionPaymentMode: paymentMode.trim(),
+      addedToTransactionsAt: DateTime.now(),
+    );
   }
 }

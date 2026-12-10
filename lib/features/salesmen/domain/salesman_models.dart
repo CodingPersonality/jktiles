@@ -260,7 +260,8 @@ class LedgerEntryWithBalance {
 enum SalesmanReportPeriod {
   weekly('Weekly'),
   monthly('Monthly'),
-  yearly('Yearly');
+  yearly('Yearly'),
+  customDate('Select Date');
 
   const SalesmanReportPeriod(this.label);
 
@@ -313,6 +314,7 @@ class SalesmanPeriodReports {
       SalesmanReportPeriod.weekly => weekly,
       SalesmanReportPeriod.monthly => monthly,
       SalesmanReportPeriod.yearly => yearly,
+      SalesmanReportPeriod.customDate => weekly,
     };
   }
 }
@@ -497,6 +499,69 @@ class SalesmanLedgerSummary {
         yearStart,
         yearEnd,
       ),
+    );
+  }
+
+  /// Computes a personal report for a single custom calendar [selectedDate].
+  static SalesmanPeriodReport computeCustomDateReport(
+    List<SalesmanLedgerEntry> entries,
+    DateTime selectedDate,
+  ) {
+    final start = DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
+    final end = DateTime(
+      selectedDate.year,
+      selectedDate.month,
+      selectedDate.day,
+      23,
+      59,
+      59,
+      999,
+    );
+    final rangeLabel = '${_shortDayMonth(start)} ${start.year}';
+
+    double sales = 0;
+    double payments = 0;
+    double returns = 0;
+    double adjustments = 0;
+    double net = 0;
+    int boxes = 0;
+    double sqFt = 0;
+    int saleCount = 0;
+    int entryCount = 0;
+
+    for (final e in entries) {
+      if (e.entryDate.isBefore(start) || e.entryDate.isAfter(end)) continue;
+      entryCount++;
+      switch (e.entryType) {
+        case LedgerEntryType.sale:
+          sales += e.amountInr;
+          boxes += e.totalBoxes;
+          sqFt += e.totalSqFt;
+          saleCount++;
+        case LedgerEntryType.payment:
+          payments += e.amountInr;
+        case LedgerEntryType.returnCredit:
+          returns += e.amountInr;
+          boxes = (boxes - e.totalBoxes).clamp(0, 1 << 30);
+          sqFt = (sqFt - e.totalSqFt).clamp(0.0, double.infinity);
+        case LedgerEntryType.adjustment:
+          adjustments += e.amountInr;
+      }
+      net += e.signedImpact;
+    }
+
+    return SalesmanPeriodReport(
+      period: SalesmanReportPeriod.customDate,
+      rangeLabel: rangeLabel,
+      totalSalesInr: sales,
+      totalPaymentsInr: payments,
+      totalReturnsInr: returns,
+      totalAdjustmentsInr: adjustments,
+      netBalanceInr: net,
+      totalBoxes: boxes,
+      totalSqFt: sqFt,
+      saleCount: saleCount,
+      entryCount: entryCount,
     );
   }
 

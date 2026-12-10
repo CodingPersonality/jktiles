@@ -162,10 +162,17 @@ class InquirySubmission {
     required this.items,
     required this.notes,
     required this.createdAt,
+    this.userId = '',
+    this.userName = '',
     this.status = 'Submitted',
     this.quoteNumber = '',
     this.sequenceNumber,
     this.isPendingSync = false,
+    this.addedToTransactions = false,
+    this.transactionSalesmanId = '',
+    this.transactionSalesmanName = '',
+    this.transactionPaymentMode = '',
+    this.addedToTransactionsAt,
   });
 
   final String id;
@@ -175,10 +182,17 @@ class InquirySubmission {
   final List<InquiryItem> items;
   final String notes;
   final DateTime createdAt;
+  final String userId;
+  final String userName;
   final String status;
   final String quoteNumber;
   final int? sequenceNumber;
   final bool isPendingSync;
+  final bool addedToTransactions;
+  final String transactionSalesmanId;
+  final String transactionSalesmanName;
+  final String transactionPaymentMode;
+  final DateTime? addedToTransactionsAt;
 
   int get totalBoxes => items.fold(0, (sum, item) => sum + item.boxes);
 
@@ -196,9 +210,16 @@ class InquirySubmission {
 
   InquirySubmission copyWith({
     String? id,
+    String? userId,
+    String? userName,
     String? quoteNumber,
     int? sequenceNumber,
     bool? isPendingSync,
+    bool? addedToTransactions,
+    String? transactionSalesmanId,
+    String? transactionSalesmanName,
+    String? transactionPaymentMode,
+    DateTime? addedToTransactionsAt,
   }) => InquirySubmission(
     id: id ?? this.id,
     contactName: contactName,
@@ -207,10 +228,19 @@ class InquirySubmission {
     items: items,
     notes: notes,
     createdAt: createdAt,
+    userId: userId ?? this.userId,
+    userName: userName ?? this.userName,
     status: status,
     quoteNumber: quoteNumber ?? this.quoteNumber,
     sequenceNumber: sequenceNumber ?? this.sequenceNumber,
     isPendingSync: isPendingSync ?? this.isPendingSync,
+    addedToTransactions: addedToTransactions ?? this.addedToTransactions,
+    transactionSalesmanId: transactionSalesmanId ?? this.transactionSalesmanId,
+    transactionSalesmanName:
+        transactionSalesmanName ?? this.transactionSalesmanName,
+    transactionPaymentMode:
+        transactionPaymentMode ?? this.transactionPaymentMode,
+    addedToTransactionsAt: addedToTransactionsAt ?? this.addedToTransactionsAt,
   );
 
   Map<String, dynamic> toJson() => {
@@ -220,10 +250,21 @@ class InquirySubmission {
     'role': role.name,
     'notes': notes,
     'createdAt': createdAt.toIso8601String(),
+    'userId': userId,
+    'userName': userName,
     'status': status,
     'quoteNumber': quoteNumber,
     if (sequenceNumber != null) 'sequenceNumber': sequenceNumber,
     'isPendingSync': isPendingSync,
+    'addedToTransactions': addedToTransactions,
+    if (transactionSalesmanId.isNotEmpty)
+      'transactionSalesmanId': transactionSalesmanId,
+    if (transactionSalesmanName.isNotEmpty)
+      'transactionSalesmanName': transactionSalesmanName,
+    if (transactionPaymentMode.isNotEmpty)
+      'transactionPaymentMode': transactionPaymentMode,
+    if (addedToTransactionsAt != null)
+      'addedToTransactionsAt': addedToTransactionsAt!.toIso8601String(),
     'items': items.map((e) => e.toJson()).toList(),
   };
 
@@ -242,10 +283,19 @@ class InquirySubmission {
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
+      userId: json['userId'] as String? ?? '',
+      userName: json['userName'] as String? ?? '',
       status: json['status'] as String? ?? 'Submitted',
       quoteNumber: json['quoteNumber'] as String? ?? '',
       sequenceNumber: (json['sequenceNumber'] as num?)?.toInt(),
       isPendingSync: json['isPendingSync'] as bool? ?? false,
+      addedToTransactions: json['addedToTransactions'] as bool? ?? false,
+      transactionSalesmanId: json['transactionSalesmanId'] as String? ?? '',
+      transactionSalesmanName: json['transactionSalesmanName'] as String? ?? '',
+      transactionPaymentMode: json['transactionPaymentMode'] as String? ?? '',
+      addedToTransactionsAt: json['addedToTransactionsAt'] is String
+          ? DateTime.tryParse(json['addedToTransactionsAt'] as String)
+          : null,
     );
   }
 }
