@@ -328,6 +328,15 @@ void main() {
     expect(caption, contains('Edge: Rectified'));
   });
 
+  test('TileMediaService.resolveMediaBytes decodes and caches base64 data URIs cleanly', () async {
+    final sampleBytes = base64Encode(utf8.encode('JK_TILE_PHOTO_TEST'));
+    final resolved = await TileMediaService.resolveMediaBytes(
+      'data:image/jpeg;base64,$sampleBytes',
+    );
+    expect(resolved, isNotNull);
+    expect(utf8.decode(resolved!), 'JK_TILE_PHOTO_TEST');
+  });
+
   test('UnconfiguredNetworkClient fails explicitly with NetworkException', () async {
     const client = UnconfiguredNetworkClient();
 

@@ -71,6 +71,19 @@ rules_version = '2';
 //   - Readable only by active company team members & admins (isTeamMember());
 //     creates, updates, and deletes allowed only for provisioned admins.
 //
+// Collection: tile_media
+// Document ID: {mediaId}
+// Fields:
+//   - tileId: string (required, 1..128 chars)
+//   - dataBase64: string (required, 16..950000 chars) - compressed tile photo payload
+//   - contentType: string (required, 'image/jpeg' | 'image/png' | 'image/webp')
+//   - createdByUid: string (required, must equal request.auth.uid)
+//   - createdAt: timestamp (required)
+//   - Stores compressed tile product photos directly in Firestore when Firebase
+//     Cloud Storage is not enabled. Readable only by active company team members
+//     & admins (isTeamMember()); creates, updates, and deletes allowed only for
+//     provisioned admins.
+//
 // Collection: dealer_prices
 // Document ID: {tileId}
 // Fields:
@@ -489,6 +502,30 @@ service cloud.firestore {
              (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    // Validate compressed tile product photo payload schema (called on both create and update)
+    function isValidTileMedia(data) {
+      let mediaFields = [
+        'tileId',
+        'dataBase64',
+        'contentType',
+        'createdByUid',
+        'createdAt'
+      ];
+      return hasRequiredFields(mediaFields) &&
+             hasOnlyAllowedFields(mediaFields) &&
+             data.tileId is string &&
+             data.tileId.size() >= 1 &&
+             data.tileId.size() <= 128 &&
+             data.dataBase64 is string &&
+             data.dataBase64.size() >= 16 &&
+             data.dataBase64.size() <= 950000 &&
+             data.contentType is string &&
+             data.contentType in ['image/jpeg', 'image/png', 'image/webp'] &&
+             data.createdByUid is string &&
+             data.createdByUid == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
     // Validate dealer price schema (called on both create and update)
     function isValidDealerPrice(data) {
       return hasRequiredFields(['dealerPricePerSqFt']) &&
@@ -643,6 +680,15 @@ service cloud.firestore {
       allow read: if isTeamMember();
       allow create, update: if isAdmin() &&
                                isValidTile(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Compressed tile product photos stored in Firestore: active team member read-only,
+    // admin-only validated writes and deletes
+    match /tile_media/{mediaId} {
+      allow read: if isTeamMember();
+      allow create, update: if isAdmin() &&
+                               isValidTileMedia(request.resource.data);
       allow delete: if isAdmin();
     }
 

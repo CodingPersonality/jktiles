@@ -1,10 +1,116 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/terra_format.dart';
 import '../../../../shared/widgets/terra_components.dart';
+import '../../data/tile_media_service.dart';
 import '../../domain/tile_product.dart';
+
+/// Unified image renderer supporting HTTPS URLs, `fsmedia://` Firestore images,
+/// inline `data:image/` strings, and a clean fallback widget when offline.
+class TilePhotoImage extends StatefulWidget {
+  const TilePhotoImage({
+    super.key,
+    required this.source,
+    required this.fallback,
+    this.fit = BoxFit.cover,
+  });
+
+  final String source;
+  final Widget fallback;
+  final BoxFit fit;
+
+  @override
+  State<TilePhotoImage> createState() => _TilePhotoImageState();
+}
+
+class _TilePhotoImageState extends State<TilePhotoImage> {
+  Future<Uint8List?>? _bytesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _initSource();
+  }
+
+  @override
+  void didUpdateWidget(covariant TilePhotoImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.source != widget.source) {
+      _initSource();
+    }
+  }
+
+  void _initSource() {
+    final s = widget.source.trim();
+    if (s.startsWith(TileMediaService.firestoreMediaPrefix) ||
+        s.startsWith('data:image/')) {
+      _bytesFuture = TileMediaService.resolveMediaBytes(s);
+    } else {
+      _bytesFuture = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final future = _bytesFuture;
+    if (future != null) {
+      return FutureBuilder<Uint8List?>(
+        future: future,
+        builder: (_, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes != null && bytes.isNotEmpty) {
+            return Image.memory(
+              bytes,
+              fit: widget.fit,
+              errorBuilder: (_, _, _) => widget.fallback,
+            );
+          }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                widget.fallback,
+                const Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                  ),
+                ),
+              ],
+            );
+          }
+          return widget.fallback;
+        },
+      );
+    }
+
+    return Image.network(
+      widget.source,
+      fit: widget.fit,
+      errorBuilder: (_, _, _) => widget.fallback,
+      loadingBuilder: (_, child, progress) {
+        if (progress == null) return child;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.fallback,
+            const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
 
 /// Displays the tile's primary uploaded photo when available, or falls back
 /// seamlessly to a procedural stone/marble Terra Atelier swatch.
@@ -40,28 +146,9 @@ class TileSwatchPreview extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (hasPhoto)
-              Image.network(
-                tile.imageUrls.first,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _ProceduralSwatch(tile: tile),
-                loadingBuilder: (ctx, child, progress) {
-                  if (progress == null) return child;
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _ProceduralSwatch(tile: tile),
-                      const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator.adaptive(
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+              TilePhotoImage(
+                source: tile.imageUrls.first,
+                fallback: _ProceduralSwatch(tile: tile),
               )
             else
               _ProceduralSwatch(tile: tile),
@@ -209,10 +296,10 @@ class _TileImageGalleryState extends State<TileImageGallery> {
                   minScale: 0.8,
                   maxScale: 4.0,
                   child: Center(
-                    child: Image.network(
-                      urls[idx],
+                    child: TilePhotoImage(
+                      source: urls[idx],
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
+                      fallback: const Icon(
                         Icons.broken_image_outlined,
                         color: Colors.white54,
                         size: 48,
@@ -277,11 +364,9 @@ class _TileImageGalleryState extends State<TileImageGallery> {
                   onPageChanged: (idx) => setState(() => _activeIndex = idx),
                   itemBuilder: (ctx, idx) => GestureDetector(
                     onTap: () => _openLightbox(ctx, idx),
-                    child: Image.network(
-                      urls[idx],
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          _ProceduralSwatch(tile: widget.tile),
+                    child: TilePhotoImage(
+                      source: urls[idx],
+                      fallback: _ProceduralSwatch(tile: widget.tile),
                     ),
                   ),
                 ),
@@ -359,11 +444,9 @@ class _TileImageGalleryState extends State<TileImageGallery> {
                       borderRadius: BorderRadius.circular(
                         AppConstants.radiusSm - 1,
                       ),
-                      child: Image.network(
-                        urls[idx],
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            _ProceduralSwatch(tile: widget.tile),
+                      child: TilePhotoImage(
+                        source: urls[idx],
+                        fallback: _ProceduralSwatch(tile: widget.tile),
                       ),
                     ),
                   ),

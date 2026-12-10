@@ -13,6 +13,7 @@ import '../../auth/presentation/auth_providers.dart';
 import '../domain/tile_product.dart';
 import 'admin_tile_form_screen.dart';
 import 'catalog_providers.dart';
+import 'widgets/tile_swatch_preview.dart';
 
 /// Admin screen to add, edit, toggle stock, or remove JK Tiles & Ceramics SKUs.
 class AdminCatalogScreen extends ConsumerStatefulWidget {
@@ -195,20 +196,21 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                           child: Row(
                             children: [
                               if (tile.imageUrls.isNotEmpty)
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: Image.network(
-                                    tile.imageUrls.first,
-                                    width: 40,
-                                    height: 40,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => CircleAvatar(
-                                      backgroundColor:
-                                          Color(tile.primaryColorHex),
-                                      child: Icon(
-                                        Icons.grid_on_rounded,
-                                        size: 18,
-                                        color: Color(tile.veinColorHex),
+                                SizedBox(
+                                  width: 40,
+                                  height: 40,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: TilePhotoImage(
+                                      source: tile.imageUrls.first,
+                                      fallback: CircleAvatar(
+                                        backgroundColor:
+                                            Color(tile.primaryColorHex),
+                                        child: Icon(
+                                          Icons.grid_on_rounded,
+                                          size: 18,
+                                          color: Color(tile.veinColorHex),
+                                        ),
                                       ),
                                     ),
                                   ),

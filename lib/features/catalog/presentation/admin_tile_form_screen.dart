@@ -252,6 +252,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
 
     setState(() => _isUploadingImage = true);
     final folderId = _effectiveSaveId();
+    final uploaderUid = ref.read(authControllerProvider)?.id;
     var added = 0;
 
     try {
@@ -260,6 +261,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
         final url = await _mediaService.uploadTileImage(
           tileId: folderId,
           file: file,
+          uploaderUid: uploaderUid,
         );
         if (!mounted) return;
         setState(() {
@@ -594,10 +596,9 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
                                     borderRadius: BorderRadius.circular(
                                       AppConstants.radiusSm - 1,
                                     ),
-                                    child: Image.network(
-                                      url,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => const Center(
+                                    child: TilePhotoImage(
+                                      source: url,
+                                      fallback: const Center(
                                         child: Icon(Icons.broken_image_outlined),
                                       ),
                                     ),
