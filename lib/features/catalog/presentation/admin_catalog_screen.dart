@@ -205,11 +205,11 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                                       source: tile.imageUrls.first,
                                       fallback: CircleAvatar(
                                         backgroundColor:
-                                            Color(tile.primaryColorHex),
+                                            theme.colorScheme.surfaceContainerHigh,
                                         child: Icon(
-                                          Icons.grid_on_rounded,
+                                          Icons.image_outlined,
                                           size: 18,
-                                          color: Color(tile.veinColorHex),
+                                          color: theme.colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                     ),
@@ -217,11 +217,12 @@ class _AdminCatalogScreenState extends ConsumerState<AdminCatalogScreen> {
                                 )
                               else
                                 CircleAvatar(
-                                  backgroundColor: Color(tile.primaryColorHex),
+                                  backgroundColor:
+                                      theme.colorScheme.surfaceContainerHigh,
                                   child: Icon(
-                                    Icons.grid_on_rounded,
+                                    Icons.image_outlined,
                                     size: 18,
-                                    color: Color(tile.veinColorHex),
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               const SizedBox(width: AppConstants.gutterMd),

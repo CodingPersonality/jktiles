@@ -477,16 +477,6 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
         children: [
           TileImageGallery(tile: tile, height: 236),
           const SizedBox(height: AppConstants.gutterLg),
-          if (tile.brand.isNotEmpty) ...[
-            Text(
-              tile.brand.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.primary,
-                letterSpacing: 0.9,
-              ),
-            ),
-            const SizedBox(height: 2),
-          ],
           Text(
             tile.name,
             style: theme.textTheme.headlineLarge,
@@ -586,40 +576,6 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
               for (final room in tile.rooms) Chip(label: Text(room.label)),
             ],
           ),
-          if (tile.customOptions.isNotEmpty) ...[
-            const SizedBox(height: AppConstants.gutterLg),
-            TerraCard(
-              tone: TerraCardTone.container,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Available Options',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: AppConstants.gutterSm),
-                  for (var i = 0; i < tile.customOptions.length; i++) ...[
-                    if (i > 0) const SizedBox(height: AppConstants.gutterSm),
-                    Text(
-                      tile.customOptions[i].label,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: AppConstants.gutterXs,
-                      runSpacing: AppConstants.gutterXs,
-                      children: [
-                        for (final val in tile.customOptions[i].values)
-                          Chip(label: Text(val)),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: AppConstants.gutterLg),
           TerraCard(
             padding: EdgeInsets.zero,
@@ -633,22 +589,11 @@ class _TileDetailBodyState extends ConsumerState<_TileDetailBody> {
                   ),
                   useMono: true,
                 ),
-                if (tile.thicknessMm != null && tile.thicknessMm! > 0) ...[
-                  const Divider(height: 1),
-                  _SpecRow(
-                    label: 'Thickness',
-                    value:
-                        '${tile.thicknessMm == tile.thicknessMm!.roundToDouble() ? tile.thicknessMm!.toStringAsFixed(0) : tile.thicknessMm} mm',
-                    useTabular: true,
-                  ),
-                ],
                 const Divider(height: 1),
                 _SpecRow(
                   label: 'Surface Finish',
                   value: tile.effectiveFinishLabel,
                 ),
-                const Divider(height: 1),
-                _SpecRow(label: 'Color Tone', value: tile.colorName),
                 const Divider(height: 1),
                 _SpecRow(
                   label: 'Packing',

@@ -235,6 +235,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Add New Tile'), findsOneWidget);
+    expect(find.text('Ivory Gold'), findsNothing);
+    expect(find.text('Terracotta'), findsNothing);
+    expect(find.text('Customizable Options & Specs'), findsNothing);
+    expect(find.text('Brand / Collection'), findsNothing);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Tile Name *'),
       'Royal Carrara Test',
@@ -282,6 +286,9 @@ void main() {
     expect(find.text('Per Box Estimate'), findsNothing);
     expect(find.text('—'), findsOneWidget);
     expect(find.text('Low Stock · 12 boxes'), findsOneWidget);
+    expect(find.text('No product photo'), findsOneWidget);
+    expect(find.text('Color Tone'), findsNothing);
+    expect(find.text('Available Options'), findsNothing);
     expect(find.byTooltip('Share tile specs'), findsOneWidget);
   });
 

@@ -112,8 +112,8 @@ class _TilePhotoImageState extends State<TilePhotoImage> {
   }
 }
 
-/// Displays the tile's primary uploaded photo when available, or falls back
-/// seamlessly to a procedural stone/marble Terra Atelier swatch.
+/// Displays the tile's primary uploaded photo when available, or a clean
+/// neutral placeholder when no product photo has been uploaded.
 class TileSwatchPreview extends StatelessWidget {
   const TileSwatchPreview({
     super.key,
@@ -148,10 +148,10 @@ class TileSwatchPreview extends StatelessWidget {
             if (hasPhoto)
               TilePhotoImage(
                 source: tile.imageUrls.first,
-                fallback: _ProceduralSwatch(tile: tile),
+                fallback: const _NeutralPhotoPlaceholder(),
               )
             else
-              _ProceduralSwatch(tile: tile),
+              const _NeutralPhotoPlaceholder(),
             if (tile.imageUrls.length > 1)
               Positioned(
                 bottom: AppConstants.gutterSm,
@@ -253,7 +253,7 @@ class TileSwatchPreview extends StatelessWidget {
 }
 
 /// Interactive multi-image swipeable gallery for [TileDetailScreen] with
-/// tap-to-zoom lightbox and procedural swatch fallback when no images exist.
+/// tap-to-zoom lightbox and a clean neutral placeholder when no images exist.
 class TileImageGallery extends StatefulWidget {
   const TileImageGallery({
     super.key,
@@ -336,11 +336,16 @@ class _TileImageGalleryState extends State<TileImageGallery> {
   Widget build(BuildContext context) {
     final urls = widget.tile.imageUrls;
     if (urls.isEmpty) {
-      return TileSwatchPreview(
-        tile: widget.tile,
-        height: widget.height,
-        borderRadius: AppConstants.radiusMd,
-        showBadges: false,
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        child: Container(
+          height: widget.height,
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+          ),
+          child: const _NeutralPhotoPlaceholder(showLabel: true),
+        ),
       );
     }
 
@@ -366,7 +371,7 @@ class _TileImageGalleryState extends State<TileImageGallery> {
                     onTap: () => _openLightbox(ctx, idx),
                     child: TilePhotoImage(
                       source: urls[idx],
-                      fallback: _ProceduralSwatch(tile: widget.tile),
+                      fallback: const _NeutralPhotoPlaceholder(showLabel: true),
                     ),
                   ),
                 ),
@@ -446,7 +451,7 @@ class _TileImageGalleryState extends State<TileImageGallery> {
                       ),
                       child: TilePhotoImage(
                         source: urls[idx],
-                        fallback: _ProceduralSwatch(tile: widget.tile),
+                        fallback: const _NeutralPhotoPlaceholder(),
                       ),
                     ),
                   ),
@@ -460,100 +465,38 @@ class _TileImageGalleryState extends State<TileImageGallery> {
   }
 }
 
-class _ProceduralSwatch extends StatelessWidget {
-  const _ProceduralSwatch({required this.tile});
+class _NeutralPhotoPlaceholder extends StatelessWidget {
+  const _NeutralPhotoPlaceholder({this.showLabel = false});
 
-  final TileProduct tile;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
-    final baseColor = Color(tile.primaryColorHex);
-    final veinColor = Color(tile.veinColorHex);
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            baseColor,
-            Color.lerp(baseColor, veinColor, 0.22) ?? baseColor,
-            baseColor,
-            Color.lerp(baseColor, veinColor, 0.35) ?? veinColor,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return ColoredBox(
+      color: colorScheme.surfaceContainerLow,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.image_outlined,
+              size: showLabel ? 36 : 28,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+            ),
+            if (showLabel) ...[
+              const SizedBox(height: AppConstants.gutterXs),
+              Text(
+                'No product photo',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
-          stops: const [0.0, 0.35, 0.65, 1.0],
-        ),
-      ),
-      child: CustomPaint(
-        painter: _MarbleVeinPainter(
-          veinColor: veinColor,
-          isGlossy: tile.finish == TileFinish.glossy,
         ),
       ),
     );
-  }
-}
-
-class _MarbleVeinPainter extends CustomPainter {
-  const _MarbleVeinPainter({
-    required this.veinColor,
-    required this.isGlossy,
-  });
-
-  final Color veinColor;
-  final bool isGlossy;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final veinPaint = Paint()
-      ..color = veinColor.withValues(alpha: 0.28)
-      ..strokeWidth = 1.6
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()
-      ..moveTo(0, size.height * 0.72)
-      ..quadraticBezierTo(
-        size.width * 0.35,
-        size.height * 0.45,
-        size.width * 0.65,
-        size.height * 0.55,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.85,
-        size.height * 0.62,
-        size.width,
-        size.height * 0.22,
-      );
-    canvas.drawPath(path, veinPaint);
-
-    final secondaryPath = Path()
-      ..moveTo(size.width * 0.18, 0)
-      ..quadraticBezierTo(
-        size.width * 0.42,
-        size.height * 0.38,
-        size.width * 0.78,
-        size.height,
-      );
-    canvas.drawPath(
-      secondaryPath,
-      veinPaint..strokeWidth = 0.9,
-    );
-
-    if (isGlossy) {
-      final sheenPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.centerRight,
-          colors: [
-            Colors.white.withValues(alpha: 0.20),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), sheenPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MarbleVeinPainter oldDelegate) {
-    return oldDelegate.veinColor != veinColor || oldDelegate.isGlossy != isGlossy;
   }
 }

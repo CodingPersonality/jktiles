@@ -61,7 +61,9 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
         'tilesPerBox': tile.tilesPerBox,
         'coverageSqFtPerBox': tile.coverageSqFtPerBox,
         'finish': tile.finish.name,
-        'colorName': tile.colorName,
+        'colorName': tile.colorName.trim().isEmpty
+            ? 'Standard'
+            : tile.colorName.trim(),
         'customerPricePerSqFt': tile.ratePerSqFt,
         'inStock': tile.effectiveInStock,
         'primaryColorHex': tile.primaryColorHex,

@@ -25,23 +25,6 @@ class AdminTileFormArgs {
   final bool isCloning;
 }
 
-class _SwatchPreset {
-  const _SwatchPreset(this.name, this.primaryHex, this.veinHex);
-  final String name;
-  final int primaryHex;
-  final int veinHex;
-}
-
-const _swatchPresets = [
-  _SwatchPreset('Ivory Gold', 0xFFF3EFE6, 0xFFC59B27),
-  _SwatchPreset('Charcoal', 0xFF1E1F24, 0xFFD4AF37),
-  _SwatchPreset('Warm Beige', 0xFFD8CAB4, 0xFFA68B67),
-  _SwatchPreset('Slate Grey', 0xFF5D6168, 0xFFD5D7DB),
-  _SwatchPreset('Pearl White', 0xFFEDEAE4, 0xFF8A8E94),
-  _SwatchPreset('Terracotta', 0xFF9C543E, 0xFF5A2E22),
-  _SwatchPreset('Emerald', 0xFF1E483E, 0xFFD4AF37),
-];
-
 const _sizePresets = [
   (w: 300, h: 600),
   (w: 600, h: 600),
@@ -72,12 +55,10 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
 
   late final TextEditingController _nameController;
   late final TextEditingController _skuController;
-  late final TextEditingController _brandController;
   late final TextEditingController _customCategoryController;
   late final TextEditingController _customFinishController;
   late final TextEditingController _widthController;
   late final TextEditingController _heightController;
-  late final TextEditingController _thicknessController;
   late final TextEditingController _tilesPerBoxController;
   late final TextEditingController _coverageController;
   late final TextEditingController _stockBoxesController;
@@ -90,11 +71,7 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
   late bool _useCustomFinish;
   late Set<TileRoom> _rooms;
   late bool _inStock;
-  late int _primaryHex;
-  late int _veinHex;
-  late String _colorName;
   late List<String> _imageUrls;
-  late List<TileCustomOption> _customOptions;
 
   bool _isSaving = false;
   bool _isUploadingImage = false;
@@ -117,7 +94,6 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     _skuController = TextEditingController(
       text: widget.isCloning ? '' : (t?.sku ?? ''),
     );
-    _brandController = TextEditingController(text: t?.brand ?? '');
     _customCategoryController = TextEditingController(
       text: t?.customCategory ?? '',
     );
@@ -126,13 +102,6 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     );
     _widthController = TextEditingController(text: '${t?.widthMm ?? 600}');
     _heightController = TextEditingController(text: '${t?.heightMm ?? 1200}');
-    _thicknessController = TextEditingController(
-      text: (t?.thicknessMm != null && t!.thicknessMm! > 0)
-          ? (t.thicknessMm! == t.thicknessMm!.roundToDouble()
-                ? t.thicknessMm!.toStringAsFixed(0)
-                : t.thicknessMm!.toString())
-          : '',
-    );
     _tilesPerBoxController = TextEditingController(
       text: '${t?.tilesPerBox ?? 2}',
     );
@@ -157,23 +126,17 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     _useCustomFinish = (t?.customFinish ?? '').trim().isNotEmpty;
     _rooms = (t?.rooms ?? const [TileRoom.livingRoom]).toSet();
     _inStock = t?.effectiveInStock ?? true;
-    _primaryHex = t?.primaryColorHex ?? _swatchPresets.first.primaryHex;
-    _veinHex = t?.veinColorHex ?? _swatchPresets.first.veinHex;
-    _colorName = t?.colorName ?? _swatchPresets.first.name;
     _imageUrls = List<String>.from(t?.imageUrls ?? const []);
-    _customOptions = List<TileCustomOption>.from(t?.customOptions ?? const []);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _skuController.dispose();
-    _brandController.dispose();
     _customCategoryController.dispose();
     _customFinishController.dispose();
     _widthController.dispose();
     _heightController.dispose();
-    _thicknessController.dispose();
     _tilesPerBoxController.dispose();
     _coverageController.dispose();
     _stockBoxesController.dispose();
@@ -202,9 +165,6 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     final sku = _skuController.text.trim().toUpperCase();
     final stockText = _stockBoxesController.text.trim();
     final stockBoxes = stockText.isEmpty ? null : int.tryParse(stockText);
-    final thicknessText = _thicknessController.text.trim();
-    final thicknessMm =
-        thicknessText.isEmpty ? null : double.tryParse(thicknessText);
 
     return TileProduct(
       id: _effectiveSaveId(),
@@ -219,21 +179,18 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
       coverageSqFtPerBox:
           double.tryParse(_coverageController.text.trim()) ?? 15.5,
       finish: _finish,
-      colorName: _colorName,
+      colorName: '',
       ratePerSqFt: double.tryParse(_rateController.text.trim()) ?? 0,
       inStock: stockBoxes != null ? stockBoxes > 0 : _inStock,
-      primaryColorHex: _primaryHex,
-      veinColorHex: _veinHex,
+      primaryColorHex: 0xFFF2ECE5,
+      veinColorHex: 0xFFDDD3C8,
       description: _descriptionController.text.trim(),
       imageUrls: List<String>.unmodifiable(_imageUrls),
       stockBoxes: stockBoxes,
-      brand: _brandController.text.trim(),
-      thicknessMm: thicknessMm,
       customCategory:
           _useCustomCategory ? _customCategoryController.text.trim() : '',
       customFinish:
           _useCustomFinish ? _customFinishController.text.trim() : '',
-      customOptions: List<TileCustomOption>.unmodifiable(_customOptions),
     );
   }
 
@@ -373,90 +330,6 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
     }
   }
 
-  Future<void> _addOrEditCustomOption({int? editIndex}) async {
-    final existing = editIndex != null ? _customOptions[editIndex] : null;
-    final labelCtrl = TextEditingController(text: existing?.label ?? '');
-    final valuesCtrl = TextEditingController(
-      text: existing != null ? existing.values.join(', ') : '',
-    );
-    String? errorText;
-
-    final result = await showDialog<TileCustomOption>(
-      context: context,
-      builder: (dlgCtx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: Text(existing == null ? 'Add Custom Option' : 'Edit Option'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: labelCtrl,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Option Name',
-                    hintText: 'e.g. Available Sizes, Edge, Grade',
-                  ),
-                ),
-                const SizedBox(height: AppConstants.gutterMd),
-                TextField(
-                  controller: valuesCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'Choices (comma separated)',
-                    hintText: 'e.g. 600×600 mm, 600×1200 mm',
-                    errorText: errorText,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dlgCtx).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final label = labelCtrl.text.trim();
-                final values = valuesCtrl.text
-                    .split(',')
-                    .map((s) => s.trim())
-                    .where((s) => s.isNotEmpty)
-                    .toList();
-                if (label.isEmpty || values.isEmpty) {
-                  setDlgState(
-                    () => errorText = 'Enter an option name and at least one choice.',
-                  );
-                  return;
-                }
-                Navigator.of(dlgCtx).pop(
-                  TileCustomOption(label: label, values: values),
-                );
-              },
-              child: const Text('Save Option'),
-            ),
-          ],
-        ),
-      ),
-    );
-    labelCtrl.dispose();
-    valuesCtrl.dispose();
-
-    if (result != null && mounted) {
-      setState(() {
-        final next = [..._customOptions];
-        if (editIndex != null) {
-          next[editIndex] = result;
-        } else {
-          next.add(result);
-        }
-        _customOptions = next;
-      });
-    }
-  }
-
   Future<void> _save() async {
     if (_isSaving || !(_formKey.currentState?.validate() ?? false)) return;
     if (_rooms.isEmpty) {
@@ -492,7 +365,6 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final previewTile = _buildTileFromForm();
 
     return AdaptiveScaffold(
       title: widget.isCloning
@@ -503,8 +375,10 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TileImageGallery(tile: previewTile, height: 180),
-            const SizedBox(height: AppConstants.gutterMd),
+            if (_imageUrls.isNotEmpty) ...[
+              TileImageGallery(tile: _buildTileFromForm(), height: 180),
+              const SizedBox(height: AppConstants.gutterMd),
+            ],
 
             // Multi-image upload (Gallery / Camera / Image URL)
             TerraCard(
@@ -668,32 +542,10 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
                   ] else ...[
                     const SizedBox(height: AppConstants.gutterSm),
                     Text(
-                      'Fallback Swatch Color Tone (shown if no photos added):',
+                      'Optional · Add up to 10 product photos from Gallery, Camera, or URL.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
-                    ),
-                    const SizedBox(height: AppConstants.gutterXs),
-                    Wrap(
-                      spacing: AppConstants.gutterXs,
-                      runSpacing: AppConstants.gutterXs,
-                      children: [
-                        for (final preset in _swatchPresets)
-                          ChoiceChip(
-                            avatar: CircleAvatar(
-                              backgroundColor: Color(preset.primaryHex),
-                            ),
-                            label: Text(preset.name),
-                            selected: _colorName == preset.name,
-                            onSelected: (_) {
-                              setState(() {
-                                _colorName = preset.name;
-                                _primaryHex = preset.primaryHex;
-                                _veinHex = preset.veinHex;
-                              });
-                            },
-                          ),
-                      ],
                     ),
                   ],
                 ],
@@ -970,121 +822,6 @@ class _AdminTileFormScreenState extends ConsumerState<AdminTileFormScreen> {
               controller: _descriptionController,
               maxLines: 3,
               decoration: const InputDecoration(labelText: 'Description'),
-            ),
-            const SizedBox(height: AppConstants.gutterLg),
-
-            // Brand, Thickness & Customizable Options
-            TerraCard(
-              tone: TerraCardTone.container,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Customizable Options & Specs',
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _addOrEditCustomOption(),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add Option'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppConstants.gutterSm),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: TextFormField(
-                          controller: _brandController,
-                          decoration: const InputDecoration(
-                            labelText: 'Brand / Collection',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppConstants.spaceSm),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _thicknessController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Thickness (mm)',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_customOptions.isNotEmpty) ...[
-                    const SizedBox(height: AppConstants.gutterMd),
-                    for (var i = 0; i < _customOptions.length; i++) ...[
-                      if (i > 0) const SizedBox(height: AppConstants.gutterSm),
-                      TerraCard(
-                        tone: TerraCardTone.lowest,
-                        padding: const EdgeInsets.all(AppConstants.gutterMd),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    _customOptions[i].label,
-                                    style: theme.textTheme.labelLarge,
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Edit option',
-                                  visualDensity: VisualDensity.compact,
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 18,
-                                  ),
-                                  onPressed: () =>
-                                      _addOrEditCustomOption(editIndex: i),
-                                ),
-                                IconButton(
-                                  tooltip: 'Remove option',
-                                  visualDensity: VisualDensity.compact,
-                                  icon: Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                    color: colorScheme.error,
-                                  ),
-                                  onPressed: () {
-                                    setState(() {
-                                      _customOptions = [
-                                        for (var j = 0;
-                                            j < _customOptions.length;
-                                            j++)
-                                          if (j != i) _customOptions[j],
-                                      ];
-                                    });
-                                  },
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: AppConstants.gutterXs,
-                              runSpacing: AppConstants.gutterXs,
-                              children: [
-                                for (final val in _customOptions[i].values)
-                                  Chip(label: Text(val)),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
-              ),
             ),
             const SizedBox(height: AppConstants.spaceLg),
             FilledButton.icon(
