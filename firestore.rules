@@ -60,13 +60,13 @@ rules_version = '2';
 //   - primaryColorHex: int (required)
 //   - veinColorHex: int (required)
 //   - description: string (required, 0..500 chars)
-//   - imageUrls: list (optional, <= 10 items)
+//   - imageUrls: list | null (optional, <= 10 items when non-null)
 //   - stockBoxes: int | null (optional, 0..10000000 when non-null)
-//   - brand: string (optional, 0..100 chars)
-//   - thicknessMm: number (optional, 0..200)
-//   - customCategory: string (optional, 0..80 chars)
-//   - customFinish: string (optional, 0..80 chars)
-//   - customOptions: list (optional, <= 15 items)
+//   - brand: string | null (optional, 0..100 chars when non-null)
+//   - thicknessMm: number | null (optional, 0..200 when non-null)
+//   - customCategory: string | null (optional, 0..80 chars when non-null)
+//   - customFinish: string | null (optional, 0..80 chars when non-null)
+//   - customOptions: list | null (optional, <= 15 items when non-null)
 //   - updatedAt: timestamp (optional)
 //   - Readable only by active company team members & admins (isTeamMember());
 //     creates, updates, and deletes allowed only for provisioned admins.
@@ -481,6 +481,7 @@ service cloud.firestore {
              data.description is string &&
              data.description.size() <= 500 &&
              (!('imageUrls' in data) ||
+              data.imageUrls == null ||
               (data.imageUrls is list && data.imageUrls.size() <= 10)) &&
              (!('stockBoxes' in data) ||
               data.stockBoxes == null ||
@@ -488,16 +489,21 @@ service cloud.firestore {
                data.stockBoxes >= 0 &&
                data.stockBoxes <= 10000000)) &&
              (!('brand' in data) ||
+              data.brand == null ||
               (data.brand is string && data.brand.size() <= 100)) &&
              (!('thicknessMm' in data) ||
+              data.thicknessMm == null ||
               (data.thicknessMm is number &&
                data.thicknessMm >= 0 &&
                data.thicknessMm <= 200)) &&
              (!('customCategory' in data) ||
+              data.customCategory == null ||
               (data.customCategory is string && data.customCategory.size() <= 80)) &&
              (!('customFinish' in data) ||
+              data.customFinish == null ||
               (data.customFinish is string && data.customFinish.size() <= 80)) &&
              (!('customOptions' in data) ||
+              data.customOptions == null ||
               (data.customOptions is list && data.customOptions.size() <= 15)) &&
              (!('updatedAt' in data) || data.updatedAt is timestamp);
     }

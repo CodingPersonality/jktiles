@@ -70,12 +70,15 @@ class FirestoreTileCatalogRepository implements TileCatalogRepository {
         'veinColorHex': tile.veinColorHex,
         'description': tile.description,
         'imageUrls': tile.imageUrls,
-        'stockBoxes': tile.stockBoxes,
-        'brand': tile.brand,
-        'thicknessMm': tile.thicknessMm,
-        'customCategory': tile.customCategory,
-        'customFinish': tile.customFinish,
-        'customOptions': tile.customOptions.map((o) => o.toMap()).toList(),
+        if (tile.stockBoxes != null) 'stockBoxes': tile.stockBoxes,
+        if (tile.brand.trim().isNotEmpty) 'brand': tile.brand.trim(),
+        if (tile.thicknessMm != null) 'thicknessMm': tile.thicknessMm,
+        if (tile.customCategory.trim().isNotEmpty)
+          'customCategory': tile.customCategory.trim(),
+        if (tile.customFinish.trim().isNotEmpty)
+          'customFinish': tile.customFinish.trim(),
+        if (tile.customOptions.isNotEmpty)
+          'customOptions': tile.customOptions.map((o) => o.toMap()).toList(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
       await _firestore.collection('tiles').doc(tile.id).set(payload);
